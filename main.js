@@ -20,10 +20,13 @@
   const WATER_TOP = 64;
   const SAND_H = 54;
 
-  // World State
+  // World State (wide 2600x760 ecosystem with synchronized 2D + WebGL camera)
   const world = {
-    w: 1000,
-    h: 600,
+    w: 2600,
+    h: 760,
+    vw: 1000,
+    vh: 600,
+    cam: { x: 1300, y: 380, zoom: 0.88, followUid: null },
     timeSec: 0,
     dayFloat: 8 / 24, // starts at 08:00 morning
     dayCount: 1,
@@ -72,24 +75,121 @@
     support: ['Dọn bể', 'b-support'],
   };
 
+  function minCamZoom() {
+    return Math.max(0.25, Math.min(world.vw / world.w, world.vh / world.h));
+  }
+  function clampCamera() {
+    const cam = world.cam;
+    cam.zoom = clamp(cam.zoom, minCamZoom(), 1.85);
+    const halfW = (world.vw * 0.5) / cam.zoom;
+    const halfH = (world.vh * 0.5) / cam.zoom;
+    cam.x = halfW * 2 >= world.w ? world.w * 0.5 : clamp(cam.x, halfW, world.w - halfW);
+    cam.y = halfH * 2 >= world.h ? world.h * 0.5 : clamp(cam.y, halfH, world.h - halfH);
+  }
+  function screenToWorld(sx, sy) {
+    const cam = world.cam;
+    return {
+      x: cam.x + (sx - world.vw * 0.5) / cam.zoom,
+      y: cam.y + (sy - world.vh * 0.5) / cam.zoom,
+    };
+  }
+  function resetCameraView() {
+    world.cam.followUid = null;
+    world.cam.zoom = clamp(Math.max(0.80, world.vh / world.h), minCamZoom(), 1.15);
+    world.cam.x = world.w * 0.5;
+    world.cam.y = world.h * 0.5;
+    clampCamera();
+  }
+  window.zoomCamera = (factor, sx = world.vw * 0.5, sy = world.vh * 0.5) => {
+    const before = screenToWorld(sx, sy);
+    world.cam.zoom = clamp(world.cam.zoom * factor, minCamZoom(), 1.85);
+    const after = screenToWorld(sx, sy);
+    world.cam.x += before.x - after.x;
+    world.cam.y += before.y - after.y;
+    clampCamera();
+  };
+  window.fitWholeMap = () => {
+    world.cam.followUid = null;
+    world.cam.zoom = minCamZoom();
+    world.cam.x = world.w * 0.5;
+    world.cam.y = world.h * 0.5;
+    clampCamera();
+  };
+  window.toggleFollowFish = (uid = world.selectedUid) => {
+    if (!uid) return;
+    world.cam.followUid = world.cam.followUid === uid ? null : uid;
+    if (world.cam.followUid) {
+      const f = world.fishes.find(x => x.uid === uid);
+      if (f) {
+        world.selectedUid = uid;
+        world.cam.zoom = Math.max(world.cam.zoom, 0.95);
+        world.cam.x = f.x;
+        world.cam.y = f.y;
+        clampCamera();
+      }
+    }
+    updateSidebarUI();
+  };
+
+  const keysHeld = new Set();
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      keysHeld.add(k);
+      world.cam.followUid = null;
+    } else if (k === '=' || k === '+') {
+      window.zoomCamera(1.15);
+    } else if (k === '-') {
+      window.zoomCamera(0.87);
+    } else if (k === '0') {
+      window.fitWholeMap();
+    }
+  });
+  window.addEventListener('keyup', (e) => { keysHeld.delete(e.key.toLowerCase()); });
+  window.addEventListener('blur', () => keysHeld.clear());
+
+  function updateCamera(rawDt) {
+    const panSpd = (620 / Math.max(0.35, world.cam.zoom)) * rawDt;
+    let dx = 0, dy = 0;
+    if (keysHeld.has('a') || keysHeld.has('arrowleft')) dx -= 1;
+    if (keysHeld.has('d') || keysHeld.has('arrowright')) dx += 1;
+    if (keysHeld.has('w') || keysHeld.has('arrowup')) dy -= 1;
+    if (keysHeld.has('s') || keysHeld.has('arrowdown')) dy += 1;
+    if (dx || dy) {
+      world.cam.x += dx * panSpd;
+      world.cam.y += dy * panSpd;
+      clampCamera();
+      return;
+    }
+    if (world.cam.followUid != null) {
+      const f = world.fishes.find(x => x.uid === world.cam.followUid);
+      if (!f) {
+        world.cam.followUid = null;
+      } else {
+        const t = 1 - Math.exp(-rawDt * 6.5);
+        world.cam.x += (f.x - world.cam.x) * t;
+        world.cam.y += (f.y - world.cam.y) * t;
+        clampCamera();
+      }
+    }
+  }
+
   function resizeCanvases() {
     const rect = stageWrap.getBoundingClientRect();
-    const w = Math.max(320, Math.floor(rect.width));
-    const h = Math.max(260, Math.floor(rect.height));
-    const oldW = world.w, oldH = world.h;
-    world.w = w; world.h = h;
-    if (oldW !== w || oldH !== h) {
-      for (const f of world.fishes) { f.x *= w / oldW; f.tx *= w / oldW; if (!f.onDryRock) { f.y = WATER_TOP + (f.y - WATER_TOP) * (h-WATER_TOP-SAND_H)/(oldH-WATER_TOP-SAND_H); f.ty = f.y; } }
-      for (const k of world.kelps) k.x *= w / oldW;
-      for (const p of [...world.pellets, ...world.corpses]) { p.x *= w / oldW; p.y = clamp(p.y, WATER_TOP, h-SAND_H-6); }
-    }
+    const vw = Math.max(320, Math.floor(rect.width));
+    const vh = Math.max(260, Math.floor(rect.height));
+    world.vw = vw; world.vh = vh;
     for (const c of [bgCanvas, glCanvas, fxCanvas]) {
-      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      if (c.width !== vw || c.height !== vh) { c.width = vw; c.height = vh; }
     }
     renderer.resize(spine.webgl.ResizeMode.Expand);
-    buildEnvironmentGeometry();
-    for(const f of world.fishes) relocateFish(f);
-    for(const f of world.fishes){f.skel.x=f.x-w/2;f.skel.y=h/2-f.y;f.skel.updateWorldTransform();}
+    if (!world.terrainMap) {
+      buildEnvironmentGeometry();
+      resetCameraView();
+    } else {
+      clampCamera();
+    }
   }
   window.addEventListener('resize', resizeCanvases);
 
@@ -130,9 +230,9 @@
 
         SPECIES[entry.id] = {
           ...entry,
-          // Normalize visible body length, not raw Spine scale (different source bounds).
-          profile: { ...entry.profile, bodyLength: ({prey: 58, fighter: 94, bottom: 88, predator: 156, support: 64})[entry.profile.group] * (entry.profile.scale / ({prey:.36,fighter:.44,bottom:.39,predator:.48,support:.34})[entry.profile.group]),
-            scale: ({prey:58,fighter:94,bottom:88,predator:156,support:64})[entry.profile.group] * (entry.profile.scale / ({prey:.36,fighter:.44,bottom:.39,predator:.48,support:.34})[entry.profile.group]) / Math.max(1, entry.spineJson.skeleton.width) },
+          // Normalize visible body length for spacious wide-map proportions.
+          profile: { ...entry.profile, bodyLength: ({prey: 52, fighter: 84, bottom: 76, predator: 132, support: 56})[entry.profile.group] * (entry.profile.scale / ({prey:.36,fighter:.44,bottom:.39,predator:.48,support:.34})[entry.profile.group]),
+            scale: ({prey:52,fighter:84,bottom:76,predator:132,support:56})[entry.profile.group] * (entry.profile.scale / ({prey:.36,fighter:.44,bottom:.39,predator:.48,support:.34})[entry.profile.group]) / Math.max(1, entry.spineJson.skeleton.width) },
           skelData,
           animData,
           crownAtt,
@@ -187,8 +287,9 @@
         <div class="frole">N${GROUP_ORDER[entry.profile.group]} · ${entry.profile.role}</div>
       `;
       btn.addEventListener('click', () => {
+        const span = Math.min(480, (world.vw / Math.max(0.35, world.cam.zoom)) * 0.65);
         for (let k = 0; k < spawnCount; k++) {
-          const x = 110 + Math.random() * (world.w - 220);
+          const x = clamp(world.cam.x + (Math.random() - 0.5) * span, 110, world.w - 110);
           const y = WATER_TOP + 55 + Math.random() * (world.h - WATER_TOP - SAND_H - 95);
           spawnFish(entry.id, x, y, 0.92 + Math.random() * 0.18, k === 0);
         }
@@ -351,7 +452,7 @@
     const sp = SPECIES[speciesId];
     if (!sp) return null;
     if (world.fishes.length >= 65) {
-      addPopup(world.w / 2, WATER_TOP + 40, 'Bể quá chật (tối đa 65 con)!', '#fbbf24');
+      addPopup(world.cam.x, WATER_TOP + 40, 'Bể quá chật (tối đa 65 con)!', '#fbbf24');
       return null;
     }
     const skel = new spine.Skeleton(sp.skelData);
@@ -399,6 +500,7 @@
       gender: Math.random() < 0.5 ? 'M' : 'F',
       speedMul: genes.speedGene,
       biteCd: 0.4,
+      annoyCd: 0,
       breedCd: p.traits.includes('fastBreed') ? 12 + Math.random() * 6 : 24 + Math.random() * 15,
       frenzyTimer: 0,
       isFrenzy: false,
@@ -417,6 +519,13 @@
     }
 
     relocateFish(fish);
+    const sc = fishScale(fish);
+    fish.skel.scaleX = sc * (fish.facing < 0 ? 1 : -1);
+    fish.skel.scaleY = sc;
+    fish.skel.x = fish.x;
+    fish.skel.y = -fish.y;
+    fish.state.apply(fish.skel);
+    fish.skel.updateWorldTransform();
     world.fishes.push(fish);
     if (!world.lineages.has(fish.lineage)) world.lineages.set(fish.lineage, {name: fish.name, started: world.timeSec});
     if (genes.mutations.length) {
@@ -468,6 +577,7 @@
       if (c.ownerUid === victim.uid) c.ownerUid = null;
     }
     if (world.selectedUid === victim.uid) world.selectedUid = null;
+    if (world.cam.followUid === victim.uid) world.cam.followUid = null;
 
     // Leave corpse for scavengers; small prey swallowed by a large predator leaves only minor scraps
     const swallowedWhole = killer && fishSize(victim) < fishSize(killer) * 0.56;
@@ -512,7 +622,7 @@
     d.nextType = others[Math.floor(Math.random() * others.length)];
 
     addLog(`🚨 <b>THẢM HỌA: ${def.title}</b> — ${def.msg}`, 'kill');
-    addPopup(world.w / 2, WATER_TOP + 45, `🚨 ${def.title}!`, '#fbbf24');
+    addPopup(world.cam.x, WATER_TOP + 45, `🚨 ${def.title}!`, '#fbbf24');
 
     if (key === 'bubblerJam') {
       world.bubbler = false;
@@ -575,8 +685,11 @@
     body.innerHTML = `
       <div class="insp-head">
         <img src="${f.sp.iconUrl}">
-        <div>
-          <div class="insp-name">${f.name} · F${f.generation} <span class="badge ${rCls}">${rTxt}</span></div>
+        <div style="flex:1;min-width:0">
+          <div class="insp-name" style="display:flex;align-items:center;justify-content:space-between;gap:4px">
+            <span>${f.name} · F${f.generation} <span class="badge ${rCls}">${rTxt}</span></span>
+            <button onclick="toggleFollowFish(${f.uid})" style="padding:2px 6px;font-size:10px;border-radius:6px;${world.cam.followUid === f.uid ? 'background:#0284c7;border-color:#7dd3fc;color:#fff' : ''}">${world.cam.followUid === f.uid ? '🎥 Đang theo' : '🎥 Theo dõi'}</button>
+          </div>
           <div style="color:var(--muted);font-size:11px">${f.p.vi} · ${f.p.role} · Giới: ${f.gender} · Cỡ: ${Math.round(fishSize(f))} px</div>
         </div>
       </div>
@@ -592,19 +705,19 @@
     `;
   }
 
-  // Click interaction on tank
-  stageWrap.addEventListener('click', (e) => {
-    if (e.target.closest('.floating-tools')) return;
-    const rect = stageWrap.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    // Hit-test fishes first
+  // Tank pointer interactions: drag to pan, wheel to zoom, click to select/feed/poke, dblclick to follow
+  function findFishAtWorld(wx, wy) {
     let hit = null, bd = Infinity;
     for (const f of world.fishes) {
-      const d = dist(x, y, f.x, f.y);
-      if (d < Math.max(19,fishSize(f)*.47) && d < bd) { bd = d; hit = f; }
+      const d = dist(wx, wy, f.x, f.y);
+      if (d < Math.max(19, fishSize(f) * 0.48) && d < bd) { bd = d; hit = f; }
     }
+    return hit;
+  }
+
+  function handleTankClick(sx, sy) {
+    const { x, y } = screenToWorld(sx, sy);
+    const hit = findFishAtWorld(x, y);
 
     if (hit && world.tool === 'poke') {
       hit.panicTimer = 2.0;
@@ -621,19 +734,109 @@
     }
 
     if (world.tool === 'feed' || world.tool === 'meat') {
-      const dropY = Math.max(WATER_TOP + 6, y);
+      const dropX = clamp(x, 20, world.w - 20);
+      const dropY = clamp(y, WATER_TOP + 6, world.h - SAND_H - 12);
       const count = world.tool === 'meat' ? 2 : 5;
       soundEffect('feed');
       for (let k = 0; k < count; k++) {
         world.pellets.push({
-          ...nearestFree(x+(Math.random()-.5)*32,dropY+(Math.random()-.5)*12,3),
+          ...nearestFree(dropX + (Math.random() - 0.5) * 32, dropY + (Math.random() - 0.5) * 12, 3),
           type: world.tool === 'meat' ? 'meat' : 'pellet',
           onFloor: false,
           age: 0,
         });
       }
     }
+  }
+
+  let dragState = null;
+  stageWrap.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest('.floating-tools') || e.target.closest('.minimap-wrap') || e.target.closest('.hint-pill')) return;
+    dragState = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      dragged: false,
+    };
+    stageWrap.setPointerCapture?.(e.pointerId);
   });
+  stageWrap.addEventListener('pointermove', (e) => {
+    if (!dragState || e.pointerId !== dragState.id) return;
+    const dx = e.clientX - dragState.lastX;
+    const dy = e.clientY - dragState.lastY;
+    dragState.lastX = e.clientX;
+    dragState.lastY = e.clientY;
+    if (!dragState.dragged && Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 6) {
+      dragState.dragged = true;
+      world.cam.followUid = null;
+      stageWrap.style.cursor = 'grabbing';
+    }
+    if (dragState.dragged) {
+      world.cam.x -= dx / world.cam.zoom;
+      world.cam.y -= dy / world.cam.zoom;
+      clampCamera();
+    }
+  });
+  function endStageDrag(e) {
+    if (!dragState || e.pointerId !== dragState.id) return;
+    const wasDragged = dragState.dragged;
+    dragState = null;
+    stageWrap.style.cursor = '';
+    if (!wasDragged) {
+      const rect = stageWrap.getBoundingClientRect();
+      handleTankClick(e.clientX - rect.left, e.clientY - rect.top);
+    }
+  }
+  stageWrap.addEventListener('pointerup', endStageDrag);
+  stageWrap.addEventListener('pointercancel', () => { dragState = null; stageWrap.style.cursor = ''; });
+
+  stageWrap.addEventListener('dblclick', (e) => {
+    if (e.target.closest('.floating-tools') || e.target.closest('.minimap-wrap') || e.target.closest('.hint-pill')) return;
+    const rect = stageWrap.getBoundingClientRect();
+    const { x, y } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+    const hit = findFishAtWorld(x, y);
+    if (hit) window.toggleFollowFish(hit.uid);
+  });
+
+  stageWrap.addEventListener('wheel', (e) => {
+    if (e.target.closest('.floating-tools')) return;
+    e.preventDefault();
+    const rect = stageWrap.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    window.zoomCamera(e.deltaY < 0 ? 1.12 : 0.89, sx, sy);
+  }, { passive: false });
+
+  // Interactive Minimap click/drag
+  const minimapCanvas = document.getElementById('minimapCanvas');
+  if (minimapCanvas) {
+    let miniDragging = false;
+    const jumpFromMinimap = (e) => {
+      const rect = minimapCanvas.getBoundingClientRect();
+      const nx = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+      const ny = clamp((e.clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+      world.cam.followUid = null;
+      world.cam.x = nx * world.w;
+      world.cam.y = ny * world.h;
+      clampCamera();
+    };
+    minimapCanvas.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      miniDragging = true;
+      minimapCanvas.setPointerCapture?.(e.pointerId);
+      jumpFromMinimap(e);
+    });
+    minimapCanvas.addEventListener('pointermove', (e) => {
+      if (!miniDragging) return;
+      e.stopPropagation();
+      jumpFromMinimap(e);
+    });
+    minimapCanvas.addEventListener('pointerup', () => { miniDragging = false; });
+    minimapCanvas.addEventListener('pointercancel', () => { miniDragging = false; });
+  }
 
   // Procedural Web Audio, opt-in to respect browser autoplay restrictions.
   let audioCtx=null, soundOn=false, lastSound={}, ambient=null, ambientKey='';
@@ -659,7 +862,16 @@
   window.toggleIntent=()=>{world.showIntent=!world.showIntent;const b=document.getElementById('btnIntent');b.classList.toggle('active',world.showIntent);b.setAttribute('aria-pressed',String(world.showIntent));b.textContent=`🎯 Ý định: ${world.showIntent?'BẬT':'TẮT'}`;};
   window.toggleSidebar=()=>{const hidden=document.querySelector('.app').classList.toggle('sidebar-hidden');const b=document.getElementById('btnSidebar');b.textContent=hidden?'▶ Hiện bảng':'◀ Ẩn bảng';b.setAttribute('aria-expanded',String(!hidden));resizeCanvases();updateSidebarUI();};
   // Expose controls
-  window.selectFish = (uid) => { world.selectedUid = uid; updateSidebarUI(); };
+  window.selectFish = (uid) => {
+    world.selectedUid = uid;
+    const f = world.fishes.find(x => x.uid === uid);
+    if (f) {
+      world.cam.x = f.x;
+      world.cam.y = f.y;
+      clampCamera();
+    }
+    updateSidebarUI();
+  };
   window.setSpeed = (s) => {
     world.speed = s;
     for (const v of [0, 1, 2, 5]) document.getElementById('spd' + v).classList.toggle('active', v === s);
@@ -670,7 +882,7 @@
   };
   window.toggleBubbler = () => {
     if (world.disaster.active === 'bubblerJam') {
-      addPopup(world.w / 2, WATER_TOP + 45, '🔧 Máy sục đang kẹt, chưa bật lại được!', '#fbbf24');
+      addPopup(world.cam.x, WATER_TOP + 45, '🔧 Máy sục đang kẹt, chưa bật lại được!', '#fbbf24');
       return;
     }
     world.bubbler = !world.bubbler;
@@ -703,8 +915,9 @@
     addLog('Đã thay 40% nước sạch mát, hạ NH3!', 'env');
   };
   window.addKelp = () => {
+    const kx = clamp(world.cam.x + (Math.random() - 0.5) * 380, 90, world.w - 90);
     world.kelps.push({
-      x: 80 + Math.random() * (world.w - 160),
+      x: kx,
       blades: 3 + Math.floor(Math.random() * 3),
       height: 115 + Math.random() * 60,
       hp: 100,
@@ -721,7 +934,7 @@
     if(!MAPS[id] || world.bgId===id) return;
     world.bgId = id;document.getElementById('bgSelect').value=id;
     world.kelps=[]; buildEnvironmentGeometry();
-    for(const f of world.fishes){f.onDryRock=false;f.nav=null;relocateFish(f);f.tx=f.x;f.ty=f.y;f.skel.x=f.x-world.w/2;f.skel.y=world.h/2-f.y;f.skel.updateWorldTransform();}
+    for(const f of world.fishes){f.onDryRock=false;f.nav=null;relocateFish(f);f.tx=f.x;f.ty=f.y;f.skel.x=f.x;f.skel.y=-f.y;f.skel.updateWorldTransform();}
     for(const p of [...world.pellets,...world.corpses]){const q=nearestFree(p.x,p.y,3);p.x=q.x;p.y=q.y;p.onFloor=false;}
     const found = (window.BG_BUNDLE || []).find(b => b.id === id);
     if (found) addLog(`🖼️ Đổi nền bể: <b>${found.name}</b>.`, 'env');
@@ -734,6 +947,7 @@
     world.particles = [];
     world.shockwaves = [];
     world.selectedUid = null;
+    world.cam.followUid = null;
     world.totalDeaths = 0;
     world.lineages.clear();
     world.popups = [];
@@ -767,7 +981,8 @@
       1014405, 1013375
     ];
     cohort.forEach(id => spawnFish(id));
-    addLog('🌿 Khởi tạo <b>Hệ Sinh Thái 5 Tầng Đầy Đủ (24 sinh vật)</b>!', 'birth');
+    resetCameraView();
+    addLog('🌿 Khởi tạo <b>Hệ Sinh Thái 5 Tầng Đầy Đủ (24 sinh vật)</b> trên bể rộng 2600px!', 'birth');
   };
   window.loadChaosPreset = () => {
     clearTank();
@@ -777,6 +992,7 @@
       1014613, 1014613, 1014565, 1013852
     ];
     hunters.forEach(id => spawnFish(id));
+    resetCameraView();
     addLog('⚔️ Khởi tạo <b>Đấu Trường Hỗn Chiến</b> — Cá dữ tràn bể!', 'kill');
   };
 
@@ -801,6 +1017,7 @@
       if (uiTick > 0.25) { uiTick = 0; updateSidebarUI(); }
     }
 
+    updateCamera(rawDt);
     updateAmbient();
     renderBackground();
     renderSpineWebGL();

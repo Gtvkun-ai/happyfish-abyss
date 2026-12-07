@@ -109,14 +109,23 @@
     const kelpClean = kelpTotal * 0.12 + bioClean + crewClean;
     world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + rottingPellets * 0.10 - kelpClean) * dt));
 
-    // Bubble emitter
-    if (world.bubbler && Math.random() < dt * 14) {
-      if (Math.random() < 0.10) soundEffect('bubble');
+    // Bubble emitters across wide tank (+ waterfall spray on 601120)
+    if (world.bubbler && Math.random() < dt * 18) {
+      if (Math.random() < 0.08) soundEffect('bubble');
+      const ax = Math.random() < 0.5 ? 120 : 1320;
       world.bubbles.push({
-        x: 52 + (Math.random() - 0.5) * 16,
+        x: ax + (Math.random() - 0.5) * 20,
         y: world.h - SAND_H - 12,
         r: 2 + Math.random() * 3.5,
         vy: -55 - Math.random() * 45
+      });
+    }
+    if (world.bgId === '601120' && Math.random() < dt * 16) {
+      world.bubbles.push({
+        x: 240 + (Math.random() - 0.5) * 140,
+        y: WATER_TOP + 12 + Math.random() * 60,
+        r: 1.8 + Math.random() * 3.2,
+        vy: -25 - Math.random() * 25
       });
     }
     for (let i = world.bubbles.length - 1; i >= 0; i--) {
@@ -253,6 +262,7 @@
 
       f.age += dt;
       f.biteCd = Math.max(0, f.biteCd - dt);
+      f.annoyCd = Math.max(0, (f.annoyCd || 0) - dt);
       f.breedCd = Math.max(0, f.breedCd - dt);
       f.turnCooldown = Math.max(0, f.turnCooldown - dt);
       f.hitFlash = Math.max(0, f.hitFlash - dt);
@@ -331,8 +341,8 @@
           if (crownSlot) {
             crownSlot.setAttachment(f.kills >= 2 && f.sp.crownAtt ? f.skel.getAttachment(crownSlot.data.index, f.sp.crownAtt) : null);
           }
-          f.skel.x = f.x - w / 2;
-          f.skel.y = h / 2 - f.y;
+          f.skel.x = f.x;
+          f.skel.y = -f.y;
           f.skel.scaleX = f.facing * fishScale(f);
           f.skel.scaleY = fishScale(f);
           f.skel.updateWorldTransform();
@@ -373,7 +383,7 @@
       if(f.stamina<12) f.exhausted=true; else if(f.stamina>=48) f.exhausted=false;
       const others=world.fishes.filter(o=>o!==f && !o.onDryRock);
       const dTo=o=>dist(f.x,f.y,o.x,o.y);
-      const threatList=others.filter(o=>hunter(o) && fishSize(o)>size*1.12 && canSee(f,o) && dTo(o)<Math.min(sight,(o.intent==='dash'||o.dashLeft>0)?220:hasTrait(f,'alarmLeader')?155:105));
+      const threatList=others.filter(o=>hunter(o) && fishSize(o)>size*1.12 && canSee(f,o) && dTo(o)<Math.min(sight,(o.intent==='dash'||o.dashLeft>0)?175:hasTrait(f,'alarmLeader')?155:100));
       const alarm=f.memory.alarm && others.find(o=>o.uid===f.memory.alarm.uid && dTo(o)<260 && (fishSize(o)>size*1.08 || f.p.group==='prey'));
       if(f.split && f.split.until<=world.timeSec) f.split=null;
       let threat=closest(threatList,dTo) || alarm || (f.split && others.find(o=>o.uid===f.split.uid));
@@ -403,16 +413,17 @@
         if (patient) offer('heal', patient.ichTimer > 0 ? 124 : 96, patient);
       }
       const aggr=f.genes.aggressionOffset;
-      // Predators & aggressive fish still snap when annoyed even if fed, while starving triggers full pursuit.
-      const huntThreshold=(f.p.group==='predator'?74:f.p.group==='fighter'?58:hasTrait(f,'blindSonar')&&isNight?80:0)+aggr*.45;
-      const annoyedPred=(f.p.group==='predator' || aggr>=22) && f.p.group!=='support';
-      const wantsHunt=(aggr>-38 && f.hunger<huntThreshold) || f.isFrenzy || (aggr>=28 && f.hunger<80) || annoyedPred || (hungry && f.p.diet!=='herbivore' && f.p.diet!=='detritivore' && f.p.diet!=='scavenger');
+      // Predators & aggressive fish still snap when annoyed even if fed, but with a natural cooldown (no endless full-belly dashing).
+      const huntThreshold=(f.p.group==='predator'?70:f.p.group==='fighter'?55:hasTrait(f,'blindSonar')&&isNight?78:0)+aggr*.40;
+      const isFedSnap = f.hunger >= huntThreshold && !f.isFrenzy;
+      const annoyedPred=(f.p.group==='predator' || aggr>=22) && f.p.group!=='support' && (f.annoyCd || 0) <= 0;
+      const wantsHunt=(aggr>-38 && f.hunger<huntThreshold) || f.isFrenzy || (aggr>=28 && f.hunger<74) || annoyedPred || (hungry && f.p.diet!=='herbivore' && f.p.diet!=='detritivore' && f.p.diet!=='scavenger');
       const huntable=o=>o.id!==f.id && !knowsPoison(f,o) && canSee(f,o) &&
         (!hasTrait(o,'doctorFish') || hungry) &&
-        dTo(o)<(f.hunger>=huntThreshold && !f.isFrenzy ? 72 : sight) &&
+        dTo(o)<(isFedSnap ? 58 : sight) &&
         fishSize(o)<size*(hungry?1.55:f.isFrenzy?1.15:aggr>=35?1.04:.90) &&
-        (!hasTrait(f,'surfaceDash') || hungry || o.y<WATER_TOP+170) &&
-        (!hasTrait(f,'caveAmbush') || f.homeCaveIdx<0 || hungry || dist(o.x,o.y,world.caves[f.homeCaveIdx].x,floorY)<180);
+        (!hasTrait(f,'surfaceDash') || hungry || o.y<WATER_TOP+190) &&
+        (!hasTrait(f,'caveAmbush') || f.homeCaveIdx<0 || !world.caves[f.homeCaveIdx] || hungry || dist(o.x,o.y,world.caves[f.homeCaveIdx].x,floorY)<220);
       if(wantsHunt && !f.exhausted && (!hasTrait(f,'blindSonar') || isNight)){
         const held=others.find(o=>o.uid===f.huntTarget && huntable(o));
         const prey=held || closest(others.filter(huntable),o=>dTo(o)+(o.hp/o.maxHp)*22);
@@ -499,16 +510,17 @@
         if(f.huntTarget!==target.uid){f.huntTarget=target.uid;f.dashLeft=0;}
         f.dashLeft=Math.max(0,f.dashLeft-dt);
         const dashRange=hasTrait(f,'suctionStrike')?145:122;
-        if(!f.dashLeft && d<dashRange && f.stamina>=32 && f.biteCd<=.25 && mode!=='nip') f.dashLeft=.72;
+        if(!f.dashLeft && d<dashRange && f.stamina>=32 && f.biteCd<=.25 && mode!=='nip' && !isFedSnap) f.dashLeft=.72;
         const dashing=f.dashLeft>0 && f.stamina>10;
         f.intent=mode==='grudge'||mode==='mob'?mode:mode==='nip'?'nip':dashing?'dash':'stalk';
         const lead=dashing?clamp(d/(spd*2.25),.05,.45):0;
         f.tx=target.x+target.vx*lead;f.ty=target.y+target.vy*lead;
-        spd*=dashing?(hasTrait(f,'surfaceDash')?2.6:2.18):mode==='nip'?1.3:.83;
+        spd*=dashing?(hasTrait(f,'surfaceDash')?2.45:2.05):mode==='nip'?1.3:(isFedSnap?1.05:.85);
         staminaRate=dashing?-43:mode==='nip'?-7:7;
-        if(d<strike && canStrike(f,target) && f.biteCd<=0 && (dashing || mode==='nip' || d<strike*.72)){
+        if(d<strike && canStrike(f,target) && f.biteCd<=0 && (dashing || mode==='nip' || isFedSnap || d<strike*.75)){
           const nip=mode==='nip'||(hasTrait(f,'finNip') && fishSize(target)>size*1.12 && mode!=='grudge' && mode!=='mob');
           f.biteCd=nip?2.8:1.15; f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?5:14));
+          if(isFedSnap) f.annoyCd = 11 + Math.random() * 6;
           playEat(f);
           let dmg=f.p.atk*f.growth*f.genes.sizeGene*(1+Math.max(-.35,aggr*.005));
           if(nip){dmg*=.32*clamp(size/fishSize(target),.18,1);dmg=Math.min(dmg,target.maxHp*.045);f.nipRetreat=2.4;f.nipVictim=target.uid;target.memory.grudge={uid:f.uid,until:world.timeSec+28};}
@@ -624,8 +636,8 @@
         f.skel.color.set(tr, tg, tb, 1);
       }
 
-      f.skel.x = f.x - w / 2;
-      f.skel.y = h / 2 - f.y;
+      f.skel.x = f.x;
+      f.skel.y = -f.y;
       f.skel.scaleX = f.facing * fishScale(f);
       f.skel.scaleY = fishScale(f);
       f.skel.updateWorldTransform();

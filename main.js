@@ -31,6 +31,7 @@
     tool: 'feed',
     o2: 86,
     nh3: 8,
+    biofilter: 78,
     temp: 23,
     userTemp: 23,
     bubbler: true,
@@ -68,6 +69,7 @@
     fighter: ['Chiến binh', 'b-fighter'],
     prey: ['Cá đàn', 'b-prey'],
     bottom: ['Tầng đáy', 'b-bottom'],
+    support: ['Dọn bể', 'b-support'],
   };
 
   function resizeCanvases() {
@@ -129,8 +131,8 @@
         SPECIES[entry.id] = {
           ...entry,
           // Normalize visible body length, not raw Spine scale (different source bounds).
-          profile: { ...entry.profile, bodyLength: ({prey: 58, fighter: 94, bottom: 88, predator: 156})[entry.profile.group] * (entry.profile.scale / ({prey:.36,fighter:.44,bottom:.39,predator:.48})[entry.profile.group]),
-            scale: ({prey:58,fighter:94,bottom:88,predator:156})[entry.profile.group] * (entry.profile.scale / ({prey:.36,fighter:.44,bottom:.39,predator:.48})[entry.profile.group]) / Math.max(1, entry.spineJson.skeleton.width) },
+          profile: { ...entry.profile, bodyLength: ({prey: 58, fighter: 94, bottom: 88, predator: 156, support: 64})[entry.profile.group] * (entry.profile.scale / ({prey:.36,fighter:.44,bottom:.39,predator:.48,support:.34})[entry.profile.group]),
+            scale: ({prey:58,fighter:94,bottom:88,predator:156,support:64})[entry.profile.group] * (entry.profile.scale / ({prey:.36,fighter:.44,bottom:.39,predator:.48,support:.34})[entry.profile.group]) / Math.max(1, entry.spineJson.skeleton.width) },
           skelData,
           animData,
           crownAtt,
@@ -143,7 +145,7 @@
 
   let dockGroup = 'all';
   let spawnCount = 1;
-  const GROUP_ORDER = { predator: 1, fighter: 2, prey: 3, bottom: 4 };
+  const GROUP_ORDER = { predator: 1, fighter: 2, prey: 3, bottom: 4, support: 5 };
 
   window.setDockGroup = (g) => {
     dockGroup = g;
@@ -467,14 +469,17 @@
     }
     if (world.selectedUid === victim.uid) world.selectedUid = null;
 
-    // Leave corpse for scavengers unless completely swallowed tiny fry
-    if (!killer || fishSize(victim) >= 65) {
+    // Leave corpse for scavengers; small prey swallowed by a large predator leaves only minor scraps
+    const swallowedWhole = killer && fishSize(victim) < fishSize(killer) * 0.56;
+    if (!swallowedWhole || fishSize(victim) >= 60) {
+      const mFactor = swallowedWhole ? 0.28 : 1.0;
+      const mass = Math.max(10, Math.round(38 * (fishSize(victim) / 100) * mFactor));
       world.corpses.push({
         x: victim.x,
         y: Math.min(world.h - SAND_H - 12, victim.y),
         name: victim.p.vi,
-        mass: Math.round(45 * fishSize(victim) / 100),
-        maxMass: Math.round(45 * fishSize(victim) / 100),
+        mass,
+        maxMass: mass,
         age: 0,
         color: '#fca5a5'
       });
@@ -736,6 +741,7 @@
     buildEnvironmentGeometry();
     world.o2 = 88;
     world.nh3 = 6;
+    world.biofilter = 78;
     world.temp = world.userTemp;
     world.bubbler = true;
     world.disaster.active = null;
@@ -749,13 +755,19 @@
   window.loadBalancedPreset = () => {
     clearTank();
     const cohort = [
-      1014613, 1014613, 1014565, 1014565, 1014178, 1014178, 1013852, 1013852, 1014278,
-      1013498, 1014112, 1014078, 1013617,
-      1014681, 1013546, 1013546,
-      1014405, 1014144, 1013504, 1013375
+      // Nhóm 5: Nền sinh thái & cộng sinh (Ốc, Tép, Cua, Cá Bác Sĩ, Cá Thia Rêu, Cá Tuế)
+      1013409, 1013409, 1013895, 1013895, 1013895, 1014540, 1014343, 1013788, 1013405, 1013405, 1013405,
+      // Nhóm 3: Cá đàn
+      1014613, 1014613, 1014565, 1014565, 1014178, 1013852,
+      // Nhóm 4: Tầng đáy
+      1013498, 1014112, 1013617,
+      // Nhóm 2: Chiến binh
+      1014681, 1013546,
+      // Nhóm 1: Săn mồi đỉnh
+      1014405, 1013375
     ];
     cohort.forEach(id => spawnFish(id));
-    addLog('🌿 Khởi tạo <b>Hệ Sinh Thái Cân Bằng (20 con)</b>!', 'birth');
+    addLog('🌿 Khởi tạo <b>Hệ Sinh Thái 5 Tầng Đầy Đủ (24 sinh vật)</b>!', 'birth');
   };
   window.loadChaosPreset = () => {
     clearTank();

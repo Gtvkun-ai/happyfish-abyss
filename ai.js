@@ -77,23 +77,37 @@
       }
     }
 
-    // O2 balance (Algal bloom drains O2 heavily at night!)
+    // Biofilter (Nitrogen Cycle): thrives with O2 >= 35%, crashes when O2 < 30%
+    if (world.o2 >= 35) {
+      world.biofilter = Math.min(100, world.biofilter + 0.55 * dt);
+    } else if (world.o2 < 30) {
+      world.biofilter = Math.max(8, world.biofilter - (30 - world.o2) * 0.09 * dt);
+    }
+
+    // O2 balance (Algal bloom drains O2 at night; Algae Eater damselfish suppresses bloom!)
+    const algaeEaters = world.fishes.filter(x => hasTrait(x, 'algaeEater')).length;
+    const bloomSuppress = Math.max(0.25, 1 - algaeEaters * 0.38);
     const bioMass = world.fishes.reduce((s, f) => s + (f.onDryRock ? 0 : fishSize(f) / 100 * metabolism(f)), 0);
     const kelpTotal = world.kelps.reduce((s, k) => s + (k.hp > 25 ? k.hp / 100 : 0), 0);
     const tempPenalty = Math.max(0, world.temp - 22) * 0.10;
-    const bloomNightDrain = (dis.active === 'algalBloom' && !isDay) ? 3.2 : 0;
-    const heatDrain = dis.active === 'heatwave' ? 0.7 : 0;
-    const o2Prod = (world.bgId==='601120'?.65:0) + (world.bubbler ? 2.45 : 0.25) + (isDay ? kelpTotal * 0.26 + (dis.active === 'algalBloom' ? 0.8 : 0) : -kelpTotal * 0.06);
-    const o2Cons = bioMass * (0.14 + tempPenalty * 0.1) + bloomNightDrain + heatDrain;
+    const bloomNightDrain = (dis.active === 'algalBloom' && !isDay) ? 2.8 * bloomSuppress : 0;
+    const heatDrain = dis.active === 'heatwave' ? 0.65 : 0;
+    const o2Prod = (world.bgId==='601120'?.65:0) + (world.bubbler ? 2.45 : 0.25) + (isDay ? kelpTotal * 0.28 + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.05);
+    const o2Cons = bioMass * (0.12 + tempPenalty * 0.09) + bloomNightDrain + heatDrain;
     world.o2 = Math.max(5, Math.min(100, world.o2 + (o2Prod - o2Cons) * dt));
 
-    // NH3 pollution from corpses, rotting pellets, algal bloom decay, and crowding
+    // NH3 balance with Biofilter + Snails + Shrimp + Clean Crabs + Gobies + Kelp
     const rottingPellets = world.pellets.filter(p => p.onFloor).length;
-    const corpseTax = world.corpses.length * 0.55;
-    const wasteTax = bioMass * 0.035 + (dis.active === 'algalBloom' ? 0.22 : 0);
-    const gobyClean = world.fishes.filter(x => hasTrait(x, 'algaeCleaner')).length * 0.12;
-    const kelpClean = kelpTotal * 0.09 + gobyClean;
-    world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + rottingPellets * 0.14 - kelpClean) * dt));
+    const corpseTax = world.corpses.reduce((s, c) => s + 0.28 * (c.mass / Math.max(1, c.maxMass)), 0);
+    const wasteTax = bioMass * 0.026 + (dis.active === 'algalBloom' ? 0.20 * bloomSuppress : 0);
+    const snailCount = world.fishes.filter(x => hasTrait(x, 'snailGrazer')).length;
+    const shrimpCount = world.fishes.filter(x => hasTrait(x, 'shrimpCleaner')).length;
+    const crabCount = world.fishes.filter(x => hasTrait(x, 'sandSifter')).length;
+    const gobyCount = world.fishes.filter(x => hasTrait(x, 'algaeCleaner')).length;
+    const bioClean = (world.biofilter / 100) * 0.45;
+    const crewClean = snailCount * 0.12 + shrimpCount * 0.08 + crabCount * 0.24 + gobyCount * 0.13 + algaeEaters * 0.08;
+    const kelpClean = kelpTotal * 0.12 + bioClean + crewClean;
+    world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + rottingPellets * 0.10 - kelpClean) * dt));
 
     // Bubble emitter
     if (world.bubbler && Math.random() < dt * 14) {
@@ -152,9 +166,10 @@
       }
     }
 
-    // Regenerate kelp slowly when NH3 provides nutrients
+    // Regenerate kelp slowly when NH3 & Snails provide nutrients
+    const snailFert = world.fishes.filter(x => hasTrait(x, 'snailGrazer')).length * 0.22;
     for (const k of world.kelps) {
-      k.hp = Math.min(100, k.hp + (0.35 + world.nh3 * 0.018) * dt);
+      k.hp = Math.min(100, k.hp + (0.38 + world.nh3 * 0.02 + snailFert) * dt);
     }
 
     // Update UI bars
@@ -168,6 +183,13 @@
     nh3El.style.background = world.nh3 > 65 ? '#f43f5e' : (world.nh3 > 38 ? '#f59e0b' : '#10b981');
     document.getElementById('nh3Val').textContent = Math.round(world.nh3) + '%';
 
+    const bioEl = document.getElementById('bioBar');
+    if (bioEl) {
+      bioEl.style.width = Math.round(world.biofilter) + '%';
+      bioEl.style.background = world.biofilter < 35 ? '#f43f5e' : (world.biofilter < 60 ? '#f59e0b' : '#a78bfa');
+      document.getElementById('bioVal').textContent = Math.round(world.biofilter) + '%';
+    }
+
     document.getElementById('popVal').textContent = world.fishes.length;
     document.getElementById('killVal').textContent = world.totalDeaths;
   }
@@ -176,8 +198,8 @@
     return Math.hypot(ax - bx, ay - by);
   }
 
-  const INTENT = {air:'💨',stalk:'🎯', dash:'⚡', flee:'❗', grudge:'💢', rest:'💤', mob:'💢', hide:'💤', steal:'⚡', nip:'🎯', graze:'🌿'};
-  const INTENT_LABEL = {air:'Tìm bờ thở',stalk:'Rình mồi',dash:'Lao đớp',flee:'Hoảng chạy',grudge:'Trả thù',rest:'Hồi sức',mob:'Hội đồng',hide:'Trốn sáng',steal:'Cướp cám',nip:'Rỉa vây',graze:'Gặm rong',feed:'Ăn mồi',wander:'Bơi tự do'};
+  const INTENT = {air:'💨',heal:'🩺',stalk:'🎯', dash:'⚡', flee:'❗', grudge:'💢', rest:'💤', mob:'💢', hide:'💤', steal:'⚡', nip:'🎯', graze:'🌿'};
+  const INTENT_LABEL = {air:'Tìm bờ thở',heal:'Trị bệnh',stalk:'Rình mồi',dash:'Lao đớp',flee:'Hoảng chạy',grudge:'Trả thù',rest:'Hồi sức',mob:'Hội đồng',hide:'Trốn sáng',steal:'Cướp cám',nip:'Rỉa vây',graze:'Gặm rong',feed:'Ăn mồi',wander:'Bơi tự do'};
   const fishSize = f => f.p.bodyLength * f.growth * f.genes.sizeGene;
   const fishScale = f => f.p.scale * f.growth * f.genes.sizeGene;
   const metabolism = f => {const t=sampleEnv(f.x,f.y).temp;return !hasTrait(f,'coldLover') && t<19 ? clamp(1-(19-t)*.15,.45,1):1;};
@@ -236,8 +258,8 @@
       f.hitFlash = Math.max(0, f.hitFlash - dt);
       f.panicTimer = Math.max(0, f.panicTimer - dt);
 
-      // Hunger & Starvation
-      const hungerDrain = (f.p.group === 'predator' ? 1.15 : 0.85) * (f.isFrenzy ? 1.45 : 1) * metabolism(f);
+      // Hunger & Starvation (paced naturally for sustained ecosystem observation)
+      const hungerDrain = (f.p.group === 'predator' ? 0.65 : f.p.group === 'support' ? 0.35 : 0.48) * (f.isFrenzy ? 1.4 : 1) * metabolism(f);
       f.hunger = Math.max(0, f.hunger - hungerDrain * dt);
       if (f.hunger <= 0) {
         f.hp -= 5.2 * dt;
@@ -318,19 +340,20 @@
         }
       }
 
-      // Salmon Spawning Frenzy cycle
+      // Salmon Spawning Frenzy cycle (less spammy, respects predator population cap)
       if (hasTrait(f, 'spawningFrenzy')) {
         f.frenzyTimer += dt;
-        if (!f.isFrenzy && f.frenzyTimer > 28 && f.hunger > 45) {
+        if (!f.isFrenzy && f.frenzyTimer > 56 && f.hunger > 55) {
           f.isFrenzy = true;
           f.frenzyTimer = 0;
           addPopup(f.x, f.y - 26, '🔥 Hồi sinh sản!', '#fb7185');
-        } else if (f.isFrenzy && f.frenzyTimer > 11) {
+        } else if (f.isFrenzy && f.frenzyTimer > 10) {
           f.isFrenzy = false;
           f.frenzyTimer = 0;
-          if (world.fishes.length < 60 && f.hunger > 40) {
-            const baby=spawnFish(f.id, f.x + 12, f.y + 8, 0.52, false, f, null);
-            f.hunger -= 22;
+          const predCount = world.fishes.filter(x => x.p.group === 'predator').length;
+          if (world.fishes.length < 56 && predCount < 6 && f.hunger > 50) {
+            spawnFish(f.id, f.x + 12, f.y + 8, 0.52, false, f, null);
+            f.hunger -= 26;
             addLog(`<b>${f.p.vi}</b> đẻ con sau mùa sinh sản!`, 'birth');
           }
         }
@@ -374,11 +397,20 @@
           world.fishes.filter(a=>a!==o && !a.onDryRock && aggressive(a) && a.hp/a.maxHp>.35 && !a.exhausted && !knowsPoison(a,o) && dist(a.x,a.y,o.x,o.y)<150).length>=3),dTo);
         if(mob) offer('mob',134,mob);
       }
+      // Doctor Fish (Cleaner Wrasse): seeks out sick/poisoned/wounded fish to clean parasites & heal!
+      if (hasTrait(f, 'doctorFish')) {
+        const patient = closest(others.filter(o => !hasTrait(o, 'doctorFish') && (o.ichTimer > 0 || o.venomTimer > 0 || o.hp / o.maxHp < 0.78) && dTo(o) < 260 && lineClear(f.x, f.y, o.x, o.y, 0)), o => dTo(o) - (o.ichTimer > 0 ? 120 : o.venomTimer > 0 ? 80 : 0));
+        if (patient) offer('heal', patient.ichTimer > 0 ? 124 : 96, patient);
+      }
       const aggr=f.genes.aggressionOffset;
-      const huntThreshold=(f.p.group==='predator'?84:f.p.group==='fighter'?65:hasTrait(f,'blindSonar')&&isNight?88:0)+aggr*.45;
-      const wantsHunt=(aggr>-38 && f.hunger<huntThreshold) || f.isFrenzy || (aggr>=28 && f.hunger<82) || (hungry && f.p.diet!=='herbivore' && f.p.diet!=='detritivore' && f.p.diet!=='scavenger');
-      const huntable=o=>o.id!==f.id && !knowsPoison(f,o) && canSee(f,o) && dTo(o)<sight &&
-        fishSize(o)<size*(hungry?1.55:f.isFrenzy?1.15:aggr>=35?1.04:.92) &&
+      // Predators & aggressive fish still snap when annoyed even if fed, while starving triggers full pursuit.
+      const huntThreshold=(f.p.group==='predator'?74:f.p.group==='fighter'?58:hasTrait(f,'blindSonar')&&isNight?80:0)+aggr*.45;
+      const annoyedPred=(f.p.group==='predator' || aggr>=22) && f.p.group!=='support';
+      const wantsHunt=(aggr>-38 && f.hunger<huntThreshold) || f.isFrenzy || (aggr>=28 && f.hunger<80) || annoyedPred || (hungry && f.p.diet!=='herbivore' && f.p.diet!=='detritivore' && f.p.diet!=='scavenger');
+      const huntable=o=>o.id!==f.id && !knowsPoison(f,o) && canSee(f,o) &&
+        (!hasTrait(o,'doctorFish') || hungry) &&
+        dTo(o)<(f.hunger>=huntThreshold && !f.isFrenzy ? 72 : sight) &&
+        fishSize(o)<size*(hungry?1.55:f.isFrenzy?1.15:aggr>=35?1.04:.90) &&
         (!hasTrait(f,'surfaceDash') || hungry || o.y<WATER_TOP+170) &&
         (!hasTrait(f,'caveAmbush') || f.homeCaveIdx<0 || hungry || dist(o.x,o.y,world.caves[f.homeCaveIdx].x,floorY)<180);
       if(wantsHunt && !f.exhausted && (!hasTrait(f,'blindSonar') || isNight)){
@@ -400,9 +432,9 @@
         if(plant) offer('graze',hungry?110:85,plant);
       }
       if(f.hunger<90){
-        if(hasTrait(f,'scavenger') || (hasTrait(f,'plantGrazer') && f.hunger<50)){
-          const corpse=closest(world.corpses.filter(c=>c.mass>0 && dTo(c)<280),dTo);
-          if(corpse) offer('corpse',hungry?108:77,corpse);
+        if(hasTrait(f,'scavenger') || hasTrait(f,'shrimpCleaner') || (hasTrait(f,'plantGrazer') && f.hunger<50)){
+          const corpse=closest(world.corpses.filter(c=>c.mass>0 && dTo(c)<300),dTo);
+          if(corpse) offer('corpse',hungry?112:hasTrait(f,'sandSifter')?92:77,corpse);
         }
         const thief=hasTrait(f,'thief');
         const food=closest(world.pellets.filter(p=>dTo(p)<(thief?360:260) && (p.type!=='meat'||f.p.diet!=='herbivore') && ((f.p.group!=='predator' && f.p.diet!=='carnivore') || p.type!=='pellet')),p=>{
@@ -426,7 +458,18 @@
       let staminaRate=9, arrive=false;
       const attacking=['hunt','grudge','mob','nip'].includes(mode);
       if(!attacking){f.huntTarget=null;f.dashLeft=0;}
-      if(mode==='air' && target){f.tx=target.x;f.ty=target.y;f.intent='air';spd*=1.1;arrive=true;}else if(mode==='rest'||mode==='hide'){
+      if(mode==='air' && target){f.tx=target.x;f.ty=target.y;f.intent='air';spd*=1.1;arrive=true;}else if(mode==='heal' && target){
+        f.tx=target.x;f.ty=target.y;f.intent='heal';spd*=1.22;
+        if(dTo(target)<(size+fishSize(target))*.32+14 && f.biteCd<=0){
+          f.biteCd=1.6;playEat(f);
+          const curedIch=target.ichTimer>0;
+          if(curedIch)target.ichTimer=0;
+          if(target.venomTimer>0)target.venomTimer*=.4;
+          target.hp=Math.min(target.maxHp,target.hp+20);
+          f.hunger=Math.min(100,f.hunger+20);
+          addPopup(target.x,target.y-24,curedIch?'🩺 Khỏi nấm!':'🩺 +20 HP','#6ee7b7');
+        }
+      }else if(mode==='rest'||mode==='hide'){
         if(target){f.tx=target.x;f.ty=target.y;arrive=true;}
         else{f.tx=f.x;f.ty=f.y;arrive=true;}
         spd*=mode==='hide'?.70:(f.exhausted?.50:.72);
@@ -486,7 +529,13 @@
         }
       }else if(mode==='corpse' && target){
         f.tx=target.x;f.ty=target.y-6;arrive=true;
-        if(dTo(target)<35 && lineClear(f.x,f.y,target.x,target.y,0) && f.biteCd<=0 && target.mass>0){const eaten=Math.min(18,target.mass);target.mass-=eaten;f.biteCd=.7;playEat(f);f.hunger=Math.min(100,f.hunger+eaten*1.4);world.nh3=Math.max(0,world.nh3-eaten*.14);addPopup(f.x,f.y-18,'♻️ Dọn xác','#38bdf8');}
+        if(dTo(target)<36 && lineClear(f.x,f.y,target.x,target.y,0) && f.biteCd<=0 && target.mass>0){
+          const biteAmt=hasTrait(f,'sandSifter')?28:18;
+          const eaten=Math.min(biteAmt,target.mass);
+          target.mass-=eaten;f.biteCd=.7;playEat(f);f.hunger=Math.min(100,f.hunger+eaten*1.4);
+          world.nh3=Math.max(0,world.nh3-eaten*(hasTrait(f,'sandSifter')?.22:.15));
+          addPopup(f.x,f.y-18,hasTrait(f,'sandSifter')?'🦀 Dọn cát':'♻️ Dọn xác','#38bdf8');
+        }
       }else if((mode==='feed'||mode==='steal') && target){
         f.tx=target.x;f.ty=target.y+(mode==='steal'&&!target.onFloor?12:0);arrive=true;
         if(mode==='steal' && f.stamina>14){spd*=1.85;staminaRate=-22;}
@@ -500,8 +549,12 @@
           else if(hasTrait(f,'plantStealth') && world.kelps.some(k=>k.hp>25)){const k=closest(world.kelps.filter(k=>k.hp>25),k=>Math.abs(f.x-k.x));f.tx=k.x;f.ty=k.y-kelpHeight(k)*.45;}
           else{f.tx=70+Math.random()*(w-140);f.ty=f.p.zone==='surface'?WATER_TOP+34+Math.random()*65:f.p.zone==='bottom' && !(hasTrait(f,'blindSonar')&&isNight)?floorY-Math.random()*65:WATER_TOP+40+Math.random()*Math.max(15,floorY-WATER_TOP-55);}
         }
-        if(hasTrait(f,'algaeCleaner') && f.hunger<55 && f.y>floorY-55)f.hunger=Math.min(100,f.hunger+2.8*dt);
-        if(env.o2<28 && f.p.group!=='bottom')f.ty=WATER_TOP+22;
+        if((hasTrait(f,'algaeCleaner')||hasTrait(f,'snailGrazer')||hasTrait(f,'sandSifter')) && f.hunger<72 && f.y>floorY-60)f.hunger=Math.min(100,f.hunger+3.2*dt);
+        if((hasTrait(f,'shrimpCleaner')||hasTrait(f,'algaeEater')||hasTrait(f,'planktonFeeder')||f.p.group==='prey') && f.hunger<78 && (f.hiddenInKelp||env.light>.45||world.disaster.active==='algalBloom')){
+          const microRate=(hasTrait(f,'planktonFeeder')||hasTrait(f,'shrimpCleaner')||hasTrait(f,'algaeEater'))?2.6:1.35;
+          f.hunger=Math.min(100,f.hunger+microRate*dt);
+        }
+        if(env.o2<28 && f.p.group!=='bottom' && !hasTrait(f,'snailGrazer') && !hasTrait(f,'sandSifter'))f.ty=WATER_TOP+22;
       }
       if(f.exhausted){spd*=.65;staminaRate=Math.max(10,staminaRate);f.dashLeft=0;}
       f.stamina=clamp(f.stamina+staminaRate*dt,0,100);

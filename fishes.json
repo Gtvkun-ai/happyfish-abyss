@@ -418,5 +418,131 @@
     "json": "spine/1013174/1013174.json",
     "atlas": "spine/1013174/1013174.atlas",
     "png": "spine/1013174/1013174.png"
+  },
+  {
+    "id": 1013409,
+    "name": "Red Cuban Candy Snails",
+    "coin": 1500000,
+    "version": 20250101,
+    "speed": 6,
+    "spineVersion": "3.8.99",
+    "animations": [
+      "eat",
+      "swim",
+      "turn"
+    ],
+    "size": [
+      253,
+      1020
+    ],
+    "icon": "icons/1013409.png",
+    "json": "spine/1013409/1013409.json",
+    "atlas": "spine/1013409/1013409.atlas",
+    "png": "spine/1013409/1013409.png"
+  },
+  {
+    "id": 1013895,
+    "name": "Blue glazed wax shrimp",
+    "coin": 1500000,
+    "version": 20250101,
+    "speed": 6,
+    "spineVersion": "3.8.99",
+    "animations": [
+      "eat",
+      "swim",
+      "turn"
+    ],
+    "size": [
+      495,
+      801
+    ],
+    "icon": "icons/1013895.png",
+    "json": "spine/1013895/1013895.json",
+    "atlas": "spine/1013895/1013895.atlas",
+    "png": "spine/1013895/1013895.png"
+  },
+  {
+    "id": 1014540,
+    "name": "Coffee-brown Upright Clean Crab",
+    "coin": 1500000,
+    "version": 20250101,
+    "speed": 6,
+    "spineVersion": "3.8.99",
+    "animations": [
+      "eat",
+      "swim",
+      "turn"
+    ],
+    "size": [
+      508,
+      505
+    ],
+    "icon": "icons/1014540.png",
+    "json": "spine/1014540/1014540.json",
+    "atlas": "spine/1014540/1014540.atlas",
+    "png": "spine/1014540/1014540.png"
+  },
+  {
+    "id": 1014343,
+    "name": "red-brown striped cracked lips fish",
+    "coin": 1500000,
+    "version": 20250101,
+    "speed": 6,
+    "spineVersion": "3.8.99",
+    "animations": [
+      "eat",
+      "swim",
+      "turn"
+    ],
+    "size": [
+      247,
+      561
+    ],
+    "icon": "icons/1014343.png",
+    "json": "spine/1014343/1014343.json",
+    "atlas": "spine/1014343/1014343.atlas",
+    "png": "spine/1014343/1014343.png"
+  },
+  {
+    "id": 1013788,
+    "name": "Blue Goldwing Damselfish",
+    "coin": 1500000,
+    "version": 20250101,
+    "speed": 6,
+    "spineVersion": "3.8.99",
+    "animations": [
+      "eat",
+      "swim",
+      "turn"
+    ],
+    "size": [
+      254,
+      883
+    ],
+    "icon": "icons/1013788.png",
+    "json": "spine/1013788/1013788.json",
+    "atlas": "spine/1013788/1013788.atlas",
+    "png": "spine/1013788/1013788.png"
+  },
+  {
+    "id": 1013405,
+    "name": "Sweet orange garnet minnow",
+    "coin": 1500000,
+    "version": 20250101,
+    "speed": 6,
+    "spineVersion": "3.8.99",
+    "animations": [
+      "eat",
+      "swim",
+      "turn"
+    ],
+    "size": [
+      256,
+      832
+    ],
+    "icon": "icons/1013405.png",
+    "json": "spine/1013405/1013405.json",
+    "atlas": "spine/1013405/1013405.atlas",
+    "png": "spine/1013405/1013405.png"
   }
 ]

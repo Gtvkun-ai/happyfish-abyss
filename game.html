@@ -15,6 +15,7 @@
     --fight: #f59e0b;
     --prey: #10b981;
     --bot: #38bdf8;
+    --sup: #a78bfa;
   }
   * { box-sizing: border-box; user-select: none; }
   html, body {
@@ -98,6 +99,7 @@
   .b-fighter  { background: rgba(245,158,11,.2); color: #fcd34d; border: 1px solid rgba(245,158,11,.4); }
   .b-prey     { background: rgba(16,185,129,.2); color: #6ee7b7; border: 1px solid rgba(16,185,129,.4); }
   .b-bottom   { background: rgba(56,189,248,.2); color: #7dd3fc; border: 1px solid rgba(56,189,248,.4); }
+  .b-support  { background: rgba(167,139,250,.22); color: #ddd6fe; border: 1px solid rgba(167,139,250,.45); }
   .stat-row { display: grid; grid-template-columns: 64px 1fr 44px; align-items: center; gap: 6px; font-size: 11px; }
   .stat-bar { height: 7px; background: #1e293b; border-radius: 4px; overflow: hidden; }
   .stat-bar > div { height: 100%; }
@@ -130,6 +132,7 @@
   .tab-btn[data-g="fighter"].active { background: rgba(245,158,11,.22); border-color: var(--fight); color: #fcd34d; }
   .tab-btn[data-g="prey"].active { background: rgba(16,185,129,.22); border-color: var(--prey); color: #6ee7b7; }
   .tab-btn[data-g="bottom"].active { background: rgba(56,189,248,.22); border-color: var(--bot); color: #7dd3fc; }
+  .tab-btn[data-g="support"].active { background: rgba(167,139,250,.22); border-color: var(--sup); color: #ddd6fe; }
   .dock {
     padding: 5px 12px 8px; display: flex; align-items: center; gap: 8px;
     overflow-x: auto;
@@ -150,6 +153,7 @@
   .d-fighter { background: var(--fight); }
   .d-prey { background: var(--prey); }
   .d-bottom { background: var(--bot); }
+  .d-support { background: var(--sup); }
 
   .tooltip {
     position: fixed; z-index: 99; pointer-events: none; display: none;
@@ -180,6 +184,11 @@
         <span>NH₃</span>
         <div class="bar-wrap"><div class="bar-fill" id="nh3Bar" style="width:10%;background:#10b981"></div></div>
         <b id="nh3Val">10%</b>
+      </div>
+      <div class="meter" title="Hệ vi sinh lọc nền (Chu trình Nitơ). Cần O2 >= 35% để sống và phân giải NH3 thành dinh dưỡng cho rong.">
+        <span>🦠</span>
+        <div class="bar-wrap"><div class="bar-fill" id="bioBar" style="width:78%;background:#a78bfa"></div></div>
+        <b id="bioVal">78%</b>
       </div>
       <div class="temp-ctrl" title="Nhiệt độ nước (°C). Dưới 19°C cá nhiệt đới chậm và giảm trao đổi chất; cá Nam Cực được buff lạnh; nóng giảm O2.">
         <span>🌡️</span>
@@ -246,11 +255,12 @@
   <section class="dock-wrap">
     <div class="dock-tabs">
       <div class="dock-tab-group" id="dockTabs">
-        <button class="tab-btn active" data-g="all" onclick="setDockGroup('all')">Tất cả (20)</button>
+        <button class="tab-btn active" data-g="all" onclick="setDockGroup('all')">Tất cả (26)</button>
         <button class="tab-btn" data-g="predator" onclick="setDockGroup('predator')">🔴 Nhóm 1 · Săn mồi (5)</button>
         <button class="tab-btn" data-g="fighter" onclick="setDockGroup('fighter')">🟠 Nhóm 2 · Chiến binh (5)</button>
         <button class="tab-btn" data-g="prey" onclick="setDockGroup('prey')">🟢 Nhóm 3 · Cá đàn (5)</button>
         <button class="tab-btn" data-g="bottom" onclick="setDockGroup('bottom')">🔵 Nhóm 4 · Tầng đáy (5)</button>
+        <button class="tab-btn" data-g="support" onclick="setDockGroup('support')">🟣 Nhóm 5 · Dọn bể & Cộng sinh (6)</button>
       </div>
       <div class="dock-tab-group">
         <span style="font-size:11px;color:var(--muted)">Số lượng thả:</span>

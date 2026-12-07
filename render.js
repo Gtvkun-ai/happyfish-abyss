@@ -102,6 +102,7 @@ function renderBackground() {
 
   renderSandShadows();
   renderTerrainBack();
+  window.renderEventsBack?.(bg);
   renderPlankton(bg,false);
   renderEggs();
 
@@ -160,6 +161,7 @@ function renderSpineWebGL() {
   for (const f of world.fishes) {
     renderer.drawSkeleton(f.skel, false);
   }
+  window.renderEventsSpine?.();
   renderer.end();
 }
 
@@ -288,6 +290,7 @@ function renderOverlayFX() {
   }
 
   window.renderLiveOverlay?.();
+  window.renderEventsFront?.(fx);
 
   // Floating popups with crisp dark outline
   fx.font = 'bold 13px system-ui, sans-serif';

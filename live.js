@@ -544,10 +544,16 @@ function executeGiftAction(item) {
       break;
     }
     case 'disaster_30': {
-      startDisaster();
-      const title = DISASTER_DEFS[world.disaster.active]?.title || 'Thảm Họa';
-      pushLiveToast('🍩', `<b>${owner}</b> triệu hồi <b>${title}</b>! Mau cứu cá!`, 'kill');
-      LiveVoice.speak(`Cảnh báo khẩn cấp! ${spName} vừa triệu hồi thảm họa ${title.replace(/^[^\s]+\s/, '')}! Cả nhà mau cứu cá của mình đi!`, 3, true);
+      const pool = window.DRAMATIC_DISASTER_KEYS || [];
+      if (window.triggerEvent && pool.length) {
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        window.triggerEvent(pick, owner);
+      } else {
+        startDisaster();
+        const title = DISASTER_DEFS[world.disaster.active]?.title || 'Thảm Họa';
+        pushLiveToast('🍩', `<b>${owner}</b> triệu hồi <b>${title}</b>! Mau cứu cá!`, 'kill');
+        LiveVoice.speak(`Cảnh báo khẩn cấp! ${spName} vừa triệu hồi thảm họa ${title.replace(/^[^\s]+\s/, '')}! Cả nhà mau cứu cá của mình đi!`, 3, true);
+      }
       break;
     }
     case 'rescue_30':
@@ -727,6 +733,23 @@ function updateLiveDirector(rawDt) {
     }
   }
 
+  // Priority 3.5: Spotlight active dramatic Boss / Dragon / Whale / Whirlpool event!
+  const evSt = world.eventState;
+  if (evSt?.active && d.priority < 4) {
+    const focusActor = evSt.actors?.[0];
+    if (focusActor) {
+      d.targetUid = null;
+      d.targetX = focusActor.x;
+      d.targetY = focusActor.y;
+      d.targetZoom = baseZoom * (evSt.active === 'boss_kraken' ? 1.08 : 1.0);
+    } else if (evSt.whirlpool) {
+      d.targetUid = null;
+      d.targetX = evSt.whirlpool.x;
+      d.targetY = evSt.whirlpool.y;
+      d.targetZoom = baseZoom * 1.0;
+    }
+  }
+
   // Critically-damped silky camera motion (zero jitter!)
   const panAlpha = 1 - Math.exp(-rawDt * 2.6);
   const zoomAlpha = 1 - Math.exp(-rawDt * 1.9);
@@ -812,7 +835,11 @@ function updateLiveHud() {
   if (!liveState.active) return;
   const statsEl = document.getElementById('liveStatsPill');
   if (statsEl) {
-    const dis = world.disaster.active ? ` · <span style="color:#fda4af">🚨 ${DISASTER_DEFS[world.disaster.active]?.title} (${Math.ceil(world.disaster.timer)}s)</span>` : '';
+    const evSt = world.eventState;
+    const evDef = evSt?.active ? window.WORLD_EVENT_DEFS?.[evSt.active] : null;
+    const dis = evDef
+      ? ` · <span style="color:${evDef.accent}">${evDef.title} (${Math.ceil(evSt.timer)}s)</span>`
+      : (world.disaster.active ? ` · <span style="color:#fda4af">🚨 ${DISASTER_DEFS[world.disaster.active]?.title} (${Math.ceil(world.disaster.timer)}s)</span>` : '');
     statsEl.innerHTML =
       `<span>🫧 O₂ <b>${Math.round(world.o2)}%</b></span>` +
       `<span>☠️ NH₃ <b style="color:${world.nh3 > 50 ? '#fb7185' : '#6ee7b7'}">${Math.round(world.nh3)}%</b></span>` +
@@ -1108,6 +1135,32 @@ stageWrap?.addEventListener('pointerdown', (e) => {
   if (e.target.closest?.('.live-legend') || e.target.closest?.('.live-ticker')) return;
   if (liveState.active && liveState.director) liveState.dir.pauseLeft = 6.0;
 });
+
+window.onLiveWorldEvent = (key, def, caller) => {
+  const spCaller = caller ? `${caller.replace(/^@/, '')} vừa triệu hồi ` : '';
+  const toastKind = def.kind === 'boss' ? 'boss' : (def.kind === 'blessing' ? 'good' : 'kill');
+  pushLiveToast(def.title.split(' ')[0], `${caller ? `<b>${caller}</b> triệu hồi ` : ''}<b>${def.title}</b>!`, toastKind);
+  if (key === 'boss_kraken') {
+    LiveVoice.speak(`Báo động đỏ! ${spCaller}Quái vật Boss Kraken Vực Sâu đã xuất hiện! Toàn bộ cá của cả nhà mau hợp lực đánh Boss nhận kho báu!`, 4, true);
+  } else if (key === 'lightning_storm') {
+    LiveVoice.speak(`Cẩn thận! ${spCaller}Bão sét Lôi Đình! Rồng Lôi đang giáng sấm chớp xuống bể!`, 3, true);
+  } else if (key === 'deep_freeze') {
+    LiveVoice.speak(`Lạnh buốt rồi! ${spCaller}Kỷ Băng Hà! Rồng Băng đang đóng băng toàn bộ mặt hồ!`, 3, true);
+  } else if (key === 'volcano_eruption') {
+    LiveVoice.speak(`Cảnh báo! ${spCaller}Mạch ngầm Núi Lửa bùng phát! Rồng Lửa đang đốt nóng đáy đại dương!`, 3, true);
+  } else if (key === 'whirlpool') {
+    LiveVoice.speak(`Nguy hiểm! ${spCaller}Xoáy nước đại dương khổng lồ đang cuốn phăng đàn cá!`, 3, true);
+  } else if (key === 'biolum_night') {
+    LiveVoice.speak(`Đẹp quá cả nhà ơi! Đêm Phát Quang xuất hiện, đàn Sứa Lược đang hồi máu và nhân đôi tốc độ ấp trứng toàn bể!`, 3, true);
+  } else if (key === 'whale_fall') {
+    LiveVoice.speak(`Đại tiệc đến rồi! Cá Voi Gai Vực Sâu khổng lồ đang băng qua bể rải cơn mưa thịt kho báu!`, 3, true);
+  }
+};
+
+window.onLiveBossVictory = (mvpName, dmg) => {
+  pushLiveToast('🏆', `<b>HẠ GỤC BOSS KRAKEN!</b> MVP: <b>${mvpName}</b> (${dmg} sát thương)!`, 'boss');
+  LiveVoice.speak(`Chúc mừng cả nhà đã hạ gục Boss Kraken Vực Sâu! Vinh danh M V P ${String(mvpName).replace(/^@/, '')} dẫn đầu sát thương! Toàn bể nhận mưa thịt kho báu!`, 4, true);
+};
 
 // Support clean OBS Browser Source launch via ?live=1 (pure clean feed, auto-connect TikFinity!)
 window.addEventListener('DOMContentLoaded', () => {

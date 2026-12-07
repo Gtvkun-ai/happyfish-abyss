@@ -389,7 +389,18 @@
       </div>
 </div>
             <div class="menu-title">Bể &amp; kịch bản</div>
-            <div class="menu-grid"><select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;font-weight:600;cursor:pointer;"></select><button onclick="loadBalancedPreset()" style="border-color:#10b981">🌿 Bể Cân Bằng</button><button onclick="loadChaosPreset()" style="border-color:#f43f5e">⚔️ Hỗn Chiến</button><button onclick="triggerNextDisaster()" style="border-color:#f59e0b" title="Kích hoạt ngay 1 thảm họa ngẫu nhiên">⚡ Thảm Họa</button><button onclick="clearTank()" class="danger">🧹 Xoá Bể</button></div>
+            <div class="menu-grid"><select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;font-weight:600;cursor:pointer;"></select><button onclick="loadBalancedPreset()" style="border-color:#10b981">🌿 Bể Cân Bằng</button><button onclick="loadChaosPreset()" style="border-color:#f43f5e">⚔️ Hỗn Chiến</button><button onclick="triggerNextDisaster()" style="border-color:#f59e0b" title="Kích hoạt ngay 1 sự kiện ngẫu nhiên">⚡ Event Ngẫu Nhiên</button><button onclick="clearTank()" class="danger">🧹 Xoá Bể</button></div>
+            <div class="menu-title">🌟 Sự kiện &amp; Đại hoạ (Test)</div>
+            <div class="menu-grid">
+              <button onclick="triggerEvent('boss_kraken')" style="border-color:#f43f5e;color:#fda4af">🐙 Boss Kraken</button>
+              <button onclick="triggerEvent('lightning_storm')" style="border-color:#facc15;color:#fef08a">⚡ Bão Sét Rồng</button>
+              <button onclick="triggerEvent('deep_freeze')" style="border-color:#38bdf8;color:#bae6fd">❄️ Kỷ Băng Hà</button>
+              <button onclick="triggerEvent('volcano_eruption')" style="border-color:#fb923c;color:#fed7aa">🌋 Núi Lửa Rồng</button>
+              <button onclick="triggerEvent('whirlpool')" style="border-color:#22d3ee;color:#a5f3fc">🌀 Xoáy Nước</button>
+              <button onclick="triggerEvent('biolum_night')" style="border-color:#a855f7;color:#e9d5ff">✨ Đêm Phát Quang</button>
+              <button onclick="triggerEvent('whale_fall')" style="border-color:#34d399;color:#a7f3d0">🐋 Đại Tiệc Cá Voi</button>
+              <button onclick="stopActiveEvent()" class="danger">⏹️ Dừng Event</button>
+            </div>
             <div class="menu-title">Quan sát &amp; kiểm thử</div>
             <div class="menu-grid"><button onclick="setTool('poke')" id="tool-poke">👉 Chọc / Dọa</button><button onclick="toggleIntent()" id="btnIntent" aria-pressed="false" title="Hiện ý định AI trên đầu cá">🎯 Ý định: TẮT</button><button onclick="toggleSound()" id="btnSound" aria-pressed="false">🔇 Âm thanh: TẮT</button><button onclick="toggleSidebar()" id="btnSidebar" aria-expanded="true">◀ Ẩn bảng</button><button id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button><button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍-</button><button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍+</button><button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460">🖼️ Toàn cảnh</button><button id="btnAtmosphere" onclick="toggleAtmosphere()" class="active" aria-pressed="true">Hiệu ứng nước: BẬT</button><button onclick="toggleLiveHostPanel(true)" style="border-color:#38bdf8;color:#7dd3fc">🎛️ Bảng Host TikTok (H)</button></div>
             <div class="audio-mix" aria-label="Bộ trộn âm thanh"><label>Tổng<input type="range" min="0" max="100" value="68" oninput="setFishAudioVolume('master',this.value)" aria-label="Tổng"><span id="audio-master-value">68%</span></label><label>Môi trường<input type="range" min="0" max="100" value="70" oninput="setFishAudioVolume('amb',this.value)" aria-label="Môi trường"><span id="audio-amb-value">70%</span></label><label>Sinh vật<input type="range" min="0" max="100" value="80" oninput="setFishAudioVolume('sfx',this.value)" aria-label="Sinh vật"><span id="audio-sfx-value">80%</span></label><label>Giao diện<input type="range" min="0" max="100" value="60" oninput="setFishAudioVolume('ui',this.value)" aria-label="Giao diện"><span id="audio-ui-value">60%</span></label></div>
@@ -515,6 +526,17 @@
     <button onclick="simulateTikTok('boss')">🎩 99xu · Boss Vàng</button>
     <button onclick="simulateTikTok('world')" style="grid-column:1/-1">🕶️ 199xu · Đổi Map + Cặp Cá Hồi Vàng</button>
   </div>
+  <div class="menu-title">🌟 Kích hoạt Sự Kiện &amp; Boss Raid</div>
+  <div class="lhp-grid">
+    <button onclick="triggerEvent('boss_kraken')" style="border-color:#f43f5e;color:#fda4af">🐙 Boss Kraken</button>
+    <button onclick="triggerEvent('lightning_storm')" style="border-color:#facc15;color:#fef08a">⚡ Bão Sét Rồng</button>
+    <button onclick="triggerEvent('deep_freeze')" style="border-color:#38bdf8;color:#bae6fd">❄️ Kỷ Băng Hà</button>
+    <button onclick="triggerEvent('volcano_eruption')" style="border-color:#fb923c;color:#fed7aa">🌋 Núi Lửa Rồng</button>
+    <button onclick="triggerEvent('whirlpool')" style="border-color:#22d3ee;color:#a5f3fc">🌀 Xoáy Nước</button>
+    <button onclick="triggerEvent('biolum_night')" style="border-color:#a855f7;color:#e9d5ff">✨ Đêm Phát Quang</button>
+    <button onclick="triggerEvent('whale_fall')" style="border-color:#34d399;color:#a7f3d0">🐋 Tiệc Cá Voi</button>
+    <button onclick="stopActiveEvent()" class="danger">⏹️ Dừng Event</button>
+  </div>
   <div class="lhp-note">
     <b>Phím tắt Host (ẩn với người xem):</b> <code>L</code> Live · <code>H</code> Bảng Host · <code>D</code> Thanh Test Quà · <code>V</code> MC AI · <code>F</code> Fullscreen · <code>Esc</code> Thoát.<br>
     <b>OBS / TikTok LIVE Studio:</b> Dùng <code>game.html?live=1</code> (sạch trơn không thanh dưới) hoặc <code>game.html?live=1&amp;clean=1</code> (chỉ bể cá + tên viewer để bạn tự chèn overlay TikTok riêng).
@@ -523,11 +545,13 @@
 
 <script src="vendor/spine-webgl.js"></script>
 <script src="fishes_bundle.js"></script>
+<script src="event_bundle.js"></script>
 <script src="main.js"></script>
 <script src="maps.js"></script>
 <script src="ai.js"></script>
 <script src="render.js"></script>
 <script src="life.js"></script>
+<script src="events.js"></script>
 <script src="audio_bundle.js"></script>
 <script src="audio.js"></script>
 <script src="live.js"></script>

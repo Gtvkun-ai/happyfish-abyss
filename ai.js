@@ -34,20 +34,25 @@
         addLog(`✅ Đã qua đợt <b>${ended.title}</b>.`, 'env');
       }
     } else {
-      // Relax temperature gently back toward user's slider setting
-      if (Math.abs(world.temp - world.userTemp) > 0.1) {
+      // Relax temperature gently back toward user's slider setting (unless a dramatic Freeze/Volcano event controls temp)
+      const evAct = world.eventState?.active;
+      if (evAct !== 'deep_freeze' && evAct !== 'volcano_eruption' && Math.abs(world.temp - world.userTemp) > 0.1) {
         world.temp += Math.sign(world.userTemp - world.temp) * 2.2 * dt;
       }
-      dis.cooldown -= dt;
-      if (dis.cooldown <= 0 && world.fishes.length > 0) {
-        startDisaster();
+      if (!evAct) {
+        dis.cooldown -= dt;
+        if (dis.cooldown <= 0 && world.fishes.length > 0) {
+          startDisaster();
+        }
       }
     }
 
-    // Update disaster pill & slider UI
+    // Update disaster pill & slider UI (yield to active dramatic event if one is running)
     const dPill = document.getElementById('disasterPill');
     const dLbl = document.getElementById('disasterLabel');
-    if (dis.active) {
+    if (world.eventState?.active) {
+      // Pill is updated inside events.js
+    } else if (dis.active) {
       dPill.style.borderColor = '#f43f5e';
       dPill.style.background = 'rgba(76, 29, 43, 0.85)';
       dLbl.innerHTML = `<span style="color:#fda4af">🚨 ${DISASTER_DEFS[dis.active].title} (${Math.ceil(dis.timer)}s)</span>`;

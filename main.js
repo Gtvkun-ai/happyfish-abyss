@@ -654,6 +654,15 @@
   const DISASTER_KEYS = Object.keys(DISASTER_DEFS);
 
   function startDisaster(typeKey = null) {
+    // When triggered automatically or via "Thảm Họa" button/30xu Donut without a legacy key,
+    // cycle through our dramatic Spine Boss / Dragon / Whirlpool / Blessing events!
+    if (!typeKey && window.triggerEvent && window.DRAMATIC_DISASTER_KEYS) {
+      const pool = Math.random() < 0.25 && window.BLESSING_EVENT_KEYS
+        ? window.BLESSING_EVENT_KEYS
+        : window.DRAMATIC_DISASTER_KEYS;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      if (window.triggerEvent(pick)) return;
+    }
     const d = world.disaster;
     const key = typeKey || d.nextType || DISASTER_KEYS[Math.floor(Math.random() * DISASTER_KEYS.length)];
     const def = DISASTER_DEFS[key];
@@ -1064,7 +1073,7 @@
     if (dt > 0) {
       // Substeps keep interception, bite cooldown and boids stable at 5x.
       const steps=Math.ceil(dt/.033), step=dt/steps;
-      for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);updateFishAI(step);updateNursery(step);}
+      for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);updateFishAI(step);updateNursery(step);window.updateEvents?.(step);}
       uiTick += rawDt;
       if (uiTick > 0.25) { uiTick = 0; updateSidebarUI(); }
     }
@@ -1081,6 +1090,7 @@
 
   window.addEventListener("DOMContentLoaded",()=>{
     resizeCanvases();
+    window.initEventBundle?.();
     initBundle(()=>{buildDock();if(world.live?.active && window.loadLiveStarterPreset)loadLiveStarterPreset();else loadBalancedPreset();requestAnimationFrame(frame);});
   });
 

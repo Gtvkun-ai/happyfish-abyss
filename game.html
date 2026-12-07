@@ -192,6 +192,7 @@
       <button onclick="waterChange()">💧 Thay 40% Nước</button>
       <button onclick="addKelp()">🌱 +Rong</button>
       <button onclick="rainInsects()">🌧️ Mưa Bọ</button>
+      <select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;padding:4px 8px;font-size:12px;font-weight:600;cursor:pointer;"></select>
     </div>
     <div class="hint-pill" id="hintPill">Click mặt bể để Rải Cám · Click thanh cá bên dưới để thả thêm loài · Click vào cá để Soi / Đổi mục tiêu</div>
   </main>
@@ -263,9 +264,15 @@
     corpses: [],
     bubbles: [],
     popups: [],
+    biteEffects: [],
+    particles: [],
+    shockwaves: [],
+    shake: 0,
     kelps: [],
     caves: [],
     dryRocks: [],
+    bgId: '601051',
+    bgImages: {},
   };
 
   const ROLE_LABELS = {
@@ -314,8 +321,20 @@
   }
   window.addEventListener('resize', resizeCanvases);
 
-  // Load bundled 20 fishes (100% offline safe)
+  // Load bundled 20 fishes & 4 HD backgrounds (100% offline safe)
   function initBundle(onReady) {
+    const bgs = window.BG_BUNDLE || [];
+    const bgSel = document.getElementById('bgSelect');
+    if (bgSel && bgs.length) {
+      bgSel.innerHTML = bgs.map(b => `<option value="${b.id}">🖼️ ${b.name}</option>`).join('');
+      bgSel.value = world.bgId;
+    }
+    for (const b of bgs) {
+      const bi = new Image();
+      bi.src = b.url;
+      world.bgImages[b.id] = bi;
+    }
+
     const items = window.FISH_BUNDLE || [];
     let remaining = items.length;
     if (!remaining) return;
@@ -393,6 +412,57 @@
     div.innerHTML = `<span style="color:#64748b">[${stamp}]</span> ${text}`;
     box.prepend(div);
     while (box.children.length > 55) box.removeChild(box.lastChild);
+  }
+
+  function spawnBiteVfx(attacker, victim, dmg, isKill) {
+    const ang = Math.atan2(victim.y - attacker.y, victim.x - attacker.x);
+    const ix = attacker.x + Math.cos(ang) * 18 * attacker.growth;
+    const iy = attacker.y + Math.sin(ang) * 18 * attacker.growth;
+
+    // 1. Jaw-snap / fang crescent
+    world.biteEffects.push({
+      x: (ix + victim.x) * 0.5,
+      y: (iy + victim.y) * 0.5,
+      ang,
+      scale: Math.max(0.85, attacker.growth * (isKill ? 1.45 : 1.05)),
+      life: 0.24,
+      maxLife: 0.24,
+      isKill,
+    });
+
+    // 2. Expanding water shockwave ring
+    world.shockwaves.push({
+      x: victim.x,
+      y: victim.y,
+      r: 8,
+      maxR: isKill ? 56 : 36,
+      life: 0.28,
+      maxLife: 0.28,
+      color: isKill ? 'rgba(251, 113, 133, 0.9)' : 'rgba(255, 255, 255, 0.78)',
+    });
+
+    // 3. Burst of blood droplets, shiny scale flakes, and impact bubbles
+    const count = isKill ? 20 : 11;
+    for (let i = 0; i < count; i++) {
+      const a = ang + (Math.random() - 0.5) * 2.2;
+      const spd = (65 + Math.random() * 145) * (isKill ? 1.25 : 1.0);
+      const kind = i % 4 === 0 ? 'bubble' : (i % 3 === 0 ? 'scale' : 'blood');
+      world.particles.push({
+        x: victim.x + (Math.random() - 0.5) * 10,
+        y: victim.y + (Math.random() - 0.5) * 10,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 20,
+        r: kind === 'blood' ? (2.2 + Math.random() * 2.5) : (2 + Math.random() * 2),
+        kind,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8,
+      });
+    }
+
+    // 4. Camera impact shake on heavy hit / kill
+    if (isKill || dmg >= 16) {
+      world.shake = Math.min(8, world.shake + (isKill ? 5.5 : 2.8));
+    }
   }
 
   function addPopup(x, y, text, color = '#fff') {
@@ -882,23 +952,37 @@
         const strikeRange = (hasTrait(f, 'suctionStrike') ? 56 : 34) * f.growth;
         const d = dist(f.x, f.y, targetFish.x, targetFish.y);
         if (hasTrait(f, 'surfaceDash')) spd *= 1.32;
+        if (Math.random() < dt * 8) {
+          world.particles.push({
+            x: f.x - f.facing * 20 * f.growth,
+            y: f.y + (Math.random() - 0.5) * 8,
+            vx: -f.vx * 0.15,
+            vy: -22 - Math.random() * 18,
+            r: 1.6 + Math.random() * 1.8,
+            kind: 'bubble',
+            life: 0.4,
+            maxLife: 0.4,
+          });
+        }
         if (d < strikeRange && f.biteCd <= 0) {
           f.biteCd = hasTrait(f, 'finNip') ? 0.75 : 1.05;
           playEat(f);
           let dmg = f.p.atk * f.growth;
           if (hasTrait(targetFish, 'armored')) dmg *= 0.5;
           targetFish.hp -= dmg;
-          targetFish.hitFlash = 0.25;
+          targetFish.hitFlash = 0.28;
           targetFish.panicTimer = 1.5;
-          addPopup(targetFish.x, targetFish.y - 18, `-${Math.round(dmg)}`, '#fb7185');
+          const willKill = targetFish.hp <= 0;
+          spawnBiteVfx(f, targetFish, dmg, willKill);
+          addPopup(targetFish.x, targetFish.y - 22, `-${Math.round(dmg)}`, willKill ? '#ff4d6d' : '#fde047');
 
           // Venom reaction!
           if (hasTrait(targetFish, 'venomThorns')) {
             f.venomTimer = 4.5;
-            addPopup(f.x, f.y - 24, '☠️ Dính độc!', '#a3e635');
+            addPopup(f.x, f.y - 26, '☠️ Dính độc!', '#bef264');
           }
 
-          if (targetFish.hp <= 0) {
+          if (willKill) {
             f.hunger = Math.min(100, f.hunger + 44);
             f.growth = Math.min(f.maxGrowth, f.growth + 0.06);
             f.maxHp = f.p.hp * f.growth;
@@ -1047,13 +1131,34 @@
       f.skel.updateWorldTransform();
     }
 
-    // Update popups
+    // Update popups & combat VFX
     for (let i = world.popups.length - 1; i >= 0; i--) {
       const p = world.popups[i];
-      p.y -= 28 * dt;
+      p.y -= 32 * dt;
       p.life -= dt;
       if (p.life <= 0) world.popups.splice(i, 1);
     }
+    for (let i = world.biteEffects.length - 1; i >= 0; i--) {
+      world.biteEffects[i].life -= dt;
+      if (world.biteEffects[i].life <= 0) world.biteEffects.splice(i, 1);
+    }
+    for (let i = world.shockwaves.length - 1; i >= 0; i--) {
+      const s = world.shockwaves[i];
+      s.life -= dt;
+      const t = 1 - Math.max(0, s.life / s.maxLife);
+      s.r = 8 + (s.maxR - 8) * t;
+      if (s.life <= 0) world.shockwaves.splice(i, 1);
+    }
+    for (let i = world.particles.length - 1; i >= 0; i--) {
+      const pt = world.particles[i];
+      pt.life -= dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.kind === 'bubble') pt.vy -= 45 * dt;
+      else { pt.vx *= 0.94; pt.vy = pt.vy * 0.94 + 38 * dt; }
+      if (pt.life <= 0) world.particles.splice(i, 1);
+    }
+    world.shake = Math.max(0, world.shake - 24 * dt);
   }
 
   function renderBackground() {
@@ -1063,33 +1168,38 @@
     const daySin = Math.max(0, Math.sin((world.dayFloat - 0.25) * Math.PI * 2));
     const murky = world.nh3 / 100;
 
-    // Sky above water
-    const skyTop = daySin > 0.15 ? '#0f2942' : '#030812';
-    const skyBot = daySin > 0.15 ? '#1e4e79' : '#091528';
-    const skyG = bg.createLinearGradient(0, 0, 0, WATER_TOP);
-    skyG.addColorStop(0, skyTop);
-    skyG.addColorStop(1, skyBot);
-    bg.fillStyle = skyG;
-    bg.fillRect(0, 0, w, WATER_TOP);
+    // 1. Draw HD HappyFish Background image (cover fit) if loaded
+    const bgImg = world.bgImages[world.bgId];
+    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+      const iw = bgImg.naturalWidth, ih = bgImg.naturalHeight;
+      const scale = Math.max(w / iw, h / ih);
+      const dw = iw * scale, dh = ih * scale;
+      const dx = (w - dw) * 0.5, dy = (h - dh) * 0.5;
+      bg.drawImage(bgImg, dx, dy, dw, dh);
+    } else {
+      const wg = bg.createLinearGradient(0, 0, 0, h);
+      wg.addColorStop(0, '#0c3559');
+      wg.addColorStop(1, '#041426');
+      bg.fillStyle = wg;
+      bg.fillRect(0, 0, w, h);
+    }
 
-    // Water gradient reacting to daySin & NH3 murkiness
-    const rTop = Math.round(8 + daySin * 16 + murky * 46);
-    const gTop = Math.round(28 + daySin * 68 + murky * 42);
-    const bTop = Math.round(58 + daySin * 96 - murky * 32);
-    const rBot = Math.round(4 + daySin * 6 + murky * 32);
-    const gBot = Math.round(14 + daySin * 26 + murky * 28);
-    const bBot = Math.round(32 + daySin * 44 - murky * 20);
-    const wg = bg.createLinearGradient(0, WATER_TOP, 0, h);
-    wg.addColorStop(0, `rgb(${rTop},${gTop},${bTop})`);
-    wg.addColorStop(1, `rgb(${rBot},${gBot},${bBot})`);
-    bg.fillStyle = wg;
-    bg.fillRect(0, WATER_TOP, w, h - WATER_TOP);
+    // 2. Dynamic Day/Night + NH3 Murkiness atmosphere overlay
+    const nightAlpha = (1 - daySin) * 0.44;
+    if (nightAlpha > 0.02) {
+      bg.fillStyle = `rgba(3, 10, 26, ${nightAlpha.toFixed(3)})`;
+      bg.fillRect(0, 0, w, h);
+    }
+    if (murky > 0.08) {
+      bg.fillStyle = `rgba(74, 88, 28, ${(murky * 0.42).toFixed(3)})`;
+      bg.fillRect(0, WATER_TOP, w, h - WATER_TOP);
+    }
 
-    // Sunbeams during daytime
+    // 3. Subtle Sunbeams during daytime
     if (daySin > 0.15) {
       bg.save();
-      bg.globalAlpha = 0.08 * daySin * (1 - murky * 0.5);
-      bg.fillStyle = '#bae6fd';
+      bg.globalAlpha = 0.075 * daySin * (1 - murky * 0.5);
+      bg.fillStyle = '#e0f2fe';
       for (let i = 0; i < 4; i++) {
         const bx = w * (0.16 + i * 0.22) + Math.sin(world.timeSec * 0.4 + i) * 18;
         bg.beginPath();
@@ -1103,8 +1213,8 @@
       bg.restore();
     }
 
-    // Animated water surface wave
-    bg.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+    // 4. Gentle translucent water surface line
+    bg.strokeStyle = 'rgba(186, 230, 253, 0.32)';
     bg.lineWidth = 2;
     bg.beginPath();
     for (let x = 0; x <= w; x += 18) {
@@ -1113,84 +1223,88 @@
     }
     bg.stroke();
 
-    // Emergent Rock on top-left for Mudskipper
+    // 5. Emergent Rock ledge on top-left for Mudskipper (subtle shaded rock)
     for (const r of world.dryRocks) {
+      bg.save();
+      bg.globalAlpha = 0.72;
       bg.fillStyle = '#334155';
       bg.beginPath();
-      bg.ellipse(r.x, r.y + 12, r.w * 0.56, r.h * 0.72, 0, 0, Math.PI * 2);
+      bg.ellipse(r.x, r.y + 12, r.w * 0.54, r.h * 0.65, 0, 0, Math.PI * 2);
       bg.fill();
-      bg.fillStyle = '#475569';
+      bg.fillStyle = '#64748b';
       bg.beginPath();
-      bg.ellipse(r.x - 6, r.y + 4, r.w * 0.44, r.h * 0.45, 0, 0, Math.PI * 2);
+      bg.ellipse(r.x - 6, r.y + 5, r.w * 0.4, r.h * 0.38, 0, 0, Math.PI * 2);
       bg.fill();
+      bg.restore();
     }
 
-    // Bottom caves
+    // 6. Soft Cave Hiding Zones
     for (const c of world.caves) {
+      bg.save();
+      bg.globalAlpha = 0.58;
       bg.fillStyle = '#1e293b';
       bg.beginPath();
-      bg.arc(c.x, floorY + 8, c.r, Math.PI, 0);
+      bg.arc(c.x, floorY + 12, c.r * 0.85, Math.PI, 0);
       bg.fill();
-      bg.fillStyle = '#070e18';
+      bg.fillStyle = '#040914';
       bg.beginPath();
-      bg.arc(c.x, floorY + 8, c.r * 0.58, Math.PI, 0);
+      bg.arc(c.x, floorY + 12, c.r * 0.5, Math.PI, 0);
       bg.fill();
+      bg.restore();
     }
 
-    // Swaying Kelp / Aquatic plants
+    // 7. Semi-transparent swaying Kelp / Aquatic plants blending with HD backdrop
+    bg.save();
+    bg.globalAlpha = 0.62;
     for (const k of world.kelps) {
       const heightRatio = Math.max(0.25, k.hp / 100);
       for (let b = 0; b < k.blades; b++) {
-        const bx = k.x + (b - (k.blades - 1) / 2) * 11;
-        const bh = k.height * heightRatio * (0.8 + (b % 2) * 0.25);
-        const sway = Math.sin(world.timeSec * 1.8 + k.phase + b * 0.7) * 14;
-        bg.strokeStyle = b % 2 ? '#15803d' : '#16a34a';
-        bg.lineWidth = 7;
+        const bx = k.x + (b - (k.blades - 1) / 2) * 10;
+        const bh = k.height * heightRatio * (0.75 + (b % 2) * 0.25);
+        const sway = Math.sin(world.timeSec * 1.8 + k.phase + b * 0.7) * 16;
+        bg.strokeStyle = b % 2 ? '#166534' : '#15803d';
+        bg.lineWidth = 6;
         bg.lineCap = 'round';
         bg.beginPath();
-        bg.moveTo(bx, floorY + 6);
-        bg.quadraticCurveTo(bx + sway * 0.6, floorY - bh * 0.5, bx + sway, floorY - bh);
+        bg.moveTo(bx, floorY + 18);
+        bg.quadraticCurveTo(bx + sway * 0.55, floorY - bh * 0.5, bx + sway, floorY - bh);
         bg.stroke();
       }
     }
+    bg.restore();
 
-    // Sandy Substrate
-    const sg = bg.createLinearGradient(0, floorY, 0, h);
-    sg.addColorStop(0, '#5c4d3c');
-    sg.addColorStop(1, '#3b2f24');
-    bg.fillStyle = sg;
-    bg.fillRect(0, floorY, w, SAND_H);
+    // 8. Air stone nozzle + rising bubbles
+    bg.fillStyle = 'rgba(100, 116, 139, 0.75)';
+    bg.fillRect(42, floorY - 4, 20, 8);
 
-    // Air stone nozzle
-    bg.fillStyle = '#64748b';
-    bg.fillRect(42, floorY - 6, 20, 10);
-
-    // Bubbles
-    bg.strokeStyle = 'rgba(186, 230, 253, 0.7)';
-    bg.lineWidth = 1.2;
+    bg.strokeStyle = 'rgba(224, 242, 254, 0.78)';
+    bg.lineWidth = 1.3;
     for (const b of world.bubbles) {
       bg.beginPath();
       bg.arc(b.x, b.y, b.r, 0, Math.PI * 2);
       bg.stroke();
     }
 
-    // Corpses on bottom
+    // 9. Fishbone Corpses on bottom
     for (const c of world.corpses) {
       bg.save();
-      bg.globalAlpha = Math.max(0.25, c.mass / c.maxMass);
-      bg.fillStyle = '#cbd5e1';
+      bg.translate(c.x, c.y);
+      bg.globalAlpha = Math.max(0.3, c.mass / c.maxMass);
+      bg.strokeStyle = '#e2e8f0';
+      bg.lineWidth = 1.8;
       bg.beginPath();
-      bg.ellipse(c.x, c.y, 16, 7, 0.1, 0, Math.PI * 2);
-      bg.fill();
-      bg.fillStyle = '#0f172a';
-      bg.font = 'bold 10px sans-serif';
-      bg.fillText('✖', c.x - 10, c.y + 3);
+      bg.moveTo(-12, 0); bg.lineTo(10, 0); // spine
+      for (const rx of [-6, -2, 2, 6]) { bg.moveTo(rx, -4); bg.lineTo(rx, 4); }
+      bg.moveTo(10, 0); bg.lineTo(15, -5); bg.moveTo(10, 0); bg.lineTo(15, 5); // tail
+      bg.stroke();
+      bg.fillStyle = '#e2e8f0';
+      bg.beginPath(); bg.arc(-13, 0, 3.8, 0, Math.PI * 2); bg.fill(); // skull
       bg.restore();
     }
 
-    // Food pellets
+    // 10. Food pellets
     for (const p of world.pellets) {
-      bg.fillStyle = p.type === 'meat' ? '#fb7185' : (p.type === 'insect' ? '#bef264' : '#f59e0b');
+      bg.fillStyle = p.type === 'meat' ? '#fb7185' : (p.type === 'insect' ? '#bef264' : '#fbbf24');
       bg.beginPath();
       bg.arc(p.x, p.y, p.type === 'meat' ? 5 : 3.5, 0, Math.PI * 2);
       bg.fill();
@@ -1210,17 +1324,90 @@
   function renderOverlayFX() {
     fx.clearRect(0, 0, world.w, world.h);
 
+    // Subtle impact screen shake on canvases
+    if (world.shake > 0.1) {
+      const sx = (Math.random() - 0.5) * world.shake * 2;
+      const sy = (Math.random() - 0.5) * world.shake * 2;
+      bgCanvas.style.transform = glCanvas.style.transform = fxCanvas.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+    } else if (bgCanvas.style.transform) {
+      bgCanvas.style.transform = glCanvas.style.transform = fxCanvas.style.transform = '';
+    }
+
+    // Shockwaves
+    for (const s of world.shockwaves) {
+      const alpha = Math.max(0, s.life / s.maxLife);
+      fx.save();
+      fx.globalAlpha = alpha;
+      fx.strokeStyle = s.color;
+      fx.lineWidth = 2.5 * alpha + 0.8;
+      fx.beginPath();
+      fx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      fx.stroke();
+      fx.restore();
+    }
+
+    // Particles (blood, scales, bubbles)
+    for (const pt of world.particles) {
+      const alpha = Math.max(0, Math.min(1, pt.life / 0.35));
+      fx.save();
+      fx.globalAlpha = alpha;
+      if (pt.kind === 'bubble') {
+        fx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+        fx.lineWidth = 1.2;
+        fx.beginPath(); fx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); fx.stroke();
+      } else {
+        fx.fillStyle = pt.kind === 'blood' ? '#f43f5e' : '#fef08a';
+        fx.beginPath(); fx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); fx.fill();
+      }
+      fx.restore();
+    }
+
+    // Bite fang arcs / chomp slash
+    for (const b of world.biteEffects) {
+      const t = 1 - Math.max(0, b.life / b.maxLife);
+      const alpha = Math.max(0, 1 - t);
+      const jawGap = (1 - Math.sin(Math.min(1, t * 1.4) * Math.PI * 0.5)) * 16;
+      fx.save();
+      fx.translate(b.x, b.y);
+      fx.rotate(b.ang);
+      fx.scale(b.scale, b.scale);
+      fx.globalAlpha = alpha;
+
+      // Crisp fang slash crescent
+      fx.strokeStyle = b.isKill ? '#ff4d6d' : '#ffffff';
+      fx.lineWidth = b.isKill ? 4 : 3;
+      fx.lineCap = 'round';
+      fx.beginPath();
+      fx.arc(-6, 0, 22, -0.75, 0.75);
+      fx.stroke();
+
+      // Upper & lower teeth clamping inward
+      fx.fillStyle = '#fff';
+      for (const side of [-1, 1]) {
+        const jy = side * (4 + jawGap);
+        fx.beginPath();
+        fx.moveTo(-10, jy);
+        fx.lineTo(-4, jy - side * 7);
+        fx.lineTo(2, jy);
+        fx.lineTo(8, jy - side * 8);
+        fx.lineTo(14, jy);
+        fx.closePath();
+        fx.fill();
+      }
+      fx.restore();
+    }
+
     // Selected fish highlight ring & mini bars
     for (const f of world.fishes) {
       const isSel = f.uid === world.selectedUid;
       if (isSel || f.hp < f.maxHp * 0.7 || f.isFrenzy) {
-        const bw = 38;
+        const bw = 40;
         const bx = f.x - bw / 2;
         const by = f.y - 34 * f.growth;
-        fx.fillStyle = 'rgba(0,0,0,0.55)';
-        fx.fillRect(bx, by, bw, 4);
+        fx.fillStyle = 'rgba(0,0,0,0.65)';
+        fx.fillRect(bx, by, bw, 5);
         fx.fillStyle = f.hp / f.maxHp > 0.45 ? '#10b981' : '#f43f5e';
-        fx.fillRect(bx, by, bw * Math.max(0, f.hp / f.maxHp), 4);
+        fx.fillRect(bx, by, bw * Math.max(0, f.hp / f.maxHp), 5);
       }
       if (isSel) {
         fx.strokeStyle = '#38bdf8';
@@ -1233,11 +1420,14 @@
       }
     }
 
-    // Floating popups
-    fx.font = 'bold 12px system-ui, sans-serif';
+    // Floating popups with crisp dark outline
+    fx.font = 'bold 13px system-ui, sans-serif';
     fx.textAlign = 'center';
     for (const p of world.popups) {
       fx.globalAlpha = Math.min(1, p.life);
+      fx.lineWidth = 3;
+      fx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+      fx.strokeText(p.text, p.x, p.y);
       fx.fillStyle = p.color;
       fx.fillText(p.text, p.x, p.y);
     }
@@ -1370,15 +1560,24 @@
     world.rainTimer = 6.0;
     addLog('Trời đổ mưa côn trùng xuống mặt hồ!', 'env');
   };
+  window.setBgTheme = (id) => {
+    world.bgId = id;
+    const found = (window.BG_BUNDLE || []).find(b => b.id === id);
+    if (found) addLog(`🖼️ Đổi nền bể: <b>${found.name}</b>.`, 'env');
+  };
   window.clearTank = () => {
     world.fishes = [];
     world.pellets = [];
     world.corpses = [];
+    world.biteEffects = [];
+    world.particles = [];
+    world.shockwaves = [];
     world.selectedUid = null;
     world.totalDeaths = 0;
     world.o2 = 88;
     world.nh3 = 6;
     world.caves.forEach(c => c.ownerUid = null);
+    document.getElementById('logBox').innerHTML = '';
     updateSidebarUI();
     addLog('Đã dọn sạch bể cá.', 'env');
   };

@@ -19,7 +19,9 @@ const LIVE_MAP_ORDER = ['601051', '601120', '201014', '601001'];
 const liveState = {
   active: false,
   director: true,
-  showLegend: true,
+  showLegend: false,      // Hidden by default for clean TikTok LIVE Studio / OBS output! Press D to show Demo Test bar.
+  cleanHud: false,        // Ultra-clean mode (?clean=1): hides even top-left HUD for custom TikTok overlays.
+  voiceOn: true,          // Vietnamese AI Voice MC (donate thank-you + live ecosystem commentary)
   portraitPreview: false,
   wsUrl: 'ws://localhost:21213/',
   ws: null,
@@ -46,8 +48,116 @@ const liveState = {
     scanCd: 0,
   },
   hudTick: 0,
+  commentCd: 6,
+  envWarnCd: 0,
   rrIndex: { prey: 0, support: 0, bottom: 0, fighter: 0, predator: 0 },
 };
+
+// ============================================================================
+// Vietnamese AI Voice MC (Donate Thank-You + Live Ecosystem Commentary)
+// Uses native browser neural voices (e.g. Microsoft HoaiMy / NamMinh on Edge,
+// Google Vietnamese on Chrome) — 100% offline/free, anti-spam priority queue.
+// ============================================================================
+const LiveVoice = (() => {
+  const synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
+  let selectedVoiceUri = '';
+  let speaking = false;
+  let q = []; // { text, priority }
+
+  function listViVoices() {
+    if (!synth || !synth.getVoices) return [];
+    const all = synth.getVoices() || [];
+    const vi = all.filter(v => /^vi/i.test(v.lang) || /vietnam|hoaimy|namminh/i.test(v.name));
+    // Rank Natural / Neural voices (Edge HoaiMy / NamMinh, Google) first
+    return vi.sort((a, b) => {
+      const score = v => (/natural|online|neural|hoaimy|namminh/i.test(v.name) ? 3 : /google/i.test(v.name) ? 2 : 1);
+      return score(b) - score(a);
+    });
+  }
+
+  function pickVoice() {
+    const vi = listViVoices();
+    if (selectedVoiceUri) {
+      const found = (synth?.getVoices() || []).find(v => v.voiceURI === selectedVoiceUri);
+      if (found) return found;
+    }
+    return vi[0] || null;
+  }
+
+  function populateSelect() {
+    const sel = document.getElementById('liveVoiceSelect');
+    if (!sel || !synth) return;
+    const vi = listViVoices();
+    const all = vi.length ? vi : (synth.getVoices() || []).slice(0, 8);
+    if (!all.length) {
+      sel.innerHTML = '<option value="">(Mặc định trình duyệt)</option>';
+      return;
+    }
+    sel.innerHTML = all.map(v => `<option value="${v.voiceURI}">${v.name} (${v.lang})</option>`).join('');
+    if (selectedVoiceUri) sel.value = selectedVoiceUri;
+    else { selectedVoiceUri = all[0].voiceURI; sel.value = selectedVoiceUri; }
+  }
+
+  function setVoiceUri(uri) {
+    selectedVoiceUri = uri || '';
+    speak('Xin chào cả nhà, MC bể cá đại dương đã sẵn sàng!', 3, true);
+  }
+
+  function flushNext() {
+    if (!synth || !liveState.voiceOn || !q.length) { speaking = false; return; }
+    // Pick highest priority utterance first
+    q.sort((a, b) => b.priority - a.priority);
+    const item = q.shift();
+    try {
+      const u = new SpeechSynthesisUtterance(item.text);
+      const v = pickVoice();
+      if (v) { u.voice = v; u.lang = v.lang || 'vi-VN'; }
+      else u.lang = 'vi-VN';
+      u.rate = 1.08;
+      u.pitch = 1.03;
+      u.volume = 0.95;
+      speaking = true;
+      u.onend = u.onerror = () => { speaking = false; setTimeout(flushNext, 160); };
+      synth.speak(u);
+    } catch (_) {
+      speaking = false;
+    }
+  }
+
+  function speak(text, priority = 2, interrupt = false) {
+    if (!liveState.voiceOn || !text) return false;
+    const cleanText = String(text).replace(/@/g, '').replace(/\s+/g, ' ').trim();
+    if (!cleanText) return false;
+    if (!synth) return true; // headless Node test-safe
+    if (interrupt && speaking) {
+      try { synth.cancel(); } catch (_) {}
+      speaking = false;
+      q = [];
+    }
+    // Keep queue short (max 2) so voice never falls far behind during gift storms
+    if (q.length >= 2) {
+      if (priority <= q[q.length - 1].priority) return false;
+      q.pop();
+    }
+    q.push({ text: cleanText, priority });
+    if (!speaking) flushNext();
+    return true;
+  }
+
+  function stop() {
+    q = [];
+    speaking = false;
+    try { synth?.cancel(); } catch (_) {}
+  }
+
+  if (synth && typeof synth.addEventListener === 'function') {
+    synth.addEventListener('voiceschanged', populateSelect);
+  }
+  return { speak, stop, populateSelect, setVoiceUri, listViVoices };
+})();
+
+window.setLiveVoiceUri = (uri) => LiveVoice.setVoiceUri(uri);
+window.liveSpeak = (text, priority = 2) => LiveVoice.speak(text, priority);
 
 // Expose cleanly on world so render.js / main.js can inspect live state
 if (typeof world !== 'undefined') world.live = liveState;
@@ -63,6 +173,8 @@ if (liveChannel) {
     else if (msg.type === 'setOption' && liveState.active) {
       if (msg.key === 'director') setLiveDirector(msg.val, false);
       if (msg.key === 'legend') setLiveLegend(msg.val, false);
+      if (msg.key === 'cleanHud') setLiveCleanHud(msg.val, false);
+      if (msg.key === 'voice') setLiveVoice(msg.val, false);
       if (msg.key === 'portrait') setLivePortrait(msg.val, false);
       if (msg.key === 'bgId') setBgTheme(msg.val);
     }
@@ -147,14 +259,38 @@ function setDirectorSpotlight(fish, sec = 5, priority = 3, zoom = 0.98) {
   d.holdLeft = sec;
 }
 
-// Hook called from main.js killFish() so Auto-Director immediately catches dramatic kills!
+// Hook called from main.js killFish() so Auto-Director + AI MC immediately report dramatic kills!
 window.onLiveKill = (killer, victim) => {
-  if (!liveState.active || !liveState.director || !killer) return;
-  setDirectorSpotlight(killer, 5.2, 2, 1.02);
+  if (!liveState.active) return;
+  if (liveState.director && killer) setDirectorSpotlight(killer, 5.2, 2, 1.02);
+  if (!killer) return;
+  const kLbl = killer.ownerName ? `${killer.ownerName} (${killer.p.vi})` : killer.p.vi;
+  const vLbl = victim?.ownerName ? `${victim.ownerName}` : (victim?.p.vi || 'con mồi');
   if (killer.ownerName || victim?.ownerName) {
-    const kLbl = killer.ownerName ? `${killer.ownerName} (${killer.p.vi})` : killer.p.vi;
-    const vLbl = victim?.ownerName ? `${victim.ownerName}` : (victim?.p.vi || 'con mồi');
     pushLiveToast('⚔️', `<b>${kLbl}</b> vừa hạ <b>${vLbl}</b>!`, 'kill');
+    if (liveState.commentCd <= 0) {
+      liveState.commentCd = 11;
+      const crownNote = killer.kills === 2 ? ' và chính thức lên ngôi Vua Bể!' : '!';
+      LiveVoice.speak(`Gay cấn quá! Cá của ${killer.ownerName || killer.p.vi} vừa hạ gục ${victim?.ownerName ? 'cá của ' + victim.ownerName : victim?.p.vi || 'con mồi'}${crownNote}`, 1);
+    }
+  } else if (liveState.commentCd <= 0 && killer.kills >= 2) {
+    liveState.commentCd = 15;
+    LiveVoice.speak(`${killer.p.vi} vừa săn thêm một con mồi, nâng tổng số hạ gục lên ${killer.kills}!`, 1);
+  }
+};
+
+// Hook called from life.js / main.js for natural ecosystem commentary (hatching, disasters, mutations)
+window.onLiveEcoEvent = (kind, info = '') => {
+  if (!liveState.active || liveState.commentCd > 0) return;
+  if (kind === 'hatch') {
+    liveState.commentCd = 14;
+    LiveVoice.speak(`Tin vui! Một quả trứng dưới đáy bể vừa nở ra ${info}!`, 1);
+  } else if (kind === 'disaster') {
+    liveState.commentCd = 10;
+    LiveVoice.speak(`Báo động! Bể cá vừa gặp biến cố ${info}! Cả nhà mau hỗ trợ cứu bể nhé!`, 2);
+  } else if (kind === 'mutation') {
+    liveState.commentCd = 12;
+    LiveVoice.speak(`Quá hiếm! Một cá con vừa đột biến ${info}!`, 1);
   }
 };
 
@@ -253,28 +389,40 @@ function resolveGiftAction(giftNameRaw, coins) {
 
 function executeGiftAction(item) {
   const { action, owner, giftLabel } = item;
+  const spName = owner.replace(/^@/, '');
   switch (action) {
     case 'rose_1': {
       const f = spawnViewerFish('prey', owner, { icon: '🌹', spotlightSec: 3.5, priority: 1, zoom: 0.90 });
-      if (f) pushLiveToast('🌹', `<b>${owner}</b> thả <b>${f.p.vi}</b> (Cá đàn)!`, 'info');
+      if (f) {
+        pushLiveToast('🌹', `<b>${owner}</b> thả <b>${f.p.vi}</b> (Cá đàn)!`, 'info');
+        LiveVoice.speak(`Cảm ơn ${spName} tặng hoa hồng, thả ngay ${f.p.vi} mang tên bạn!`, 2);
+      }
       break;
     }
     case 'tiktok_1': {
       const f = spawnViewerFish('support', owner, { icon: '🎵', spotlightSec: 3.5, priority: 1, zoom: 0.90 });
-      if (f) pushLiveToast('🎵', `<b>${owner}</b> thả <b>${f.p.vi}</b> (Đội dọn bể)!`, 'good');
+      if (f) {
+        pushLiveToast('🎵', `<b>${owner}</b> thả <b>${f.p.vi}</b> (Đội dọn bể)!`, 'good');
+        LiveVoice.speak(`Cảm ơn ${spName} đã gửi đội dọn bể ${f.p.vi} giúp hồ luôn sạch đẹp!`, 2);
+      }
       break;
     }
     case 'filter_1':
       quickFilterBoost(owner);
+      LiveVoice.speak(`Cảm ơn ${spName} đã lọc nhanh hồ cá, nước trong và thêm oxy ngay!`, 2);
       break;
     case 'insects_1':
       world.rainTimer = Math.max(world.rainTimer, 4.5);
       addPopup(world.cam.x, WATER_TOP + 45, `🌧️ ${owner} gọi Mưa Bọ!`, '#bef264');
       pushLiveToast('🤍', `<b>${owner}</b> gọi <b>Mưa Côn Trùng</b> xuống mặt hồ!`, 'info');
+      LiveVoice.speak(`Cảm ơn ${spName} đã gọi cơn mưa côn trùng cho đàn cá đớp mồi!`, 2);
       break;
     case 'bottom_5': {
       const f = spawnViewerFish('bottom', owner, { icon: '🫰', spotlightSec: 4.0, priority: 2, zoom: 0.92 });
-      if (f) pushLiveToast('🫰', `<b>${owner}</b> thả <b>${f.p.vi}</b> (Tầng đáy)!`, 'info');
+      if (f) {
+        pushLiveToast('🫰', `<b>${owner}</b> thả <b>${f.p.vi}</b> (Tầng đáy)!`, 'info');
+        LiveVoice.speak(`Cảm ơn ${spName} bắn tim, thả ngay ${f.p.vi} xuống tầng đáy!`, 2);
+      }
       break;
     }
     case 'clean_5':
@@ -282,29 +430,41 @@ function executeGiftAction(item) {
       treatIch();
       addPopup(world.cam.x, world.cam.y - 45, `💧 ${owner} Thay nước + Trị nấm!`, '#6ee7b7');
       pushLiveToast('🐼', `<b>${owner}</b> vừa <b>Thay 40% Nước + Trị Nấm</b> toàn bể!`, 'good');
+      LiveVoice.speak(`Tuyệt vời! Cảm ơn ${spName} đã thay nước sạch và trị nấm cho cả bể cá!`, 2);
       break;
     case 'fighter_10': {
       const f = spawnViewerFish('fighter', owner, { icon: '🥊', spotlightSec: 4.5, priority: 3, zoom: 0.98 });
-      if (f) pushLiveToast('🥊', `<b>${owner}</b> thả Chiến Binh <b>${f.p.vi}</b>!`, 'warn');
+      if (f) {
+        pushLiveToast('🥊', `<b>${owner}</b> thả Chiến Binh <b>${f.p.vi}</b>!`, 'warn');
+        LiveVoice.speak(`Cảm ơn ${spName}! Chiến binh ${f.p.vi} đã sẵn sàng vào sân tranh top!`, 3);
+      }
       break;
     }
     case 'predator_20': {
       const f = spawnViewerFish('predator', owner, { icon: '🧴', spotlightSec: 5.5, priority: 3, zoom: 1.02 });
-      if (f) pushLiveToast('🧴', `<b>${owner}</b> thả Săn Mồi Đỉnh <b>${f.p.vi}</b>!`, 'kill');
+      if (f) {
+        pushLiveToast('🧴', `<b>${owner}</b> thả Săn Mồi Đỉnh <b>${f.p.vi}</b>!`, 'kill');
+        LiveVoice.speak(`Trời ơi! Cảm ơn ${spName} vừa thả sát thủ săn mồi ${f.p.vi} vào đại dương!`, 3);
+      }
       break;
     }
     case 'disaster_30': {
       startDisaster();
       const title = DISASTER_DEFS[world.disaster.active]?.title || 'Thảm Họa';
       pushLiveToast('🍩', `<b>${owner}</b> triệu hồi <b>${title}</b>! Mau cứu cá!`, 'kill');
+      LiveVoice.speak(`Cảnh báo khẩn cấp! ${spName} vừa triệu hồi thảm họa ${title.replace(/^[^\s]+\s/, '')}! Cả nhà mau cứu cá của mình đi!`, 3, true);
       break;
     }
     case 'rescue_30':
       grandTankRescue(owner);
+      LiveVoice.speak(`Đỉnh quá! Cảm ơn ${spName} đã đại tái tạo và giải cứu toàn bộ bể cá!`, 3, true);
       break;
     case 'boss_99': {
       const f = spawnViewerFish('predator', owner, { icon: '👑', isBoss: true, spotlightSec: 7.0, priority: 4, zoom: 1.06 });
-      if (f) pushLiveToast('🎩', `<b>👑 ${owner}</b> triệu hồi <b>BOSS ${f.p.vi} HOÀNG KIM</b>!`, 'boss');
+      if (f) {
+        pushLiveToast('🎩', `<b>👑 ${owner}</b> triệu hồi <b>BOSS ${f.p.vi} HOÀNG KIM</b>!`, 'boss');
+        LiveVoice.speak(`Siêu phẩm xuất hiện! Cảm ơn đại gia ${spName} đã triệu hồi Boss Hoàng Kim ${f.p.vi} thống trị đại dương!`, 4, true);
+      }
       break;
     }
     case 'world_199': {
@@ -314,12 +474,16 @@ function executeGiftAction(item) {
       const m = spawnViewerFish('predator', owner, { speciesId: 1014405, gender: 'M', isBoss: true, x: world.w * 0.48, spotlightSec: 7.5, priority: 4, zoom: 0.92 });
       spawnViewerFish('predator', owner, { speciesId: 1014405, gender: 'F', isBoss: true, x: world.w * 0.52 });
       pushLiveToast('🕶️', `<b>🌍 ${owner}</b> đổi sang <b>${MAPS[nextMap]?.name}</b> + thả cặp <b>Cá Hồi Hoàng Kim</b>!`, 'boss');
+      LiveVoice.speak(`Quá chấn động! Cảm ơn ${spName} đã mở khóa bản đồ ${MAPS[nextMap]?.name} cùng cặp Cá Hồi Hoàng Kim!`, 4, true);
       if (m) setDirectorSpotlight(m, 7.5, 4, 0.92);
       break;
     }
     default: {
       const f = spawnViewerFish('prey', owner, { icon: '🎁', spotlightSec: 3.5, priority: 1, zoom: 0.90 });
-      if (f) pushLiveToast('🎁', `<b>${owner}</b> (${giftLabel || 'Quà'}) thả <b>${f.p.vi}</b>!`, 'info');
+      if (f) {
+        pushLiveToast('🎁', `<b>${owner}</b> (${giftLabel || 'Quà'}) thả <b>${f.p.vi}</b>!`, 'info');
+        LiveVoice.speak(`Cảm ơn ${spName} đã tặng quà, thả ngay ${f.p.vi} vào bể!`, 2);
+      }
     }
   }
 }
@@ -343,6 +507,7 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
       dropFoodAtCamera('pellet', 5);
       addPopup(world.cam.x, WATER_TOP + 52, `❤️ 100 Tym! Rải Cám (${owner})`, '#fbbf24');
       pushLiveToast('❤️', `Đủ <b>100 Tym</b>! Rải cám nuôi bể từ <b>${owner}</b>`, 'info');
+      LiveVoice.speak(`Cảm ơn cả nhà và ${owner.replace(/^@/, '')} đã thả đủ 100 tim! Rải ngay một đợt cám cho cá ăn!`, 2);
     }
     return;
   }
@@ -351,6 +516,7 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     dropFoodAtCamera('meat', 3);
     addPopup(world.cam.x, WATER_TOP + 52, `➕ ${owner} Follow → Thả Thịt!`, '#fb7185');
     pushLiveToast('➕', `Cảm ơn <b>${owner}</b> vừa Follow → <b>Thả 1 nắm Thịt tươi</b>!`, 'warn');
+    LiveVoice.speak(`Cảm ơn ${owner.replace(/^@/, '')} đã follow kênh nhé! Thả ngay một nắm thịt tươi xuống bể!`, 2);
     return;
   }
 
@@ -359,6 +525,7 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     world.o2 = Math.min(100, world.o2 + 8);
     addPopup(world.cam.x, WATER_TOP + 52, `↗️ ${owner} Share → +Rong!`, '#6ee7b7');
     pushLiveToast('↗️', `<b>${owner}</b> vừa Share Live → <b>+1 bụi Rong & +8% O₂</b>!`, 'good');
+    LiveVoice.speak(`Cảm ơn ${owner.replace(/^@/, '')} đã chia sẻ phiên lai! Trồng thêm rong và tăng oxy cho hồ!`, 2);
     return;
   }
 
@@ -485,6 +652,21 @@ window.updateLiveSystem = (rawDt) => {
   }
 
   updateLiveDirector(rawDt);
+
+  // Ambient live environmental commentary (low O2 / high NH3 alerts)
+  if (liveState.active) {
+    liveState.commentCd = Math.max(0, liveState.commentCd - rawDt);
+    liveState.envWarnCd = Math.max(0, liveState.envWarnCd - rawDt);
+    if (liveState.envWarnCd <= 0 && liveState.commentCd <= 0) {
+      if (world.nh3 >= 55) {
+        liveState.envWarnCd = 38; liveState.commentCd = 12;
+        LiveVoice.speak(`Cảnh báo! Nước bể đang đục, nồng độ N H 3 đạt ${Math.round(world.nh3)} phần trăm, cần lọc nước hoặc thay nước gấp!`, 1);
+      } else if (world.o2 <= 32) {
+        liveState.envWarnCd = 38; liveState.commentCd = 12;
+        LiveVoice.speak(`Nguy hiểm! Oxy trong bể chỉ còn ${Math.round(world.o2)} phần trăm, đàn cá đang thiếu khí!`, 1);
+      }
+    }
+  }
 
   liveState.hudTick += rawDt;
   if (liveState.hudTick >= 0.30) {
@@ -638,6 +820,8 @@ window.toggleLiveMode = (force) => {
     world.zenMode = false;
     const m = document.getElementById('moreTools'); if (m) m.open = false;
     document.getElementById('liveLegend')?.classList.toggle('hidden', !liveState.showLegend);
+    app.classList.toggle('clean-hud', liveState.cleanHud);
+    LiveVoice.populateSelect();
     // If tank only has wild fish (no viewer fish yet), auto-clear to clean 2-keeper Live starter tank!
     const hasViewerFish = world.fishes.some(f => f.ownerName);
     if (!hasViewerFish && Object.keys(SPECIES).length > 0) {
@@ -671,8 +855,25 @@ window.setLiveLegend = (on, broadcast = true) => {
   liveState.showLegend = !!on;
   document.getElementById('liveLegend')?.classList.toggle('hidden', !liveState.showLegend);
   const b = document.getElementById('btnLiveLegend');
-  if (b) { b.classList.toggle('active', liveState.showLegend); b.textContent = `📋 Bảng Quà: ${liveState.showLegend ? 'HIỆN' : 'ẨN'}`; }
+  if (b) { b.classList.toggle('active', liveState.showLegend); b.textContent = `🧪 Thanh Test (D): ${liveState.showLegend ? 'HIỆN' : 'ẨN'}`; }
   if (broadcast && liveChannel) liveChannel.postMessage({ type: 'setOption', key: 'legend', val: liveState.showLegend });
+};
+
+window.setLiveCleanHud = (on, broadcast = true) => {
+  liveState.cleanHud = !!on;
+  document.querySelector('.app')?.classList.toggle('clean-hud', liveState.cleanHud && liveState.active);
+  const b = document.getElementById('btnLiveCleanHud');
+  if (b) { b.classList.toggle('active', liveState.cleanHud); b.textContent = `🧼 Ẩn HUD trên: ${liveState.cleanHud ? 'BẬT' : 'TẮT'}`; }
+  if (broadcast && liveChannel) liveChannel.postMessage({ type: 'setOption', key: 'cleanHud', val: liveState.cleanHud });
+};
+
+window.setLiveVoice = (on, broadcast = true) => {
+  liveState.voiceOn = !!on;
+  if (!liveState.voiceOn) LiveVoice.stop();
+  else LiveVoice.speak('Đã bật giọng MC AI cho phiên live!', 3, true);
+  const b = document.getElementById('btnLiveVoice');
+  if (b) { b.classList.toggle('active', liveState.voiceOn); b.textContent = `🎙️ MC AI (V): ${liveState.voiceOn ? 'BẬT' : 'TẮT'}`; }
+  if (broadcast && liveChannel) liveChannel.postMessage({ type: 'setOption', key: 'voice', val: liveState.voiceOn });
 };
 
 window.setLivePortrait = (on, broadcast = true) => {
@@ -722,6 +923,10 @@ document.addEventListener('keydown', (e) => {
     toggleLiveMode();
   } else if (k === 'h') {
     toggleLiveHostPanel();
+  } else if (k === 'd' && liveState.active) {
+    setLiveLegend(!liveState.showLegend);
+  } else if (k === 'v') {
+    setLiveVoice(!liveState.voiceOn);
   } else if (k === 'f' && liveState.active) {
     toggleBrowserFullscreen();
   } else if (e.key === 'Escape' && liveState.active) {
@@ -737,11 +942,14 @@ stageWrap?.addEventListener('pointerdown', (e) => {
   if (liveState.active && liveState.director) liveState.dir.pauseLeft = 6.0;
 });
 
-// Support clean OBS Browser Source launch via ?live=1 (auto-fullscreen + auto-connect TikFinity!)
+// Support clean OBS Browser Source launch via ?live=1 (pure clean feed, zero bottom bar, auto-connect TikFinity!)
 window.addEventListener('DOMContentLoaded', () => {
+  LiveVoice.populateSelect();
   const params = new URLSearchParams(window.location.search || '');
   if (params.get('live') === '1') {
-    if (params.get('legend') === '0') liveState.showLegend = false;
+    liveState.showLegend = params.get('demo') === '1';
+    liveState.cleanHud = params.get('clean') === '1';
+    if (params.get('voice') === '0') liveState.voiceOn = false;
     toggleLiveMode(true);
     connectTikFinity(params.get('ws') || liveState.wsUrl);
   }

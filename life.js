@@ -41,6 +41,7 @@ function updateNursery(dt){
       baby.motherUid=mother.uid;baby.nurseryUntil=world.timeSec+34;
     }
     soundEffect('hatch',e.x,e.y);
+    window.onLiveEcoEvent?.('hatch', `${baby.p.vi} thế hệ F${baby.generation}`);
     world.hatchRipples.push({x:e.x,y:e.y,life:1.3,phase:e.phase});
     addLog(`Trứng nở: <b>${baby.name} · F${baby.generation}</b>.`,'birth');
   }

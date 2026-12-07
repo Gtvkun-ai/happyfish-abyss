@@ -227,6 +227,7 @@
 
   .live-hud-top, .live-toasts, .live-legend { display: none; pointer-events: none; position: absolute; z-index: 8; }
   .app.live .live-hud-top, .app.live .live-toasts, .app.live .live-legend { display: flex; }
+  .app.live.clean-hud .live-hud-top, .app.live.clean-hud .live-toasts { display: none !important; }
   .live-legend.hidden { display: none !important; }
 
   .live-hud-top { top: 12px; left: 12px; right: 12px; flex-direction: column; gap: 6px; align-items: flex-start; }
@@ -374,7 +375,7 @@
       <div class="live-top-kings" id="liveTopKings"></div>
     </div>
     <div class="live-toasts" id="liveToasts"></div>
-    <div class="live-legend" id="liveLegend" title="Click trực tiếp từng thẻ để test thử quà (hoặc bấm H mở bảng Host)">
+    <div class="live-legend hidden" id="liveLegend" title="Thanh Demo Test nhanh (bấm D để ẩn/hiện — tự ẩn hoàn toàn khi lên Live thật)">
       <span onclick="simulateTikTok('like100')">❤️<b>100</b> Cám</span>
       <span onclick="simulateTikTok('follow')">➕<b>Follow</b> Thịt</span>
       <span onclick="simulateTikTok('share')">↗️<b>Share</b> +Rong</span>
@@ -448,11 +449,17 @@
     <button onclick="toggleLiveMode()" style="border-color:#38bdf8">📡 Bật/Tắt Live (L)</button>
     <button onclick="toggleBrowserFullscreen()">🖥️ Fullscreen (F)</button>
     <button id="btnLiveDirector" class="active" onclick="setLiveDirector(!world.live.director)">🎬 Đạo diễn Auto: BẬT</button>
-    <button id="btnLiveLegend" class="active" onclick="setLiveLegend(!world.live.showLegend)">📋 Bảng Quà: HIỆN</button>
+    <button id="btnLiveVoice" class="active" onclick="setLiveVoice(!world.live.voiceOn)">🎙️ MC AI (V): BẬT</button>
+    <button id="btnLiveLegend" onclick="setLiveLegend(!world.live.showLegend)">🧪 Thanh Test (D): ẨN</button>
+    <button id="btnLiveCleanHud" onclick="setLiveCleanHud(!world.live.cleanHud)">🧼 Ẩn HUD trên: TẮT</button>
     <button id="btnLivePortrait" onclick="setLivePortrait(!world.live.portraitPreview)">📱 Khung 9:16: TẮT</button>
     <button onclick="toggleSound()">🔊 Bật/Tắt Âm thanh</button>
     <button onclick="loadLiveStarterPreset()" style="border-color:#10b981;color:#6ee7b7">🌊 Reset Bể Live (2 con)</button>
     <button onclick="window.open(location.href.split('?')[0] + '?live=1', '_blank')">🪟 Mở Tab Live Sạch</button>
+  </div>
+  <div class="lhp-row" style="align-items:center">
+    <span style="font-size:11px;color:#93c5fd">Giọng MC:</span>
+    <select id="liveVoiceSelect" onchange="setLiveVoiceUri(this.value)" style="flex:1;background:#0f2436;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);border-radius:7px;padding:4px 6px;font-size:11px"></select>
   </div>
   <div class="menu-title">Giả lập quà TikTok (Test nhanh)</div>
   <div class="lhp-grid">
@@ -473,8 +480,8 @@
     <button onclick="simulateTikTok('world')" style="grid-column:1/-1">🕶️ 199xu · Đổi Map + Cặp Cá Hồi Vàng</button>
   </div>
   <div class="lhp-note">
-    <b>Phím tắt Host (ẩn với người xem):</b> <code>L</code> Bật/Tắt Live · <code>H</code> Mở/Ẩn bảng này · <code>F</code> Fullscreen · <code>Esc</code> Thoát.<br>
-    <b>OBS / TikTok LIVE Studio:</b> Thêm Browser Source trỏ tới <code>game.html?live=1</code> — chỉ hiện màn hình bể cá toàn màn hình, tự bật Đạo diễn Auto và tự nối <code>ws://localhost:21213/</code>.
+    <b>Phím tắt Host (ẩn với người xem):</b> <code>L</code> Live · <code>H</code> Bảng Host · <code>D</code> Thanh Test Quà · <code>V</code> MC AI · <code>F</code> Fullscreen · <code>Esc</code> Thoát.<br>
+    <b>OBS / TikTok LIVE Studio:</b> Dùng <code>game.html?live=1</code> (sạch trơn không thanh dưới) hoặc <code>game.html?live=1&amp;clean=1</code> (chỉ bể cá + tên viewer để bạn tự chèn overlay TikTok riêng).
   </div>
 </div>
 

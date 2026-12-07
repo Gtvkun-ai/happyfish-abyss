@@ -556,6 +556,7 @@
     if (genes.mutations.length) {
       addPopup(fish.x, fish.y - 24, `🧬 ${genes.mutations.join(', ')}!`, '#e879f9');
       addLog(`🧬 Cá con <b>${fish.name} · F${fish.generation} · ${p.vi}</b> đột biến: <b>${genes.mutations.join(', ')}</b> (${describeTemperament(genes.aggressionOffset)})!`, 'birth');
+      window.onLiveEcoEvent?.('mutation', `${genes.mutations.join(', ')}`);
     } else if (logSpawn) {
       addLog(`Thả <b>${p.vi}</b> (${describeTemperament(genes.aggressionOffset)}).`);
     }
@@ -651,6 +652,7 @@
 
     addLog(`🚨 <b>THẢM HỌA: ${def.title}</b> — ${def.msg}`, 'kill');
     addPopup(world.cam.x, WATER_TOP + 45, `🚨 ${def.title}!`, '#fbbf24');
+    window.onLiveEcoEvent?.('disaster', def.title.replace(/^[^\s]+\s/, ''));
 
     if (key === 'bubblerJam') {
       world.bubbler = false;

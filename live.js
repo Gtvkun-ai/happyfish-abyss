@@ -429,27 +429,49 @@ function grandTankRescue(owner) {
 
 // ============================================================================
 // Full 26-Species + Water-Care + Disaster TikTok Gift Router
+// Checks high-tier / compound gifts & official giftIds FIRST so high-value gifts
+// like "TikTok Universe" (44,999 xu) or "Rose Bouquet" (30 xu) NEVER misroute to 1 xu!
 // ============================================================================
-function resolveGiftAction(giftNameRaw, coins) {
-  const name = String(giftNameRaw || '').toLowerCase();
-  // Exact / popular TikTok gift names first
-  if (name.includes('rose') || name.includes('hoa hồng') || name.includes('hoa hong')) return 'rose_1';
-  if (name.includes('tiktok')) return 'tiktok_1';
-  if (name.includes('ice cream') || name.includes('kem') || name === 'gg') return 'filter_1';
-  if (name.includes('heart me') || name.includes('yêu tôi')) return 'insects_1';
-  if (name.includes('finger heart') || name.includes('bắn tim') || name.includes('ban tim')) return 'bottom_5';
-  if (name.includes('panda') || name.includes('gấu trúc') || name.includes('speaker')) return 'clean_5';
-  if (name.includes('boxing') || name.includes('găng') || name.includes('rosa') || name.includes('dolphin') || name.includes('necklace')) return 'fighter_10';
-  if (name.includes('perfume') || name.includes('nước hoa') || name.includes('nuoc hoa')) return 'predator_20';
-  if (name.includes('doughnut') || name.includes('donut') || name.includes('bánh')) return 'disaster_30';
-  if (name.includes('bouquet') || name.includes('bó hoa') || name.includes('bo hoa')) return 'rescue_30';
-  if (name.includes('sunglass') || name.includes('kính râm') || name.includes('love you')) return 'world_199';
-  if (name.includes('cap') || name.includes('hat') || name.includes('mũ') || name.includes('crane') || name.includes('hạc') || name.includes('hand heart') || name.includes('confetti')) return 'boss_99';
-
-  // Fallback by coin tier so NO TikTok gift is ever missed!
+function resolveGiftAction(giftNameRaw, coins, giftIdRaw) {
+  const name = String(giftNameRaw || '').trim().toLowerCase();
   const c = Number(coins) || 1;
-  if (c >= 199) return 'world_199';
-  if (c >= 99)  return 'boss_99';
+  const gid = String(giftIdRaw || '');
+
+  // 1. Official high-frequency TikTok gift IDs (language-independent!)
+  if (gid === '5655') return 'rose_1';       // Rose (1)
+  if (gid === '5269') return 'tiktok_1';     // TikTok (1)
+  if (gid === '5827') return 'filter_1';     // Ice Cream Cone (1)
+  if (gid === '7934') return 'insects_1';    // Heart Me (1)
+  if (gid === '5487') return 'bottom_5';     // Finger Heart (5)
+  if (gid === '5658') return 'predator_20';  // Perfume (20)
+  if (gid === '5879') return 'disaster_30';  // Doughnut (30)
+  if (gid === '5660') return 'boss_99';      // Hand Heart (100)
+
+  // 2. High-tier gifts FIRST (prevents "TikTok Universe" / "Rose Bouquet" / "TikTok Cap" matching 1 xu!)
+  if (c >= 199 || name.includes('sunglass') || name.includes('kính râm') || name.includes('kinh ram') || name.includes('love you')) return 'world_199';
+  if (c >= 99 || name.includes('cap') || name.includes('hat') || /\bmũ\b|\bnón\b/.test(name) || name.includes('crane') || name.includes('hạc') || name.includes('hand heart') || name.includes('tay trái tim') || name.includes('confetti') || name.includes('pháo giấy')) return 'boss_99';
+
+  // 3. 30-coin tier (check Bouquet BEFORE Rose!)
+  if (name.includes('bouquet') || name.includes('bó hoa') || name.includes('bo hoa')) return 'rescue_30';
+  if (name.includes('doughnut') || name.includes('donut') || name.includes('bánh vòng') || name.includes('bánh rán') || name.includes('bánh donut')) return 'disaster_30';
+
+  // 4. 20-coin & 10-coin tiers
+  if (name.includes('perfume') || name.includes('nước hoa') || name.includes('nuoc hoa')) return 'predator_20';
+  if (name.includes('boxing') || name.includes('găng') || name.includes('gang') || name === 'rosa' || name.includes('dolphin') || name.includes('cá heo') || name.includes('necklace') || name.includes('vòng cổ')) return 'fighter_10';
+
+  // 5. 5-coin tier
+  if (name.includes('panda') || name.includes('gấu trúc') || name.includes('gau truc') || name.includes('speaker') || name.includes('loa')) return 'clean_5';
+  if (name.includes('finger heart') || name.includes('bắn tim') || name.includes('ban tim') || name.includes('ngón tay')) return 'bottom_5';
+
+  // 6. 1-coin tier (guarded by c <= 5 so big gifts with "rose"/"tiktok" in name never misroute!)
+  if (c <= 5) {
+    if (name.includes('rose') || name.includes('hoa hồng') || name.includes('hoa hong')) return 'rose_1';
+    if (name === 'tiktok' || name.includes('tiktok')) return 'tiktok_1';
+    if (name.includes('ice cream') || name.includes('kem') || name === 'gg') return 'filter_1';
+    if (name.includes('heart me') || name.includes('yêu tôi')) return 'insects_1';
+  }
+
+  // 7. Guaranteed fallback by coin value so NO TikTok gift is ever missed!
   if (c >= 30)  return 'disaster_30';
   if (c >= 20)  return 'predator_20';
   if (c >= 10)  return 'fighter_10';
@@ -582,7 +604,8 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     return;
   }
 
-  if (ev === 'follow') {
+  const socialType = ev === 'social' ? String(d.displayType || d.label || '').toLowerCase() : '';
+  if (ev === 'follow' || (ev === 'social' && socialType.includes('follow'))) {
     dropFoodAtCamera('meat', 3);
     addPopup(world.cam.x, WATER_TOP + 52, `➕ ${owner} Follow → Thả Thịt!`, '#fb7185');
     pushLiveToast('➕', `Cảm ơn <b>${owner}</b> vừa Follow → <b>Thả 1 nắm Thịt tươi</b>!`, 'warn');
@@ -590,7 +613,7 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     return;
   }
 
-  if (ev === 'share') {
+  if (ev === 'share' || (ev === 'social' && socialType.includes('share'))) {
     addKelp();
     world.o2 = Math.min(100, world.o2 + 8);
     addPopup(world.cam.x, WATER_TOP + 52, `↗️ ${owner} Share → +Rong!`, '#6ee7b7');
@@ -618,7 +641,7 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     const coins = Number(d.diamondCount ?? d.coins ?? 1) || 1;
     liveState.totalGifts += delta;
     liveState.totalCoins += coins * delta;
-    const action = resolveGiftAction(d.giftName, coins);
+    const action = resolveGiftAction(d.giftName, coins, d.giftId);
     // Cap burst queue per streak to 8 items to keep gift storms fluid and snappy
     const queuedCount = Math.min(delta, 8);
     for (let i = 0; i < queuedCount; i++) {

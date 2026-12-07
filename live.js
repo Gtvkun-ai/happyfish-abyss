@@ -59,6 +59,7 @@ if (liveChannel) {
     const msg = ev.data;
     if (!msg || !msg.type) return;
     if (msg.type === 'tiktokEvent' && liveState.active) handleTikTokEvent(msg.payload, false);
+    else if (msg.type === 'resetLive' && liveState.active) loadLiveStarterPreset(false);
     else if (msg.type === 'setOption' && liveState.active) {
       if (msg.key === 'director') setLiveDirector(msg.val, false);
       if (msg.key === 'legend') setLiveLegend(msg.val, false);
@@ -83,9 +84,9 @@ function pickNextSpecies(groupKey) {
 function makeRoomForViewerFish() {
   const totalSlots = world.fishes.length + (world.eggs ? world.eggs.length : 0);
   if (totalSlots < 65) return true;
-  // Evict weakest/oldest unowned wild fish so paid viewer gifts NEVER get dropped!
+  // Evict weakest/oldest unowned wild fish (never evict the 2 seabed keepers!)
   const wild = world.fishes
-    .filter(f => !f.ownerName && !f.isBoss)
+    .filter(f => !f.ownerName && !f.isBoss && !f.isKeeper)
     .sort((a, b) => (a.kills - b.kills) || (a.hp / a.maxHp - b.hp / b.maxHp) || (b.age - a.age));
   if (!wild.length) return false;
   const idx = world.fishes.indexOf(wild[0]);
@@ -542,13 +543,18 @@ function updateLiveHud() {
   }
   const topEl = document.getElementById('liveTopKings');
   if (topEl) {
-    const top3 = [...world.fishes]
-      .sort((a, b) => (b.kills * 120 + (b.isBoss ? 80 : 0) + b.age) - (a.kills * 120 + (a.isBoss ? 80 : 0) + a.age))
-      .slice(0, 3);
-    const medals = ['🥇', '🥈', '🥉'];
-    topEl.innerHTML = top3.map((f, i) =>
-      `<div class="live-king-row"><span>${medals[i]} <b>${f.ownerName || f.p.vi}</b></span><span>💀${f.kills} · ${Math.floor(f.age)}s</span></div>`
-    ).join('');
+    const viewerFish = world.fishes.filter(f => f.ownerName);
+    if (!viewerFish.length) {
+      topEl.innerHTML = `<div class="live-king-row" style="color:#7dd3fc"><span>🏆 Chưa có Vua Bể</span><span>Thả 🌹1xu lên Top 1!</span></div>`;
+    } else {
+      const top3 = [...viewerFish]
+        .sort((a, b) => (b.kills * 120 + (b.isBoss ? 80 : 0) + b.age) - (a.kills * 120 + (a.isBoss ? 80 : 0) + a.age))
+        .slice(0, 3);
+      const medals = ['🥇', '🥈', '🥉'];
+      topEl.innerHTML = top3.map((f, i) =>
+        `<div class="live-king-row"><span>${medals[i]} <b>${f.ownerName}</b></span><span>💀${f.kills} · ${Math.floor(f.age)}s</span></div>`
+      ).join('');
+    }
   }
   const st = document.getElementById('liveWsStatus');
   if (st) {
@@ -598,6 +604,27 @@ window.disconnectTikFinity = () => {
   updateLiveHud();
 };
 
+// Clean Live Starter Tank: empty open ocean + ONLY 2 hardy armored seabed keepers (Ốc Kẹo + Cua Nâu)
+// Keeps water crystal-clean 24/7 while giving viewers 100% ownership of the tank & Top 1 spot!
+window.loadLiveStarterPreset = (broadcast = true) => {
+  if (broadcast && liveChannel && !liveState.active) {
+    liveChannel.postMessage({ type: 'resetLive' });
+  }
+  clearTank();
+  const snail = spawnFish(1013409, world.w * 0.45, world.h - SAND_H - 20, 1.0, false);
+  const crab  = spawnFish(1014540, world.w * 0.55, world.h - SAND_H - 20, 1.0, false);
+  if (snail) { snail.isKeeper = true; snail.name = '🐚 Ốc Giữ Bể'; }
+  if (crab)  { crab.isKeeper  = true; crab.name  = '🦀 Cua Giữ Bể'; }
+  liveState.likeBuffer = 0;
+  liveState.dir.targetUid = null;
+  liveState.dir.holdLeft = 0;
+  liveState.dir.priority = 0;
+  resetCameraView();
+  updateLiveHud();
+  addLog('📡 Khởi tạo <b>Bể Live Trống</b> (chỉ giữ 1 Ốc Kẹo + 1 Cua Nâu dọn nền) — Sẵn sàng đón cá người xem!', 'birth');
+  pushLiveToast('🌊', '<b>Bể Live mới</b> sẵn sàng! Thả cá để giành ngôi <b>🥇 Top 1</b>!', 'good');
+};
+
 // ============================================================================
 // Mode Toggles (Pure Fullscreen Viewer Screen + Hidden Host Panel)
 // ============================================================================
@@ -611,6 +638,11 @@ window.toggleLiveMode = (force) => {
     world.zenMode = false;
     const m = document.getElementById('moreTools'); if (m) m.open = false;
     document.getElementById('liveLegend')?.classList.toggle('hidden', !liveState.showLegend);
+    // If tank only has wild fish (no viewer fish yet), auto-clear to clean 2-keeper Live starter tank!
+    const hasViewerFish = world.fishes.some(f => f.ownerName);
+    if (!hasViewerFish && Object.keys(SPECIES).length > 0) {
+      loadLiveStarterPreset();
+    }
     liveState.dir.holdLeft = 0;
     liveState.dir.pauseLeft = 0;
     updateLiveHud();

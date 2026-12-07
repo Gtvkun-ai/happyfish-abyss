@@ -1059,7 +1059,7 @@
 
   window.addEventListener("DOMContentLoaded",()=>{
     resizeCanvases();
-    initBundle(()=>{buildDock();loadBalancedPreset();requestAnimationFrame(frame);});
+    initBundle(()=>{buildDock();if(world.live?.active && window.loadLiveStarterPreset)loadLiveStarterPreset();else loadBalancedPreset();requestAnimationFrame(frame);});
   });
 
 // Compact controls: menus use native details, with keyboard and outside-click dismissal.

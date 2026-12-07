@@ -17,16 +17,16 @@
   const renderer = new spine.webgl.SceneRenderer(glCanvas, glCtx, false);
 
   const SPECIES = {}; // id -> compiled spine & metadata
-  const WATER_TOP = 64;
-  const SAND_H = 54;
+  const WATER_TOP = 92;
+  const SAND_H = 72;
 
-  // World State (wide 2600x760 ecosystem with synchronized 2D + WebGL camera)
+  // World State (wide & deep 16:9 2600x1460 ecosystem with synchronized 2D + WebGL camera)
   const world = {
     w: 2600,
-    h: 760,
+    h: 1460,
     vw: 1000,
     vh: 600,
-    cam: { x: 1300, y: 380, zoom: 0.88, followUid: null },
+    cam: { x: 1300, y: 800, zoom: 0.72, followUid: null },
     timeSec: 0,
     dayFloat: 8 / 24, // starts at 08:00 morning
     dayCount: 1,
@@ -95,9 +95,9 @@
   }
   function resetCameraView() {
     world.cam.followUid = null;
-    world.cam.zoom = clamp(Math.max(0.80, world.vh / world.h), minCamZoom(), 1.15);
+    world.cam.zoom = clamp(Math.max(0.68, world.vw / 1550), minCamZoom(), 1.05);
     world.cam.x = world.w * 0.5;
-    world.cam.y = world.h * 0.5;
+    world.cam.y = world.h * 0.56;
     clampCamera();
   }
   window.zoomCamera = (factor, sx = world.vw * 0.5, sy = world.vh * 0.5) => {
@@ -287,10 +287,11 @@
         <div class="frole">N${GROUP_ORDER[entry.profile.group]} · ${entry.profile.role}</div>
       `;
       btn.addEventListener('click', () => {
-        const span = Math.min(480, (world.vw / Math.max(0.35, world.cam.zoom)) * 0.65);
+        const spanX = Math.min(480, (world.vw / Math.max(0.35, world.cam.zoom)) * 0.65);
+        const spanY = Math.min(280, (world.vh / Math.max(0.35, world.cam.zoom)) * 0.55);
         for (let k = 0; k < spawnCount; k++) {
-          const x = clamp(world.cam.x + (Math.random() - 0.5) * span, 110, world.w - 110);
-          const y = WATER_TOP + 55 + Math.random() * (world.h - WATER_TOP - SAND_H - 95);
+          const x = clamp(world.cam.x + (Math.random() - 0.5) * spanX, 110, world.w - 110);
+          const y = clamp(world.cam.y + (Math.random() - 0.5) * spanY, WATER_TOP + 55, world.h - SAND_H - 45);
           spawnFish(entry.id, x, y, 0.92 + Math.random() * 0.18, k === 0);
         }
       });
@@ -466,6 +467,12 @@
     const facing = Math.random() < 0.5 ? 1 : -1;
     const genes = createFishGenes(parent, mate);
 
+    const waterSpan = world.h - WATER_TOP - SAND_H - 90;
+    const defaultY = p.zone === 'surface'
+      ? WATER_TOP + 45 + Math.random() * (waterSpan * 0.22)
+      : (p.zone === 'bottom' || p.group === 'bottom' || p.traits.includes('snailGrazer') || p.traits.includes('sandSifter'))
+        ? (world.h - SAND_H - 45) - Math.random() * (waterSpan * 0.24)
+        : WATER_TOP + 70 + Math.random() * (waterSpan * 0.85);
     const fish = {
       uid,
       id: speciesId,
@@ -475,7 +482,7 @@
       state,
       genes,
       x: x ?? (120 + Math.random() * (world.w - 240)),
-      y: y ?? (WATER_TOP + 60 + Math.random() * (world.h - WATER_TOP - SAND_H - 110)),
+      y: y ?? defaultY,
       vx: facing * 35,
       vy: 0,
       tx: x || 300,
@@ -982,7 +989,7 @@
     ];
     cohort.forEach(id => spawnFish(id));
     resetCameraView();
-    addLog('🌿 Khởi tạo <b>Hệ Sinh Thái 5 Tầng Đầy Đủ (24 sinh vật)</b> trên bể rộng 2600px!', 'birth');
+    addLog('🌿 Khởi tạo <b>Hệ Sinh Thái 5 Tầng Đầy Đủ (24 sinh vật)</b> trên bể rộng sâu 2600×1460!', 'birth');
   };
   window.loadChaosPreset = () => {
     clearTank();

@@ -116,8 +116,8 @@
       world.bubbles.push({
         x: ax + (Math.random() - 0.5) * 20,
         y: world.h - SAND_H - 12,
-        r: 2 + Math.random() * 3.5,
-        vy: -55 - Math.random() * 45
+        r: 2.2 + Math.random() * 3.8,
+        vy: -88 - Math.random() * 62
       });
     }
     if (world.bgId === '601120' && Math.random() < dt * 16) {
@@ -559,7 +559,7 @@
           f.wanderTimer=1.6+Math.random()*2.8;
           if((hasTrait(f,'caveAmbush')||hasTrait(f,'territorial'))&&world.caves[f.homeCaveIdx]){const c=world.caves[f.homeCaveIdx];f.tx=c.x+(Math.random()-.5)*90;f.ty=c.y-Math.random()*15;}
           else if(hasTrait(f,'plantStealth') && world.kelps.some(k=>k.hp>25)){const k=closest(world.kelps.filter(k=>k.hp>25),k=>Math.abs(f.x-k.x));f.tx=k.x;f.ty=k.y-kelpHeight(k)*.45;}
-          else{f.tx=70+Math.random()*(w-140);f.ty=f.p.zone==='surface'?WATER_TOP+34+Math.random()*65:f.p.zone==='bottom' && !(hasTrait(f,'blindSonar')&&isNight)?floorY-Math.random()*65:WATER_TOP+40+Math.random()*Math.max(15,floorY-WATER_TOP-55);}
+          else{f.tx=70+Math.random()*(w-140);f.ty=f.p.zone==='surface'?WATER_TOP+34+Math.random()*145:f.p.zone==='bottom' && !(hasTrait(f,'blindSonar')&&isNight)?floorY-Math.random()*115:WATER_TOP+50+Math.random()*Math.max(15,floorY-WATER_TOP-70);}
         }
         if((hasTrait(f,'algaeCleaner')||hasTrait(f,'snailGrazer')||hasTrait(f,'sandSifter')) && f.hunger<72 && f.y>floorY-60)f.hunger=Math.min(100,f.hunger+3.2*dt);
         if((hasTrait(f,'shrimpCleaner')||hasTrait(f,'algaeEater')||hasTrait(f,'planktonFeeder')||f.p.group==='prey') && f.hunger<78 && (f.hiddenInKelp||env.light>.45||world.disaster.active==='algalBloom')){

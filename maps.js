@@ -1,56 +1,57 @@
 'use strict';
-// Wide-map definitions (2600 x 760 logical world). Positions are normalized [0..1].
+// Wide & deep 16:9 map definitions (2600 x 1460 logical world). Positions are normalized [0..1].
 // Cave arches are foreground portals (roof is depth, not a 2D solid wall).
 const WORLD_W = 2600;
-const WORLD_H = 760;
+const WORLD_H = 1460;
 
 const MAPS = {
  '601051': {
    name: 'Hang sâu cổ đại',
-   caves: [[.15, 290], [.47, 195], [.84, 310]],
-   ledges: [[.31, .94, 230], [.65, .74, 210], [.95, .56, 180]],
-   kelps: [.06, .23, .35, .55, .62, .74, .92],
-   bank: .10, bankSide: 'left',
+   caves: [[.15, 310], [.47, 210], [.84, 330]],
+   ledges: [[.27, .38, 250], [.62, .34, 240], [.14, .66, 220], [.48, .62, 260], [.78, .64, 240], [.32, .92, 250], [.67, .88, 230]],
+   kelps: [.06, .22, .35, .54, .62, .74, .92],
+   bank: .11, bankSide: 'left',
    zones: [
-     ['Rạn sáng', .18, .35, .20, .38, 1, 6, 1.0, 0, 0],
-     ['Hang lạnh trái', .15, .80, .14, .28, -3, -4, .28, 0, 0],
-     ['Hành lang sâu', .52, .62, .22, .35, -1, 0, .55, 18, 0],
-     ['Vực tối lạnh', .84, .76, .18, .36, -4, -6, .24, 0, 0],
+     ['Tầng mặt nắng', .26, .16, .28, .20, 2, 8, 1.0, 8, 0],
+     ['Rạn san hô giữa', .54, .46, .28, .24, 0, 4, .75, 16, 0],
+     ['Hang lạnh trái', .15, .84, .16, .24, -3, -4, .26, 0, 0],
+     ['Vực sâu cổ đại', .84, .82, .20, .28, -4, -6, .20, 0, 0],
    ]
  },
  '601120': {
    name: 'Bờ suối thác',
-   caves: [[.44, 240], [.72, 190], [.88, 260]],
-   ledges: [[.08, .54, 260], [.30, .94, 220], [.60, .92, 190]],
+   caves: [[.44, 260], [.72, 200], [.88, 280]],
+   ledges: [[.08, .34, 270], [.36, .42, 230], [.66, .38, 220], [.22, .68, 240], [.54, .66, 220], [.30, .92, 240], [.62, .91, 210]],
    kelps: [.18, .36, .54, .66, .79, .93],
-   bank: .18, bankSide: 'right',
+   bank: .17, bankSide: 'right',
    zones: [
-     ['Dòng thác', .12, .38, .16, .52, -2, 26, .95, 72, 26],
-     ['Dòng chảy xuôi', .42, .48, .28, .30, 0, 14, 1.0, 44, 0],
-     ['Vũng trú êm', .76, .78, .18, .28, -1, 4, .52, 0, 0],
+     ['Thác đổ mạnh', .12, .26, .16, .34, -2, 28, .96, 72, 34],
+     ['Dòng chảy tầng trung', .46, .48, .32, .24, 0, 14, .88, 46, 0],
+     ['Vũng sâu êm', .76, .82, .20, .26, -2, 4, .42, 0, 0],
    ]
  },
  '201014': {
    name: 'Rừng rong xanh',
-   caves: [[.12, 260], [.50, 190], [.88, 250]],
-   ledges: [[.28, .94, 210], [.72, .94, 210]],
+   caves: [[.12, 280], [.50, 205], [.88, 270]],
+   ledges: [[.24, .42, 220], [.76, .42, 220], [.50, .58, 260], [.28, .92, 230], [.72, .92, 230]],
    kelps: [.05, .14, .22, .30, .36, .63, .70, .78, .85, .94],
    bank: .10, bankSide: 'left',
    zones: [
-     ['Rừng rong trái', .21, .72, .22, .42, -1, 12, .68, 0, 0],
-     ['Biển mở giữa', .50, .40, .20, .38, 1, 4, 1.0, 12, 0],
-     ['Rừng rong phải', .79, .72, .22, .42, -1, 12, .68, 0, 0],
+     ['Tán rong sáng', .50, .18, .38, .22, 1, 10, 1.0, 10, 0],
+     ['Rừng rong trái', .21, .74, .22, .34, -1, 14, .58, 0, 0],
+     ['Rừng rong phải', .79, .74, .22, .34, -1, 14, .58, 0, 0],
    ]
  },
  '601001': {
    name: 'Vũng đầm lợ',
-   caves: [[.22, 260], [.54, 190], [.82, 250]],
-   ledges: [[.38, .94, 220], [.68, .78, 200], [.95, .68, 180]],
+   caves: [[.22, 280], [.54, 205], [.82, 270]],
+   ledges: [[.32, .38, 230], [.70, .36, 230], [.48, .64, 250], [.88, .62, 210], [.38, .92, 240], [.68, .88, 220]],
    kelps: [.08, .31, .46, .62, .75, .91],
    bank: .16, bankSide: 'left',
    zones: [
-     ['Bờ đá cạn', .12, .22, .16, .26, 2, 4, .95, 0, 0],
-     ['Đầm lợ tù', .56, .74, .36, .38, 3, -12, .60, 0, 0],
+     ['Bờ đá cạn ấm', .14, .18, .18, .20, 2, 5, .96, 0, 0],
+     ['Tầng giữa đầm lợ', .54, .48, .34, .24, 2, -4, .70, 0, 0],
+     ['Đáy đầm lợ tù', .56, .84, .38, .26, 3, -12, .45, 0, 0],
    ]
  }
 };
@@ -62,7 +63,7 @@ for (const key of ['cave', 'ledge', 'kelp', 'bank']) {
   TERRAIN_IMAGES[key] = img;
 }
 
-function mapScale() { return 1.05; }
+function mapScale() { return 1.24; }
 function fishRadius(f) { return clamp(fishSize(f) * .27, 8, 48); }
 function addSolid(x, y, w, h, label, maxRadius = null) { world.colliders.push({ x, y, w, h, label, maxRadius }); }
 
@@ -114,8 +115,8 @@ function buildEnvironmentGeometry() {
     const key = 'map-' + i, old = previous.get(key);
     return {
       key, nx, x: w * nx, y: floor + 13, blades: 4,
-      height: (world.bgId === '201014' ? 195 : 135) * s + (i % 3) * 24 * s,
-      width: (world.bgId === '201014' ? 148 : 112) * s,
+      height: (world.bgId === '201014' ? 310 : 210) * s + (i % 3) * 44 * s,
+      width: (world.bgId === '201014' ? 165 : 124) * s,
       hp: old?.hp ?? 100, phase: i * 1.7
     };
   });

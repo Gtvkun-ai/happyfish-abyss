@@ -63,7 +63,7 @@
     position: relative; overflow: hidden; background: #061322;
     cursor: crosshair;
   }
-  .stage-wrap canvas {
+  .stage-wrap > canvas {
     position: absolute; inset: 0; width: 100%; height: 100%; display: block;
   }
   #fxCanvas { pointer-events: none; }
@@ -80,7 +80,7 @@
     box-shadow: 0 6px 18px rgba(0,0,0,.55); cursor: pointer;
     background: rgba(5, 14, 28, 0.85);
   }
-  #minimapCanvas { display: block; width: 230px; height: 68px; }
+  #minimapCanvas { display: block; width: 200px; height: 112px; }
   .hint-pill {
     position: absolute; bottom: 10px; left: 10px; z-index: 5;
     font-size: 11px; color: #cbd5e1; background: rgba(8,18,33,.72);
@@ -241,12 +241,12 @@
       <button id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button>
       <button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍-</button>
       <button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍+</button>
-      <button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600px">🖼️ Toàn cảnh</button>
+      <button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460">🖼️ Toàn cảnh</button>
       <select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;font-weight:600;cursor:pointer;"></select>
     </div>
     <div class="hint-pill" id="hintPill">Kéo chuột / WASD để di chuyển góc nhìn · Cuộn để Zoom · Click đúp cá để Theo dõi · Click minimap để nhảy nhanh</div>
-    <div class="minimap-wrap" id="minimapWrap" title="Bản đồ toàn bể 2600px — Click/kéo để di chuyển camera">
-      <canvas id="minimapCanvas" width="230" height="68"></canvas>
+    <div class="minimap-wrap" id="minimapWrap" title="Bản đồ toàn bể 2600×1460 — Click/kéo để di chuyển camera ngang & dọc">
+      <canvas id="minimapCanvas" width="200" height="112"></canvas>
     </div>
   </main>
 

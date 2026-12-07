@@ -20,7 +20,13 @@ function renderBackground() {
   bg.save();
   applyCamera2D(bg);
 
-  // 1. Draw HD HappyFish Background image across the wide 2600x760 world (cover fit)
+  // Clip strictly to world bounds (0..w, 0..h) so HD artwork never bleeds outside when zoomed out
+  bg.save();
+  bg.beginPath();
+  bg.rect(0, 0, w, h);
+  bg.clip();
+
+  // 1. Draw HD HappyFish Background image across the 2600x1460 (16:9) world
   const bgImg = world.bgImages[world.bgId];
   if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
     const iw = bgImg.naturalWidth, ih = bgImg.naturalHeight;
@@ -36,7 +42,15 @@ function renderBackground() {
     bg.fillRect(0, 0, w, h);
   }
 
-  // 2. Dynamic Day/Night + NH3 Murkiness + Algal Bloom / Heatwave atmosphere overlay
+  // 2. Vertical ocean depth gradient (sunlit surface -> midwater -> deep abyss)
+  const depthG = bg.createLinearGradient(0, WATER_TOP, 0, h);
+  depthG.addColorStop(0, 'rgba(56, 189, 248, 0.05)');
+  depthG.addColorStop(0.45, 'rgba(6, 22, 46, 0.08)');
+  depthG.addColorStop(1, 'rgba(2, 8, 22, 0.36)');
+  bg.fillStyle = depthG;
+  bg.fillRect(0, WATER_TOP, w, h - WATER_TOP);
+
+  // 3. Dynamic Day/Night + NH3 Murkiness + Algal Bloom / Heatwave atmosphere overlay
   const nightAlpha = (1 - daySin) * 0.44;
   if (nightAlpha > 0.02) {
     bg.fillStyle = `rgba(3, 10, 26, ${nightAlpha.toFixed(3)})`;
@@ -54,18 +68,21 @@ function renderBackground() {
     bg.fillRect(0, 0, w, h);
   }
 
-  // 3. Sunbeams across wide reef during daytime
+  // 4. Soft fading sunbeams penetrating from surface into midwater
   if (daySin > 0.15) {
     bg.save();
-    bg.globalAlpha = 0.07 * daySin * (1 - murky * 0.5);
-    bg.fillStyle = '#e0f2fe';
+    const beamEnd = WATER_TOP + (floorY - WATER_TOP) * 0.72;
+    const beamGrad = bg.createLinearGradient(0, WATER_TOP, 0, beamEnd);
+    beamGrad.addColorStop(0, `rgba(224, 242, 254, ${(0.12 * daySin * (1 - murky * 0.5)).toFixed(3)})`);
+    beamGrad.addColorStop(1, 'rgba(224, 242, 254, 0)');
+    bg.fillStyle = beamGrad;
     for (let i = 0; i < 8; i++) {
-      const bx = w * (0.08 + i * 0.12) + Math.sin(world.timeSec * 0.4 + i) * 24;
+      const bx = w * (0.06 + i * 0.125) + Math.sin(world.timeSec * 0.4 + i) * 28;
       bg.beginPath();
       bg.moveTo(bx, WATER_TOP);
-      bg.lineTo(bx + 80, WATER_TOP);
-      bg.lineTo(bx + 170, floorY);
-      bg.lineTo(bx + 40, floorY);
+      bg.lineTo(bx + 90, WATER_TOP);
+      bg.lineTo(bx + 210, beamEnd);
+      bg.lineTo(bx + 50, beamEnd);
       bg.closePath();
       bg.fill();
     }
@@ -121,6 +138,10 @@ function renderBackground() {
     bg.fill();
   }
 
+  bg.restore(); // end world clip
+  bg.strokeStyle = 'rgba(125, 211, 252, 0.24)';
+  bg.lineWidth = 2;
+  bg.strokeRect(1, 1, w - 2, h - 2);
   bg.restore();
 }
 
@@ -284,20 +305,28 @@ function renderMinimap() {
   const sx = mw / world.w, sy = mh / world.h;
 
   ctx.clearRect(0, 0, mw, mh);
-  ctx.fillStyle = 'rgba(6, 18, 34, 0.88)';
+  const mg = ctx.createLinearGradient(0, 0, 0, mh);
+  mg.addColorStop(0, 'rgba(10, 34, 62, 0.92)');
+  mg.addColorStop(0.55, 'rgba(6, 20, 40, 0.94)');
+  mg.addColorStop(1, 'rgba(3, 10, 22, 0.96)');
+  ctx.fillStyle = mg;
   ctx.fillRect(0, 0, mw, mh);
 
   // Waterline
-  ctx.strokeStyle = 'rgba(125,211,252,0.35)';
+  ctx.strokeStyle = 'rgba(125,211,252,0.42)';
   ctx.beginPath(); ctx.moveTo(0, WATER_TOP * sy); ctx.lineTo(mw, WATER_TOP * sy); ctx.stroke();
 
-  // Kelps & Caves
-  ctx.fillStyle = 'rgba(22, 163, 74, 0.45)';
+  // Ledges, Kelps & Caves
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.38)';
+  for (const o of world.terrain) {
+    if (o.type === 'ledge') ctx.fillRect(o.x * sx, (o.y + o.h * 0.4) * sy, Math.max(4, o.w * sx), Math.max(2, o.h * 0.35 * sy));
+  }
+  ctx.fillStyle = 'rgba(22, 163, 74, 0.48)';
   for (const k of world.kelps) {
     const kh = (k.height * k.hp / 100) * sy;
     ctx.fillRect(k.x * sx - 2, k.y * sy - kh, 4, kh);
   }
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
   for (const c of world.caves) {
     ctx.beginPath(); ctx.arc(c.x * sx, c.y * sy, Math.max(3, c.r * sx), 0, Math.PI * 2); ctx.fill();
   }

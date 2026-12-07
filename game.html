@@ -107,10 +107,28 @@
   .log-birth { border-left-color: #10b981; }
   .log-env { border-left-color: #f59e0b; }
 
-  .dock {
+  .dock-wrap {
     grid-column: 1 / -1;
     background: #081220; border-top: 1px solid var(--border);
-    padding: 8px 12px; display: flex; align-items: center; gap: 8px;
+    display: flex; flex-direction: column;
+  }
+  .dock-tabs {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 12px 2px; flex-wrap: wrap;
+  }
+  .dock-tab-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .tab-btn {
+    background: #0f1e35; color: var(--muted); border: 1px solid rgba(148,163,184,.2);
+    border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .tab-btn:hover { color: #fff; border-color: #7dd3fc; }
+  .tab-btn.active { background: #163257; color: #fff; border-color: #38bdf8; }
+  .tab-btn[data-g="predator"].active { background: rgba(244,63,94,.22); border-color: var(--pred); color: #fda4af; }
+  .tab-btn[data-g="fighter"].active { background: rgba(245,158,11,.22); border-color: var(--fight); color: #fcd34d; }
+  .tab-btn[data-g="prey"].active { background: rgba(16,185,129,.22); border-color: var(--prey); color: #6ee7b7; }
+  .tab-btn[data-g="bottom"].active { background: rgba(56,189,248,.22); border-color: var(--bot); color: #7dd3fc; }
+  .dock {
+    padding: 5px 12px 8px; display: flex; align-items: center; gap: 8px;
     overflow-x: auto;
   }
   .fish-btn {
@@ -212,7 +230,25 @@
     <div class="log-box" id="logBox"></div>
   </aside>
 
-  <footer class="dock" id="fishDock"></footer>
+  <section class="dock-wrap">
+    <div class="dock-tabs">
+      <div class="dock-tab-group" id="dockTabs">
+        <button class="tab-btn active" data-g="all" onclick="setDockGroup('all')">Tất cả (20)</button>
+        <button class="tab-btn" data-g="predator" onclick="setDockGroup('predator')">🔴 Nhóm 1 · Săn mồi (5)</button>
+        <button class="tab-btn" data-g="fighter" onclick="setDockGroup('fighter')">🟠 Nhóm 2 · Chiến binh (5)</button>
+        <button class="tab-btn" data-g="prey" onclick="setDockGroup('prey')">🟢 Nhóm 3 · Cá đàn (5)</button>
+        <button class="tab-btn" data-g="bottom" onclick="setDockGroup('bottom')">🔵 Nhóm 4 · Tầng đáy (5)</button>
+      </div>
+      <div class="dock-tab-group">
+        <span style="font-size:11px;color:var(--muted)">Số lượng thả:</span>
+        <button class="tab-btn active" id="cnt1" onclick="setSpawnCount(1)">×1</button>
+        <button class="tab-btn" id="cnt3" onclick="setSpawnCount(3)">×3</button>
+        <button class="tab-btn" id="cnt5" onclick="setSpawnCount(5)">×5</button>
+        <button class="tab-btn" onclick="spawnWholeGroup()" style="border-color:#38bdf8;color:#7dd3fc">+ Thả cả nhóm</button>
+      </div>
+    </div>
+    <footer class="dock" id="fishDock"></footer>
+  </section>
 </div>
 <div class="tooltip" id="tooltip"></div>
 
@@ -368,33 +404,65 @@
     }
   }
 
+  let dockGroup = 'all';
+  let spawnCount = 1;
+  const GROUP_ORDER = { predator: 1, fighter: 2, prey: 3, bottom: 4 };
+
+  window.setDockGroup = (g) => {
+    dockGroup = g;
+    document.querySelectorAll('#dockTabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.g === g));
+    buildDock();
+  };
+  window.setSpawnCount = (n) => {
+    spawnCount = n;
+    for (const v of [1, 3, 5]) document.getElementById('cnt' + v).classList.toggle('active', v === n);
+  };
+  window.spawnWholeGroup = () => {
+    const list = (window.FISH_BUNDLE || []).filter(e => dockGroup === 'all' || e.profile.group === dockGroup);
+    const picks = dockGroup === 'all' ? list.sort(() => Math.random() - 0.5).slice(0, 6) : list;
+    let spawned = 0;
+    for (const e of picks) {
+      for (let k = 0; k < spawnCount; k++) {
+        const x = 100 + Math.random() * (world.w - 200);
+        const y = WATER_TOP + 50 + Math.random() * (world.h - WATER_TOP - SAND_H - 90);
+        if (spawnFish(e.id, x, y, 0.92 + Math.random() * 0.16, false)) spawned++;
+      }
+    }
+    if (spawned > 0) addLog(`Thả nhóm <b>${dockGroup === 'all' ? 'Ngẫu nhiên' : 'Nhóm ' + GROUP_ORDER[dockGroup]}</b> (+${spawned} con).`);
+  };
+
   function buildDock() {
     const dock = document.getElementById('fishDock');
     const tip = document.getElementById('tooltip');
     dock.innerHTML = '';
-    for (const entry of window.FISH_BUNDLE) {
+    const items = [...(window.FISH_BUNDLE || [])]
+      .filter(e => dockGroup === 'all' || e.profile.group === dockGroup)
+      .sort((a, b) => (GROUP_ORDER[a.profile.group] - GROUP_ORDER[b.profile.group]) || (b.version - a.version));
+    for (const entry of items) {
       const btn = document.createElement('div');
       btn.className = 'fish-btn';
       btn.innerHTML = `
         <span class="role-dot d-${entry.profile.group}"></span>
         <img src="${entry.iconUrl}" alt="${entry.profile.vi}">
         <div class="fname">${entry.profile.vi}</div>
-        <div class="frole">${entry.profile.role}</div>
+        <div class="frole">N${GROUP_ORDER[entry.profile.group]} · ${entry.profile.role}</div>
       `;
       btn.addEventListener('click', () => {
-        const x = 110 + Math.random() * (world.w - 220);
-        const y = WATER_TOP + 55 + Math.random() * (world.h - WATER_TOP - SAND_H - 95);
-        spawnFish(entry.id, x, y, 0.92 + Math.random() * 0.18, true);
+        for (let k = 0; k < spawnCount; k++) {
+          const x = 110 + Math.random() * (world.w - 220);
+          const y = WATER_TOP + 55 + Math.random() * (world.h - WATER_TOP - SAND_H - 95);
+          spawnFish(entry.id, x, y, 0.92 + Math.random() * 0.18, k === 0);
+        }
       });
       btn.addEventListener('mousemove', (e) => {
         tip.style.display = 'block';
         tip.style.left = Math.min(window.innerWidth - 275, e.clientX + 12) + 'px';
-        tip.style.top = Math.max(10, e.clientY - 115) + 'px';
+        tip.style.top = Math.max(10, e.clientY - 125) + 'px';
         tip.innerHTML = `
-          <b style="color:#7dd3fc">${entry.profile.vi}</b> <span style="color:#94a3b8">(${entry.name})</span><br>
+          <b style="color:#7dd3fc">${entry.profile.vi}</b> <span style="color:#94a3b8">(Nhóm ${GROUP_ORDER[entry.profile.group]})</span><br>
           <span>Vai trò: <b>${entry.profile.role}</b> · HP ${entry.profile.hp} · ATK ${entry.profile.atk}</span><br>
           <span style="color:#cbd5e1">${entry.profile.summary}</span><br>
-          <em style="color:#38bdf8">Click để thả ngay 1 con vào bể</em>
+          <em style="color:#38bdf8">Click để thả ×${spawnCount} con vào bể</em>
         `;
       });
       btn.addEventListener('mouseleave', () => { tip.style.display = 'none'; });

@@ -244,6 +244,9 @@ if (liveChannel) {
     const msg = ev.data;
     if (!msg || !msg.type) return;
     if (msg.type === 'tiktokEvent' && liveState.active) handleTikTokEvent(msg.payload, false);
+    else if (msg.type === 'triggerEvent' && liveState.active) window.triggerEvent?.(msg.key, msg.caller || null);
+    else if (msg.type === 'stopEvent' && liveState.active) window.stopActiveEvent?.();
+    else if (msg.type === 'startDuel' && liveState.active) window.startArenaDuel?.(msg.caller || null);
     else if (msg.type === 'resetLive' && liveState.active) loadLiveStarterPreset(false);
     else if (msg.type === 'setOption' && liveState.active) {
       if (msg.key === 'director') setLiveDirector(msg.val, false);
@@ -832,6 +835,7 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
 function updateLiveDirector(rawDt) {
   if (!liveState.active || !liveState.director) return;
   const d = liveState.dir;
+  const baseZoom = typeof coverCamZoom === 'function' ? coverCamZoom() : 1;
   if (d.pauseLeft > 0) { d.pauseLeft = Math.max(0, d.pauseLeft - rawDt); return; }
 
   d.holdLeft = Math.max(0, d.holdLeft - rawDt);
@@ -855,7 +859,6 @@ function updateLiveDirector(rawDt) {
     d.scanCd = 0.55;
     if (d.holdLeft <= 0 || d.priority < 2) {
       // Priority 2: Active dash / mob / spawning frenzy / bite drama
-      const baseZoom = typeof coverCamZoom === 'function' ? coverCamZoom() : 1;
       const dramatic = world.fishes.find(f =>
         f.intent === 'dash' || f.intent === 'mob' || f.isFrenzy || (f.hitFlash > 0 && f.p.group !== 'prey')
       );

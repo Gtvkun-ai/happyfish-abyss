@@ -1,0 +1,1442 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HappyFish Abyss — Mô Phỏng Bể Sinh Thái Khắc Nghiệt 2D</title>
+<style>
+  :root {
+    --bg: #07111e;
+    --panel: rgba(11, 23, 41, 0.9);
+    --border: rgba(56, 189, 248, 0.22);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --pred: #f43f5e;
+    --fight: #f59e0b;
+    --prey: #10b981;
+    --bot: #38bdf8;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .app {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: 1fr 290px;
+    width: 100vw; height: 100vh;
+  }
+  .topbar {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 14px; background: #091526; border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+  .brand small { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .meters { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12px; }
+  .meter {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(15, 29, 50, 0.9); padding: 4px 9px; border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+  }
+  .bar-wrap { width: 58px; height: 7px; background: #1e293b; border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; transition: width .25s, background .25s; }
+  .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  button, .chip {
+    background: #13253e; color: var(--text); border: 1px solid rgba(148,163,184,.25);
+    border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+  }
+  button:hover { background: #1d3557; border-color: #38bdf8; }
+  button.active { background: #0284c7; border-color: #7dd3fc; color: #fff; }
+  button.danger:hover { border-color: #f43f5e; background: #4c1d2b; }
+  button.good.active { background: #059669; border-color: #6ee7b7; }
+  .temp-ctrl { display: flex; align-items: center; gap: 6px; font-size: 12px; background: #13253e; padding: 3px 9px; border-radius: 7px; border: 1px solid rgba(148,163,184,.25); }
+  .temp-ctrl input { width: 72px; accent-color: #38bdf8; cursor: pointer; }
+
+  .stage-wrap {
+    position: relative; overflow: hidden; background: #061322;
+    cursor: crosshair;
+  }
+  .stage-wrap canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  }
+  #fxCanvas { pointer-events: none; }
+  .floating-tools {
+    position: absolute; top: 10px; left: 10px; z-index: 5;
+    display: flex; gap: 6px; flex-wrap: wrap;
+    background: rgba(8, 18, 33, 0.72); backdrop-filter: blur(6px);
+    padding: 6px; border-radius: 10px; border: 1px solid var(--border);
+  }
+  .hint-pill {
+    position: absolute; bottom: 10px; left: 10px; z-index: 5;
+    font-size: 11px; color: #cbd5e1; background: rgba(8,18,33,.72);
+    padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(148,163,184,.2);
+    pointer-events: none;
+  }
+
+  .sidebar {
+    background: #091423; border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .side-sec { padding: 10px 12px; border-bottom: 1px solid rgba(148,163,184,.12); }
+  .side-sec h3 { margin: 0 0 8px 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #7dd3fc; display: flex; justify-content: space-between; }
+  .inspector-empty { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .insp-card { display: flex; flex-direction: column; gap: 7px; font-size: 12px; }
+  .insp-head { display: flex; gap: 9px; align-items: center; }
+  .insp-head img { width: 58px; height: 34px; object-fit: contain; background: #0f213a; border-radius: 6px; padding: 2px; }
+  .insp-name { font-weight: 700; font-size: 13px; color: #fff; }
+  .badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 999px; font-weight: 700; }
+  .b-predator { background: rgba(244,63,94,.2); color: #fda4af; border: 1px solid rgba(244,63,94,.4); }
+  .b-fighter  { background: rgba(245,158,11,.2); color: #fcd34d; border: 1px solid rgba(245,158,11,.4); }
+  .b-prey     { background: rgba(16,185,129,.2); color: #6ee7b7; border: 1px solid rgba(16,185,129,.4); }
+  .b-bottom   { background: rgba(56,189,248,.2); color: #7dd3fc; border: 1px solid rgba(56,189,248,.4); }
+  .stat-row { display: grid; grid-template-columns: 64px 1fr 44px; align-items: center; gap: 6px; font-size: 11px; }
+  .stat-bar { height: 7px; background: #1e293b; border-radius: 4px; overflow: hidden; }
+  .stat-bar > div { height: 100%; }
+  .leader-list { display: flex; flex-direction: column; gap: 4px; font-size: 11px; max-height: 115px; overflow-y: auto; }
+  .leader-item { display: flex; justify-content: space-between; align-items: center; background: #0f1f36; padding: 4px 7px; border-radius: 6px; cursor: pointer; }
+  .leader-item:hover { background: #172e4f; }
+  .log-box { flex: 1; overflow-y: auto; padding: 8px 12px; font-size: 11px; line-height: 1.45; display: flex; flex-direction: column; gap: 4px; }
+  .log-entry { padding: 3px 6px; border-radius: 5px; background: rgba(15, 29, 50, 0.7); border-left: 3px solid #475569; }
+  .log-kill { border-left-color: #f43f5e; background: rgba(76, 29, 43, 0.35); }
+  .log-birth { border-left-color: #10b981; }
+  .log-env { border-left-color: #f59e0b; }
+
+  .dock {
+    grid-column: 1 / -1;
+    background: #081220; border-top: 1px solid var(--border);
+    padding: 8px 12px; display: flex; align-items: center; gap: 8px;
+    overflow-x: auto;
+  }
+  .fish-btn {
+    flex: 0 0 auto; width: 116px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px 6px 5px; border-radius: 9px;
+    background: #0f1e35; border: 1px solid rgba(148,163,184,.2);
+    cursor: pointer; position: relative; transition: transform .12s, border-color .12s;
+  }
+  .fish-btn:hover { transform: translateY(-2px); border-color: #7dd3fc; background: #162b4a; }
+  .fish-btn img { width: 72px; height: 40px; object-fit: contain; pointer-events: none; }
+  .fish-btn .fname { font-size: 10px; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+  .fish-btn .frole { font-size: 9px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; text-align: center; }
+  .role-dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; }
+  .d-predator { background: var(--pred); }
+  .d-fighter { background: var(--fight); }
+  .d-prey { background: var(--prey); }
+  .d-bottom { background: var(--bot); }
+
+  .tooltip {
+    position: fixed; z-index: 99; pointer-events: none; display: none;
+    max-width: 260px; background: rgba(7, 17, 30, 0.96); border: 1px solid #38bdf8;
+    border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.4;
+    box-shadow: 0 10px 25px rgba(0,0,0,.6);
+  }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr 165px auto; }
+    .sidebar { border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span>🐟 HappyFish Abyss</span>
+      <small id="clockLabel">Ngày 1 · 08:00 ☀️</small>
+    </div>
+    <div class="meters">
+      <div class="meter" title="Oxy hòa tan trong nước. Giảm khi đông cá/nước nóng; tăng nhờ rong ban ngày & máy sục.">
+        <span>O₂</span>
+        <div class="bar-wrap"><div class="bar-fill" id="o2Bar" style="width:85%;background:#38bdf8"></div></div>
+        <b id="o2Val">85%</b>
+      </div>
+      <div class="meter" title="Độc tố Amoniac NH3 từ xác cá chết, thức ăn thừa và chất thải. Cao quá làm nước đục và giết cá yếu.">
+        <span>NH₃</span>
+        <div class="bar-wrap"><div class="bar-fill" id="nh3Bar" style="width:10%;background:#10b981"></div></div>
+        <b id="nh3Val">10%</b>
+      </div>
+      <div class="temp-ctrl" title="Nhiệt độ nước (°C). Lạnh (<21°C) buff Cá Buồm Nam Cực; Nóng (>26°C) giảm O2.">
+        <span>🌡️</span>
+        <input type="range" id="tempSlider" min="16" max="32" value="23" step="1">
+        <b id="tempVal">23°C</b>
+      </div>
+      <div class="meter"><span>🐟 Sống: <b id="popVal">0</b></span></div>
+      <div class="meter"><span>💀 Tử: <b id="killVal">0</b></span></div>
+    </div>
+    <div class="controls">
+      <button onclick="setSpeed(0)" id="spd0">⏸</button>
+      <button onclick="setSpeed(1)" id="spd1" class="active">1x</button>
+      <button onclick="setSpeed(2)" id="spd2">2x</button>
+      <button onclick="setSpeed(5)" id="spd5">5x</button>
+      <button onclick="loadBalancedPreset()" style="border-color:#10b981">🌿 Bể Cân Bằng</button>
+      <button onclick="loadChaosPreset()" style="border-color:#f43f5e">⚔️ Hỗn Chiến</button>
+      <button onclick="clearTank()" class="danger">🧹 Xoá Bể</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap" id="stageWrap">
+    <canvas id="bgCanvas"></canvas>
+    <canvas id="glCanvas"></canvas>
+    <canvas id="fxCanvas"></canvas>
+    <div class="floating-tools">
+      <button onclick="setTool('feed')" id="tool-feed" class="active">🪱 Rải Cám</button>
+      <button onclick="setTool('meat')" id="tool-meat">🥩 Thả Thịt</button>
+      <button onclick="setTool('inspect')" id="tool-inspect">🔍 Soi Cá</button>
+      <button onclick="setTool('poke')" id="tool-poke">👉 Chọc / Dọa</button>
+      <button onclick="toggleBubbler()" id="btnBubbler" class="good active">🫧 Sục Oxy: BẬT</button>
+      <button onclick="waterChange()">💧 Thay 40% Nước</button>
+      <button onclick="addKelp()">🌱 +Rong</button>
+      <button onclick="rainInsects()">🌧️ Mưa Bọ</button>
+    </div>
+    <div class="hint-pill" id="hintPill">Click mặt bể để Rải Cám · Click thanh cá bên dưới để thả thêm loài · Click vào cá để Soi / Đổi mục tiêu</div>
+  </main>
+
+  <aside class="sidebar">
+    <div class="side-sec">
+      <h3>Soi Cá Thể <span id="inspHint" style="color:var(--muted);font-weight:500"></span></h3>
+      <div id="inspectorBody" class="inspector-empty">Click trực tiếp vào bất kỳ con cá nào trong bể để xem HP, độ đói, đặc tính sinh tồn và số mạng hạ gục.</div>
+    </div>
+    <div class="side-sec">
+      <h3>👑 Vua Bể (Top Săn & Sống Lâu)</h3>
+      <div class="leader-list" id="leaderList"></div>
+    </div>
+    <div class="side-sec" style="border-bottom:none;padding-bottom:4px">
+      <h3>📜 Biên Niên Sử Sinh Tồn</h3>
+    </div>
+    <div class="log-box" id="logBox"></div>
+  </aside>
+
+  <footer class="dock" id="fishDock"></footer>
+</div>
+<div class="tooltip" id="tooltip"></div>
+
+<script src="vendor/spine-webgl.js"></script>
+<script src="fishes_bundle.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const bgCanvas = document.getElementById('bgCanvas');
+  const glCanvas = document.getElementById('glCanvas');
+  const fxCanvas = document.getElementById('fxCanvas');
+  const stageWrap = document.getElementById('stageWrap');
+  const bg = bgCanvas.getContext('2d');
+  const fx = fxCanvas.getContext('2d');
+
+  // Initialize Spine WebGL SceneRenderer
+  const glCtx = new spine.webgl.ManagedWebGLRenderingContext(glCanvas, {
+    alpha: true,
+    premultipliedAlpha: false,
+    antialias: true
+  });
+  const gl = glCtx.gl;
+  const renderer = new spine.webgl.SceneRenderer(glCanvas, glCtx, false);
+
+  const SPECIES = {}; // id -> compiled spine & metadata
+  const WATER_TOP = 64;
+  const SAND_H = 54;
+
+  // World State
+  const world = {
+    w: 1000,
+    h: 600,
+    timeSec: 0,
+    dayFloat: 8 / 24, // starts at 08:00 morning
+    dayCount: 1,
+    speed: 1,
+    tool: 'feed',
+    o2: 86,
+    nh3: 8,
+    temp: 23,
+    bubbler: true,
+    rainTimer: 0,
+    nextFishUid: 1,
+    selectedUid: null,
+    totalDeaths: 0,
+    fishes: [],
+    pellets: [],
+    corpses: [],
+    bubbles: [],
+    popups: [],
+    kelps: [],
+    caves: [],
+    dryRocks: [],
+  };
+
+  const ROLE_LABELS = {
+    predator: ['Săn mồi', 'b-predator'],
+    fighter: ['Chiến binh', 'b-fighter'],
+    prey: ['Cá đàn', 'b-prey'],
+    bottom: ['Tầng đáy', 'b-bottom'],
+  };
+
+  function buildEnvironmentGeometry() {
+    const w = world.w, h = world.h;
+    const floorY = h - SAND_H;
+    world.dryRocks = [
+      { x: 64, y: WATER_TOP - 8, w: 96, h: 36 } // emergent rock where mudskipper can jump out
+    ];
+    world.caves = [
+      { x: Math.max(150, w * 0.16), y: floorY - 18, r: 64, ownerUid: null, label: 'Hang Trái' },
+      { x: Math.min(w - 150, w * 0.84), y: floorY - 18, r: 68, ownerUid: null, label: 'Hang Phải' }
+    ];
+    if (world.kelps.length === 0) {
+      const xs = [0.10, 0.25, 0.34, 0.50, 0.64, 0.75, 0.90];
+      world.kelps = xs.map((p, i) => ({
+        x: w * p,
+        blades: 3 + (i % 3),
+        height: 110 + (i % 4) * 38,
+        hp: 100,
+        phase: i * 1.1
+      }));
+    } else {
+      world.kelps.forEach((k, i) => {
+        k.x = Math.min(w - 40, Math.max(40, k.x));
+      });
+    }
+  }
+
+  function resizeCanvases() {
+    const rect = stageWrap.getBoundingClientRect();
+    const w = Math.max(320, Math.floor(rect.width));
+    const h = Math.max(260, Math.floor(rect.height));
+    world.w = w; world.h = h;
+    for (const c of [bgCanvas, glCanvas, fxCanvas]) {
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    }
+    renderer.resize(spine.webgl.ResizeMode.Expand);
+    buildEnvironmentGeometry();
+  }
+  window.addEventListener('resize', resizeCanvases);
+
+  // Load bundled 20 fishes (100% offline safe)
+  function initBundle(onReady) {
+    const items = window.FISH_BUNDLE || [];
+    let remaining = items.length;
+    if (!remaining) return;
+
+    for (const entry of items) {
+      const img = new Image();
+      img.onload = () => {
+        const glTex = new spine.webgl.GLTexture(glCtx, img, false);
+        const atlas = new spine.TextureAtlas(entry.atlasText, () => glTex);
+        const loader = new spine.AtlasAttachmentLoader(atlas);
+        const jsonParser = new spine.SkeletonJson(loader);
+        const skelData = jsonParser.readSkeletonData(entry.spineJson);
+        const animData = new spine.AnimationStateData(skelData);
+        animData.defaultMix = 0.14;
+
+        // Find default crown attachment name so we can toggle it dynamically
+        let crownAtt = null;
+        for (const sl of skelData.slots) {
+          if (sl.name === 'a_crown') crownAtt = sl.attachmentName;
+        }
+
+        SPECIES[entry.id] = {
+          ...entry,
+          skelData,
+          animData,
+          crownAtt,
+        };
+        if (--remaining === 0) onReady();
+      };
+      img.src = entry.sheetUrl;
+    }
+  }
+
+  function buildDock() {
+    const dock = document.getElementById('fishDock');
+    const tip = document.getElementById('tooltip');
+    dock.innerHTML = '';
+    for (const entry of window.FISH_BUNDLE) {
+      const btn = document.createElement('div');
+      btn.className = 'fish-btn';
+      btn.innerHTML = `
+        <span class="role-dot d-${entry.profile.group}"></span>
+        <img src="${entry.iconUrl}" alt="${entry.profile.vi}">
+        <div class="fname">${entry.profile.vi}</div>
+        <div class="frole">${entry.profile.role}</div>
+      `;
+      btn.addEventListener('click', () => {
+        const x = 110 + Math.random() * (world.w - 220);
+        const y = WATER_TOP + 55 + Math.random() * (world.h - WATER_TOP - SAND_H - 95);
+        spawnFish(entry.id, x, y, 0.92 + Math.random() * 0.18, true);
+      });
+      btn.addEventListener('mousemove', (e) => {
+        tip.style.display = 'block';
+        tip.style.left = Math.min(window.innerWidth - 275, e.clientX + 12) + 'px';
+        tip.style.top = Math.max(10, e.clientY - 115) + 'px';
+        tip.innerHTML = `
+          <b style="color:#7dd3fc">${entry.profile.vi}</b> <span style="color:#94a3b8">(${entry.name})</span><br>
+          <span>Vai trò: <b>${entry.profile.role}</b> · HP ${entry.profile.hp} · ATK ${entry.profile.atk}</span><br>
+          <span style="color:#cbd5e1">${entry.profile.summary}</span><br>
+          <em style="color:#38bdf8">Click để thả ngay 1 con vào bể</em>
+        `;
+      });
+      btn.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+      dock.appendChild(btn);
+    }
+  }
+
+  function addLog(text, type = '') {
+    const box = document.getElementById('logBox');
+    const div = document.createElement('div');
+    div.className = 'log-entry ' + (type ? 'log-' + type : '');
+    const hrs = Math.floor(world.dayFloat * 24);
+    const mins = Math.floor((world.dayFloat * 24 - hrs) * 60);
+    const stamp = `N${world.dayCount} ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}`;
+    div.innerHTML = `<span style="color:#64748b">[${stamp}]</span> ${text}`;
+    box.prepend(div);
+    while (box.children.length > 55) box.removeChild(box.lastChild);
+  }
+
+  function addPopup(x, y, text, color = '#fff') {
+    world.popups.push({ x, y, text, color, life: 1.25 });
+  }
+
+  function spawnFish(speciesId, x, y, growth = 1.0, logSpawn = false) {
+    const sp = SPECIES[speciesId];
+    if (!sp) return null;
+    if (world.fishes.length >= 65) {
+      addPopup(world.w / 2, WATER_TOP + 40, 'Bể quá chật (tối đa 65 con)!', '#fbbf24');
+      return null;
+    }
+    const skel = new spine.Skeleton(sp.skelData);
+    const state = new spine.AnimationState(sp.animData);
+    skel.setToSetupPose();
+    state.setAnimation(0, 'swim', true);
+    state.update(Math.random() * 1.0); // desync swimming phase
+
+    const uid = world.nextFishUid++;
+    const p = sp.profile;
+    const facing = Math.random() < 0.5 ? 1 : -1;
+    const randTrait = (0.9 + Math.random() * 0.22);
+
+    const fish = {
+      uid,
+      id: speciesId,
+      sp,
+      p,
+      skel,
+      state,
+      x: x ?? (120 + Math.random() * (world.w - 240)),
+      y: y ?? (WATER_TOP + 60 + Math.random() * (world.h - WATER_TOP - SAND_H - 110)),
+      vx: facing * 35,
+      vy: 0,
+      tx: x || 300,
+      ty: y || 300,
+      facing,
+      pendingTurnFlip: false,
+      turnCooldown: 0,
+      growth,
+      maxGrowth: p.group === 'predator' ? 1.48 : 1.24,
+      hp: p.hp * growth,
+      maxHp: p.hp * growth,
+      hunger: 75 + Math.random() * 20, // 100 = full, 0 = starving
+      stamina: 100,
+      age: 0,
+      kills: 0,
+      gender: Math.random() < 0.5 ? 'M' : 'F',
+      speedMul: randTrait,
+      biteCd: 0.4,
+      breedCd: 22 + Math.random() * 15,
+      frenzyTimer: 0,
+      isFrenzy: false,
+      venomTimer: 0,
+      hitFlash: 0,
+      hiddenInKelp: false,
+      onDryRock: false,
+      panicTimer: 0,
+      wanderTimer: 0.2,
+      homeCaveIdx: p.traits.includes('territorial') || p.traits.includes('caveAmbush') ? (uid % world.caves.length) : -1,
+    };
+
+    if (fish.homeCaveIdx >= 0 && p.traits.includes('territorial') && world.caves[fish.homeCaveIdx].ownerUid == null) {
+      world.caves[fish.homeCaveIdx].ownerUid = uid;
+    }
+
+    world.fishes.push(fish);
+    if (logSpawn) addLog(`Thả <b>${p.vi}</b> vào bể.`);
+    return fish;
+  }
+
+  function hasTrait(fish, t) {
+    return fish.p.traits.includes(t);
+  }
+
+  function playTurn(fish, newFacing) {
+    if (fish.turnCooldown > 0 || fish.pendingTurnFlip || fish.facing === newFacing) return;
+    fish.pendingTurnFlip = true;
+    fish.turnCooldown = 0.55;
+    const entry = fish.state.setAnimation(0, 'turn', false);
+    entry.listener = {
+      complete: () => {
+        if (fish.pendingTurnFlip) {
+          fish.facing = -fish.facing;
+          fish.pendingTurnFlip = false;
+        }
+      }
+    };
+    fish.state.addAnimation(0, 'swim', true, 0);
+  }
+
+  function playEat(fish) {
+    const cur = fish.state.getCurrent(0);
+    if (cur && cur.animation && cur.animation.name === 'turn') return;
+    fish.state.setAnimation(0, 'eat', false);
+    fish.state.addAnimation(0, 'swim', true, 0);
+  }
+
+  function killFish(victim, reason, killer = null) {
+    const idx = world.fishes.indexOf(victim);
+    if (idx < 0) return;
+    world.fishes.splice(idx, 1);
+    world.totalDeaths++;
+
+    for (const c of world.caves) {
+      if (c.ownerUid === victim.uid) c.ownerUid = null;
+    }
+    if (world.selectedUid === victim.uid) world.selectedUid = null;
+
+    // Leave corpse for scavengers unless completely swallowed tiny fry
+    if (!killer || victim.growth >= 0.65) {
+      world.corpses.push({
+        x: victim.x,
+        y: Math.min(world.h - SAND_H - 12, victim.y),
+        name: victim.p.vi,
+        mass: Math.round(45 * victim.growth),
+        maxMass: Math.round(45 * victim.growth),
+        age: 0,
+        color: '#fca5a5'
+      });
+    }
+
+    if (killer) {
+      killer.kills++;
+      addLog(`<b>${killer.p.vi}</b> đã hạ <b>${victim.p.vi}</b>${killer.kills === 2 ? ' 👑 (Lên Vua Bể!)' : ''}`, 'kill');
+      if (killer.kills === 2) addPopup(killer.x, killer.y - 34, '👑 VUA BỂ!', '#fbbf24');
+    } else {
+      addLog(`<b>${victim.p.vi}</b> chết do <i>${reason}</i>.`, 'env');
+    }
+  }
+
+  function updateEnvironment(dt) {
+    const prevDay = world.dayFloat;
+    world.dayFloat += dt / 72; // 72s = 1 full day cycle
+    if (world.dayFloat >= 1) {
+      world.dayFloat -= 1;
+      world.dayCount++;
+      addLog(`Bình minh Ngày ${world.dayCount} — Đàn cá còn sống: <b>${world.fishes.length}</b>`, 'env');
+    }
+
+    const hrs = Math.floor(world.dayFloat * 24);
+    const mins = Math.floor((world.dayFloat * 24 - hrs) * 60);
+    const isDay = hrs >= 6 && hrs < 19;
+    document.getElementById('clockLabel').textContent =
+      `Ngày ${world.dayCount} · ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')} ${isDay ? '☀️' : '🌙'}`;
+
+    // O2 balance
+    const bioMass = world.fishes.reduce((s, f) => s + f.growth, 0);
+    const kelpTotal = world.kelps.reduce((s, k) => s + (k.hp > 15 ? 1 : 0), 0);
+    const tempPenalty = Math.max(0, world.temp - 22) * 0.08;
+    const o2Prod = (world.bubbler ? 2.4 : 0.25) + (isDay ? kelpTotal * 0.24 : -kelpTotal * 0.06);
+    const o2Cons = bioMass * (0.14 + tempPenalty * 0.1);
+    world.o2 = Math.max(5, Math.min(100, world.o2 + (o2Prod - o2Cons) * dt));
+
+    // NH3 pollution from corpses, rotting pellets, and crowding
+    const rottingPellets = world.pellets.filter(p => p.onFloor).length;
+    const corpseTax = world.corpses.length * 0.55;
+    const wasteTax = bioMass * 0.035;
+    const kelpClean = kelpTotal * 0.09;
+    world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + rottingPellets * 0.14 - kelpClean) * dt));
+
+    // Bubble emitter
+    if (world.bubbler && Math.random() < dt * 14) {
+      world.bubbles.push({
+        x: 52 + (Math.random() - 0.5) * 16,
+        y: world.h - SAND_H - 12,
+        r: 2 + Math.random() * 3.5,
+        vy: -55 - Math.random() * 45
+      });
+    }
+    for (let i = world.bubbles.length - 1; i >= 0; i--) {
+      const b = world.bubbles[i];
+      b.y += b.vy * dt;
+      b.x += Math.sin(world.timeSec * 4 + i) * 18 * dt;
+      if (b.y <= WATER_TOP) world.bubbles.splice(i, 1);
+    }
+
+    // Rain insects event
+    if (world.rainTimer > 0) {
+      world.rainTimer -= dt;
+      if (Math.random() < dt * 7) {
+        world.pellets.push({
+          x: 60 + Math.random() * (world.w - 120),
+          y: WATER_TOP + 2,
+          vy: 14,
+          type: 'insect',
+          onFloor: false,
+          age: 0,
+        });
+      }
+    }
+
+    // Pellets physics
+    const floorY = world.h - SAND_H - 6;
+    for (let i = world.pellets.length - 1; i >= 0; i--) {
+      const p = world.pellets[i];
+      p.age += dt;
+      if (!p.onFloor) {
+        const sink = p.type === 'insect' ? 8 : (p.type === 'meat' ? 46 : 30);
+        p.y += sink * dt;
+        if (p.y >= floorY) { p.y = floorY; p.onFloor = true; }
+      }
+      if (p.age > 26) world.pellets.splice(i, 1);
+    }
+
+    // Corpses physics & decay
+    for (let i = world.corpses.length - 1; i >= 0; i--) {
+      const c = world.corpses[i];
+      c.age += dt;
+      if (c.y < floorY - 4) c.y += 38 * dt;
+      if (c.mass <= 0 || c.age > 34) {
+        world.corpses.splice(i, 1);
+      }
+    }
+
+    // Regenerate kelp slowly when NH3 provides nutrients
+    for (const k of world.kelps) {
+      k.hp = Math.min(100, k.hp + (0.6 + world.nh3 * 0.04) * dt);
+    }
+
+    // Update UI bars
+    const o2El = document.getElementById('o2Bar');
+    o2El.style.width = Math.round(world.o2) + '%';
+    o2El.style.background = world.o2 < 30 ? '#f43f5e' : (world.o2 < 55 ? '#f59e0b' : '#38bdf8');
+    document.getElementById('o2Val').textContent = Math.round(world.o2) + '%';
+
+    const nh3El = document.getElementById('nh3Bar');
+    nh3El.style.width = Math.round(world.nh3) + '%';
+    nh3El.style.background = world.nh3 > 65 ? '#f43f5e' : (world.nh3 > 38 ? '#f59e0b' : '#10b981');
+    document.getElementById('nh3Val').textContent = Math.round(world.nh3) + '%';
+
+    document.getElementById('popVal').textContent = world.fishes.length;
+    document.getElementById('killVal').textContent = world.totalDeaths;
+  }
+
+  function dist(ax, ay, bx, by) {
+    return Math.hypot(ax - bx, ay - by);
+  }
+
+  function updateFishAI(dt) {
+    const w = world.w, h = world.h;
+    const floorY = h - SAND_H - 18;
+    const hrs = world.dayFloat * 24;
+    const isNight = hrs < 6 || hrs >= 19;
+
+    for (let i = world.fishes.length - 1; i >= 0; i--) {
+      const f = world.fishes[i];
+      if (!f) continue;
+
+      f.age += dt;
+      f.biteCd = Math.max(0, f.biteCd - dt);
+      f.breedCd = Math.max(0, f.breedCd - dt);
+      f.turnCooldown = Math.max(0, f.turnCooldown - dt);
+      f.hitFlash = Math.max(0, f.hitFlash - dt);
+      f.panicTimer = Math.max(0, f.panicTimer - dt);
+
+      // Hunger & Starvation
+      const hungerDrain = (f.p.group === 'predator' ? 1.15 : 0.85) * (f.isFrenzy ? 1.45 : 1);
+      f.hunger = Math.max(0, f.hunger - hungerDrain * dt);
+      if (f.hunger <= 0) {
+        f.hp -= 5.2 * dt;
+      } else if (f.hunger > 72 && f.hp < f.maxHp) {
+        f.hp = Math.min(f.maxHp, f.hp + 2.5 * dt);
+      }
+
+      // Venom DoT
+      if (f.venomTimer > 0) {
+        f.venomTimer -= dt;
+        f.hp -= 7.5 * dt;
+        if (Math.random() < dt * 3) addPopup(f.x, f.y - 22, '☠️', '#a3e635');
+      }
+
+      // Environmental Stress (O2, NH3, Temp)
+      if (!f.onDryRock && world.o2 < 30) {
+        const o2Stress = (30 - world.o2) * 0.28;
+        f.hp -= o2Stress * dt;
+      }
+      if (world.nh3 > 50) {
+        const resist = hasTrait(f, 'envHardy') ? 0.08 : 1.0;
+        f.hp -= (world.nh3 - 50) * 0.14 * resist * dt;
+      }
+      if (hasTrait(f, 'coldLover') && world.temp >= 27) {
+        f.hp -= (world.temp - 26) * 1.4 * dt;
+      }
+
+      if (f.hp <= 0) {
+        const cause = f.venomTimer > 0 ? 'trúng độc Cá Lá' : (world.o2 < 25 ? 'ngạt Oxy' : (world.nh3 > 55 ? 'ngộ độc NH3' : (hasTrait(f, 'coldLover') && world.temp >= 27 ? 'sốc nhiệt nóng' : 'đói kiệt sức')));
+        killFish(f, cause, null);
+        continue;
+      }
+
+      // Mudskipper emergent rock jump!
+      if (hasTrait(f, 'amphibious')) {
+        const rock = world.dryRocks[0];
+        const needAir = world.o2 < 36 || f.panicTimer > 0 || f.hp < f.maxHp * 0.45;
+        if (needAir && !f.onDryRock && f.x < 240) {
+          f.onDryRock = true;
+          addPopup(f.x, f.y - 20, '💨 Nhảy lên bờ!', '#38bdf8');
+        } else if (f.onDryRock && !needAir && world.o2 > 48 && Math.random() < dt * 0.25) {
+          f.onDryRock = false;
+        }
+        if (f.onDryRock) {
+          f.x += (rock.x - f.x) * 3.5 * dt;
+          f.y += (rock.y - 6 - f.y) * 3.5 * dt;
+          f.vx *= 0.8; f.vy *= 0.8;
+          f.hp = Math.min(f.maxHp, f.hp + 3.0 * dt);
+          f.state.update(dt * 0.45);
+          f.state.apply(f.skel);
+          const crownSlot = f.skel.findSlot('a_crown');
+          if (crownSlot) {
+            crownSlot.setAttachment(f.kills >= 2 && f.sp.crownAtt ? f.skel.getAttachment(crownSlot.data.index, f.sp.crownAtt) : null);
+          }
+          f.skel.x = f.x - w / 2;
+          f.skel.y = h / 2 - f.y;
+          f.skel.scaleX = f.facing * f.p.scale * f.growth;
+          f.skel.scaleY = f.p.scale * f.growth;
+          f.skel.updateWorldTransform();
+          continue;
+        }
+      }
+
+      // Salmon Spawning Frenzy cycle
+      if (hasTrait(f, 'spawningFrenzy')) {
+        f.frenzyTimer += dt;
+        if (!f.isFrenzy && f.frenzyTimer > 28 && f.hunger > 45) {
+          f.isFrenzy = true;
+          f.frenzyTimer = 0;
+          addPopup(f.x, f.y - 26, '🔥 Hồi sinh sản!', '#fb7185');
+        } else if (f.isFrenzy && f.frenzyTimer > 11) {
+          f.isFrenzy = false;
+          f.frenzyTimer = 0;
+          if (world.fishes.length < 60 && f.hunger > 40) {
+            spawnFish(f.id, f.x + 12, f.y + 8, 0.52);
+            f.hunger -= 22;
+            addLog(`<b>${f.p.vi}</b> đẻ con sau mùa sinh sản!`, 'birth');
+          }
+        }
+      }
+
+      // Check Kelp Hiding
+      f.hiddenInKelp = false;
+      for (const k of world.kelps) {
+        if (k.hp > 25 && Math.abs(f.x - k.x) < 42 && f.y > (floorY - k.height * 0.9)) {
+          if (hasTrait(f, 'plantStealth') || f.p.group === 'prey') {
+            f.hiddenInKelp = true;
+            break;
+          }
+        }
+      }
+
+      // Sight range affected by night & murk unless blindSonar or nocturnal
+      let sight = 220;
+      if (isNight && !hasTrait(f, 'blindSonar') && !hasTrait(f, 'nocturnal')) sight *= 0.52;
+      if (world.nh3 > 45 && !hasTrait(f, 'blindSonar')) sight *= 0.65;
+      if (hasTrait(f, 'alarmLeader')) sight *= 1.45;
+
+      // Decide AI Goal: 1. Flee bigger threat -> 2. Hunt/Territorial Attack -> 3. Eat Food/Corpse -> 4. School/Zone Wander
+      let goal = null;
+      let mode = 'wander';
+
+      // Threat check
+      let nearestThreat = null, threatDist = sight;
+      for (const other of world.fishes) {
+        if (other === f) continue;
+        const canEatMe = (other.p.group === 'predator' || other.isFrenzy) && other.growth * other.p.scale > f.growth * f.p.scale * 1.15;
+        if (canEatMe) {
+          const d = dist(f.x, f.y, other.x, other.y);
+          if (d < threatDist * (hasTrait(f, 'alarmLeader') ? 1.3 : 0.9)) {
+            threatDist = d;
+            nearestThreat = other;
+          }
+        }
+      }
+      if (nearestThreat) {
+        mode = 'flee';
+        f.panicTimer = 1.6;
+        // Alarm leader panics nearby prey!
+        if (hasTrait(f, 'alarmLeader')) {
+          for (const ally of world.fishes) {
+            if (ally.p.group === 'prey' && dist(f.x, f.y, ally.x, ally.y) < 160) {
+              ally.panicTimer = 1.6;
+            }
+          }
+        }
+      }
+
+      // Hunt / Attack check
+      let targetFish = null;
+      if (mode !== 'flee') {
+        const wantsHunt = (f.p.group === 'predator' && f.hunger < 84) || f.isFrenzy || (f.p.group === 'fighter' && f.hunger < 65);
+        if (wantsHunt) {
+          let bestD = sight * (hasTrait(f, 'caveAmbush') ? 0.65 : 1.05);
+          for (const other of world.fishes) {
+            if (other === f || other.id === f.id || other.onDryRock) continue;
+            if (other.hiddenInKelp && dist(f.x, f.y, other.x, other.y) > 52) continue;
+            if (other.growth * other.p.scale < f.growth * f.p.scale * (f.isFrenzy ? 1.15 : 0.92)) {
+              const d = dist(f.x, f.y, other.x, other.y);
+              if (d < bestD) { bestD = d; targetFish = other; }
+            }
+          }
+          if (targetFish) mode = 'hunt';
+        }
+        // Territorial Snapper chases ANY intruder near its home cave
+        if (!targetFish && hasTrait(f, 'territorial') && f.homeCaveIdx >= 0) {
+          const cave = world.caves[f.homeCaveIdx];
+          let bestD = 120;
+          for (const other of world.fishes) {
+            if (other === f || other.onDryRock) continue;
+            if (dist(other.x, other.y, cave.x, cave.y) < 95 && dist(f.x, f.y, other.x, other.y) < bestD) {
+              targetFish = other;
+              mode = 'hunt';
+              break;
+            }
+          }
+        }
+        // Fin nipper (Blenny / Wrasse) nibbles distracted larger fish occasionally
+        if (!targetFish && hasTrait(f, 'finNip') && f.hunger < 75) {
+          for (const other of world.fishes) {
+            if (other !== f && other.id !== f.id && !other.onDryRock && dist(f.x, f.y, other.x, other.y) < 110) {
+              targetFish = other;
+              mode = 'hunt';
+              break;
+            }
+          }
+        }
+      }
+
+      // Food / Corpse seek
+      let targetFood = null, targetCorpse = null;
+      if (mode === 'wander' && f.hunger < 90) {
+        if (hasTrait(f, 'scavenger') || (hasTrait(f, 'plantGrazer') && f.hunger < 50)) {
+          let bd = 280;
+          for (const c of world.corpses) {
+            const d = dist(f.x, f.y, c.x, c.y);
+            if (d < bd) { bd = d; targetCorpse = c; }
+          }
+        }
+        if (!targetCorpse && f.p.group !== 'predator') {
+          let bd = 260;
+          for (const p of world.pellets) {
+            if (p.type === 'meat' && f.p.diet === 'herbivore') continue;
+            const d = dist(f.x, f.y, p.x, p.y);
+            if (d < bd) { bd = d; targetFood = p; }
+          }
+        } else if (!targetCorpse && f.p.group === 'predator') {
+          // Predators eat dropped meat chunks too
+          let bd = 240;
+          for (const p of world.pellets) {
+            if (p.type !== 'meat' && p.type !== 'insect') continue;
+            const d = dist(f.x, f.y, p.x, p.y);
+            if (d < bd) { bd = d; targetFood = p; }
+          }
+        }
+        if (targetCorpse || targetFood) mode = 'feed';
+      }
+
+      // Speed calculation with environmental modifiers
+      let spd = f.p.spd * f.speedMul;
+      if (hasTrait(f, 'coldLover')) {
+        spd *= world.temp <= 20 ? 1.38 : (world.temp >= 27 ? 0.72 : 1.0);
+      }
+      if (isNight && hasTrait(f, 'nocturnal')) spd *= 1.25;
+      if (f.isFrenzy) spd *= 1.28;
+
+      // Steering
+      if (mode === 'flee' && nearestThreat) {
+        const dx = f.x - nearestThreat.x;
+        const dy = f.y - nearestThreat.y;
+        const len = Math.hypot(dx, dy) || 1;
+        let boost = hasTrait(f, 'agileDodge') ? 1.55 : 1.35;
+        f.tx = f.x + (dx / len) * 180;
+        f.ty = f.y + (dy / len) * 140;
+        // Seek nearest kelp if plantStealth / prey
+        if ((hasTrait(f, 'plantStealth') || f.p.group === 'prey') && world.kelps.length) {
+          let bk = world.kelps[0], bkd = 1e9;
+          for (const k of world.kelps) {
+            const kd = dist(f.x, f.y, k.x, floorY - 40);
+            if (kd < bkd) { bkd = kd; bk = k; }
+          }
+          if (bkd < 210) { f.tx = bk.x; f.ty = floorY - 40; }
+        }
+        spd *= boost;
+      } else if (mode === 'hunt' && targetFish) {
+        f.tx = targetFish.x;
+        f.ty = targetFish.y;
+        const strikeRange = (hasTrait(f, 'suctionStrike') ? 56 : 34) * f.growth;
+        const d = dist(f.x, f.y, targetFish.x, targetFish.y);
+        if (hasTrait(f, 'surfaceDash')) spd *= 1.32;
+        if (d < strikeRange && f.biteCd <= 0) {
+          f.biteCd = hasTrait(f, 'finNip') ? 0.75 : 1.05;
+          playEat(f);
+          let dmg = f.p.atk * f.growth;
+          if (hasTrait(targetFish, 'armored')) dmg *= 0.5;
+          targetFish.hp -= dmg;
+          targetFish.hitFlash = 0.25;
+          targetFish.panicTimer = 1.5;
+          addPopup(targetFish.x, targetFish.y - 18, `-${Math.round(dmg)}`, '#fb7185');
+
+          // Venom reaction!
+          if (hasTrait(targetFish, 'venomThorns')) {
+            f.venomTimer = 4.5;
+            addPopup(f.x, f.y - 24, '☠️ Dính độc!', '#a3e635');
+          }
+
+          if (targetFish.hp <= 0) {
+            f.hunger = Math.min(100, f.hunger + 44);
+            f.growth = Math.min(f.maxGrowth, f.growth + 0.06);
+            f.maxHp = f.p.hp * f.growth;
+            f.hp = Math.min(f.maxHp, f.hp + 28);
+            killFish(targetFish, 'bị ăn thịt', f);
+          } else {
+            f.hunger = Math.min(100, f.hunger + 12);
+          }
+        }
+      } else if (mode === 'feed') {
+        if (targetCorpse) {
+          f.tx = targetCorpse.x; f.ty = targetCorpse.y - 6;
+          if (dist(f.x, f.y, targetCorpse.x, targetCorpse.y) < 34 && f.biteCd <= 0) {
+            f.biteCd = 0.7;
+            playEat(f);
+            targetCorpse.mass -= 18;
+            f.hunger = Math.min(100, f.hunger + 26);
+            world.nh3 = Math.max(0, world.nh3 - 2.5);
+            addPopup(f.x, f.y - 18, '♻️ Dọn xác', '#38bdf8');
+          }
+        } else if (targetFood) {
+          f.tx = targetFood.x; f.ty = targetFood.y;
+          if (dist(f.x, f.y, targetFood.x, targetFood.y) < 30) {
+            playEat(f);
+            const idx = world.pellets.indexOf(targetFood);
+            if (idx >= 0) world.pellets.splice(idx, 1);
+            f.hunger = Math.min(100, f.hunger + (targetFood.type === 'meat' ? 32 : 24));
+            f.growth = Math.min(f.maxGrowth, f.growth + 0.018);
+          }
+        }
+      } else {
+        // Wander / Zone behavior / Schooling
+        f.wanderTimer -= dt;
+        if (f.wanderTimer <= 0 || dist(f.x, f.y, f.tx, f.ty) < 28) {
+          f.wanderTimer = 1.6 + Math.random() * 2.8;
+          if (hasTrait(f, 'caveAmbush') && f.homeCaveIdx >= 0) {
+            const c = world.caves[f.homeCaveIdx];
+            f.tx = c.x + (Math.random() - 0.5) * 90;
+            f.ty = c.y - 10 + (Math.random() - 0.5) * 35;
+          } else if (f.p.zone === 'surface') {
+            f.tx = 90 + Math.random() * (w - 180);
+            f.ty = WATER_TOP + 34 + Math.random() * 90;
+          } else if (f.p.zone === 'bottom') {
+            f.tx = 90 + Math.random() * (w - 180);
+            f.ty = floorY - 12 - Math.random() * 65;
+          } else {
+            f.tx = 90 + Math.random() * (w - 180);
+            f.ty = WATER_TOP + 55 + Math.random() * (floorY - WATER_TOP - 85);
+          }
+          // Gentle algae nibble for bottom / herbivore
+          if (f.hunger < 55 && (hasTrait(f, 'algaeCleaner') || hasTrait(f, 'plantGrazer'))) {
+            f.hunger = Math.min(100, f.hunger + 14);
+          }
+        }
+        // Schooling cohesion toward same group
+        if (hasTrait(f, 'schooling')) {
+          let sx = 0, sy = 0, sc = 0;
+          for (const ally of world.fishes) {
+            if (ally !== f && ally.id === f.id && dist(f.x, f.y, ally.x, ally.y) < 150) {
+              sx += ally.x; sy += ally.y; sc++;
+            }
+          }
+          if (sc > 0) {
+            f.tx = f.tx * 0.72 + (sx / sc) * 0.28;
+            f.ty = f.ty * 0.72 + (sy / sc) * 0.28;
+          }
+        }
+        // Gasping near top if low O2
+        if (world.o2 < 28 && f.p.group !== 'bottom') {
+          f.ty = WATER_TOP + 22;
+        }
+      }
+
+      // Breeding check (prey, bourbon genderFlip, bottom)
+      if (f.breedCd <= 0 && f.hunger > 84 && world.nh3 < 58 && world.fishes.length < 52 && f.p.group !== 'predator') {
+        const mates = world.fishes.filter(o => o !== f && o.id === f.id);
+        let hasMate = mates.some(o => o.gender !== f.gender);
+        if (!hasMate && mates.length >= 1 && hasTrait(f, 'genderFlip')) {
+          f.gender = f.gender === 'M' ? 'F' : 'M';
+          hasMate = true;
+          addPopup(f.x, f.y - 24, '⚧ Đổi giới!', '#f472b6');
+        }
+        if (hasMate) {
+          f.breedCd = 34 + Math.random() * 14;
+          f.hunger -= 26;
+          spawnFish(f.id, f.x + 15, f.y + 6, 0.54);
+          addLog(`<b>${f.p.vi}</b> sinh sản thêm cá con!`, 'birth');
+        }
+      }
+
+      // Growth over time
+      if (f.growth < 1.0 && f.hunger > 50) {
+        f.growth = Math.min(1.0, f.growth + 0.012 * dt);
+      }
+
+      // Smooth velocity steering
+      const dx = f.tx - f.x;
+      const dy = f.ty - f.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const tvx = (dx / d) * spd;
+      const tvy = (dy / d) * spd * 0.75;
+      const steer = mode === 'flee' ? 6.5 : (mode === 'hunt' ? 5.0 : 2.6);
+      f.vx += (tvx - f.vx) * Math.min(1, steer * dt);
+      f.vy += (tvy - f.vy) * Math.min(1, steer * dt);
+
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+
+      // Clamp bounds cleanly
+      const padX = 56 * f.growth;
+      if (f.x < padX) { f.x = padX; f.vx = Math.abs(f.vx) + 12; }
+      if (f.x > w - padX) { f.x = w - padX; f.vx = -Math.abs(f.vx) - 12; }
+      if (f.y < WATER_TOP + 24) { f.y = WATER_TOP + 24; f.vy = Math.abs(f.vy); }
+      if (f.y > floorY) { f.y = floorY; f.vy = -Math.abs(f.vy); }
+
+      // Trigger Spine turn animation when changing horizontal direction
+      if (Math.abs(f.vx) > 8) {
+        const want = f.vx >= 0 ? 1 : -1;
+        if (want !== f.facing) playTurn(f, want);
+      }
+
+      // Update Spine animation & skeleton
+      const animRate = Math.max(0.65, Math.min(2.2, Math.hypot(f.vx, f.vy) / 85));
+      f.state.update(dt * animRate);
+      f.state.apply(f.skel);
+
+      // Crown visibility override + damage tint
+      const crownSlot = f.skel.findSlot('a_crown');
+      if (crownSlot) {
+        crownSlot.setAttachment(f.kills >= 2 && f.sp.crownAtt ? f.skel.getAttachment(crownSlot.data.index, f.sp.crownAtt) : null);
+      }
+      if (f.hitFlash > 0) {
+        f.skel.color.set(1, 0.45, 0.45, 1);
+      } else if (f.isFrenzy) {
+        f.skel.color.set(1, 0.72, 0.72, 1);
+      } else if (f.hiddenInKelp) {
+        f.skel.color.set(0.75, 0.9, 0.85, 0.72);
+      } else {
+        f.skel.color.set(1, 1, 1, 1);
+      }
+
+      f.skel.x = f.x - w / 2;
+      f.skel.y = h / 2 - f.y;
+      f.skel.scaleX = f.facing * f.p.scale * f.growth;
+      f.skel.scaleY = f.p.scale * f.growth;
+      f.skel.updateWorldTransform();
+    }
+
+    // Update popups
+    for (let i = world.popups.length - 1; i >= 0; i--) {
+      const p = world.popups[i];
+      p.y -= 28 * dt;
+      p.life -= dt;
+      if (p.life <= 0) world.popups.splice(i, 1);
+    }
+  }
+
+  function renderBackground() {
+    const w = world.w, h = world.h;
+    const floorY = h - SAND_H;
+    // Day/night brightness (0 = midnight, 1 = noon)
+    const daySin = Math.max(0, Math.sin((world.dayFloat - 0.25) * Math.PI * 2));
+    const murky = world.nh3 / 100;
+
+    // Sky above water
+    const skyTop = daySin > 0.15 ? '#0f2942' : '#030812';
+    const skyBot = daySin > 0.15 ? '#1e4e79' : '#091528';
+    const skyG = bg.createLinearGradient(0, 0, 0, WATER_TOP);
+    skyG.addColorStop(0, skyTop);
+    skyG.addColorStop(1, skyBot);
+    bg.fillStyle = skyG;
+    bg.fillRect(0, 0, w, WATER_TOP);
+
+    // Water gradient reacting to daySin & NH3 murkiness
+    const rTop = Math.round(8 + daySin * 16 + murky * 46);
+    const gTop = Math.round(28 + daySin * 68 + murky * 42);
+    const bTop = Math.round(58 + daySin * 96 - murky * 32);
+    const rBot = Math.round(4 + daySin * 6 + murky * 32);
+    const gBot = Math.round(14 + daySin * 26 + murky * 28);
+    const bBot = Math.round(32 + daySin * 44 - murky * 20);
+    const wg = bg.createLinearGradient(0, WATER_TOP, 0, h);
+    wg.addColorStop(0, `rgb(${rTop},${gTop},${bTop})`);
+    wg.addColorStop(1, `rgb(${rBot},${gBot},${bBot})`);
+    bg.fillStyle = wg;
+    bg.fillRect(0, WATER_TOP, w, h - WATER_TOP);
+
+    // Sunbeams during daytime
+    if (daySin > 0.15) {
+      bg.save();
+      bg.globalAlpha = 0.08 * daySin * (1 - murky * 0.5);
+      bg.fillStyle = '#bae6fd';
+      for (let i = 0; i < 4; i++) {
+        const bx = w * (0.16 + i * 0.22) + Math.sin(world.timeSec * 0.4 + i) * 18;
+        bg.beginPath();
+        bg.moveTo(bx, WATER_TOP);
+        bg.lineTo(bx + 70, WATER_TOP);
+        bg.lineTo(bx + 150, floorY);
+        bg.lineTo(bx + 35, floorY);
+        bg.closePath();
+        bg.fill();
+      }
+      bg.restore();
+    }
+
+    // Animated water surface wave
+    bg.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+    bg.lineWidth = 2;
+    bg.beginPath();
+    for (let x = 0; x <= w; x += 18) {
+      const y = WATER_TOP + Math.sin(x * 0.025 + world.timeSec * 2.2) * 3;
+      if (x === 0) bg.moveTo(x, y); else bg.lineTo(x, y);
+    }
+    bg.stroke();
+
+    // Emergent Rock on top-left for Mudskipper
+    for (const r of world.dryRocks) {
+      bg.fillStyle = '#334155';
+      bg.beginPath();
+      bg.ellipse(r.x, r.y + 12, r.w * 0.56, r.h * 0.72, 0, 0, Math.PI * 2);
+      bg.fill();
+      bg.fillStyle = '#475569';
+      bg.beginPath();
+      bg.ellipse(r.x - 6, r.y + 4, r.w * 0.44, r.h * 0.45, 0, 0, Math.PI * 2);
+      bg.fill();
+    }
+
+    // Bottom caves
+    for (const c of world.caves) {
+      bg.fillStyle = '#1e293b';
+      bg.beginPath();
+      bg.arc(c.x, floorY + 8, c.r, Math.PI, 0);
+      bg.fill();
+      bg.fillStyle = '#070e18';
+      bg.beginPath();
+      bg.arc(c.x, floorY + 8, c.r * 0.58, Math.PI, 0);
+      bg.fill();
+    }
+
+    // Swaying Kelp / Aquatic plants
+    for (const k of world.kelps) {
+      const heightRatio = Math.max(0.25, k.hp / 100);
+      for (let b = 0; b < k.blades; b++) {
+        const bx = k.x + (b - (k.blades - 1) / 2) * 11;
+        const bh = k.height * heightRatio * (0.8 + (b % 2) * 0.25);
+        const sway = Math.sin(world.timeSec * 1.8 + k.phase + b * 0.7) * 14;
+        bg.strokeStyle = b % 2 ? '#15803d' : '#16a34a';
+        bg.lineWidth = 7;
+        bg.lineCap = 'round';
+        bg.beginPath();
+        bg.moveTo(bx, floorY + 6);
+        bg.quadraticCurveTo(bx + sway * 0.6, floorY - bh * 0.5, bx + sway, floorY - bh);
+        bg.stroke();
+      }
+    }
+
+    // Sandy Substrate
+    const sg = bg.createLinearGradient(0, floorY, 0, h);
+    sg.addColorStop(0, '#5c4d3c');
+    sg.addColorStop(1, '#3b2f24');
+    bg.fillStyle = sg;
+    bg.fillRect(0, floorY, w, SAND_H);
+
+    // Air stone nozzle
+    bg.fillStyle = '#64748b';
+    bg.fillRect(42, floorY - 6, 20, 10);
+
+    // Bubbles
+    bg.strokeStyle = 'rgba(186, 230, 253, 0.7)';
+    bg.lineWidth = 1.2;
+    for (const b of world.bubbles) {
+      bg.beginPath();
+      bg.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      bg.stroke();
+    }
+
+    // Corpses on bottom
+    for (const c of world.corpses) {
+      bg.save();
+      bg.globalAlpha = Math.max(0.25, c.mass / c.maxMass);
+      bg.fillStyle = '#cbd5e1';
+      bg.beginPath();
+      bg.ellipse(c.x, c.y, 16, 7, 0.1, 0, Math.PI * 2);
+      bg.fill();
+      bg.fillStyle = '#0f172a';
+      bg.font = 'bold 10px sans-serif';
+      bg.fillText('✖', c.x - 10, c.y + 3);
+      bg.restore();
+    }
+
+    // Food pellets
+    for (const p of world.pellets) {
+      bg.fillStyle = p.type === 'meat' ? '#fb7185' : (p.type === 'insect' ? '#bef264' : '#f59e0b');
+      bg.beginPath();
+      bg.arc(p.x, p.y, p.type === 'meat' ? 5 : 3.5, 0, Math.PI * 2);
+      bg.fill();
+    }
+  }
+
+  function renderSpineWebGL() {
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    renderer.begin();
+    for (const f of world.fishes) {
+      renderer.drawSkeleton(f.skel, false);
+    }
+    renderer.end();
+  }
+
+  function renderOverlayFX() {
+    fx.clearRect(0, 0, world.w, world.h);
+
+    // Selected fish highlight ring & mini bars
+    for (const f of world.fishes) {
+      const isSel = f.uid === world.selectedUid;
+      if (isSel || f.hp < f.maxHp * 0.7 || f.isFrenzy) {
+        const bw = 38;
+        const bx = f.x - bw / 2;
+        const by = f.y - 34 * f.growth;
+        fx.fillStyle = 'rgba(0,0,0,0.55)';
+        fx.fillRect(bx, by, bw, 4);
+        fx.fillStyle = f.hp / f.maxHp > 0.45 ? '#10b981' : '#f43f5e';
+        fx.fillRect(bx, by, bw * Math.max(0, f.hp / f.maxHp), 4);
+      }
+      if (isSel) {
+        fx.strokeStyle = '#38bdf8';
+        fx.lineWidth = 2;
+        fx.setLineDash([5, 4]);
+        fx.beginPath();
+        fx.arc(f.x, f.y, 44 * f.growth, 0, Math.PI * 2);
+        fx.stroke();
+        fx.setLineDash([]);
+      }
+    }
+
+    // Floating popups
+    fx.font = 'bold 12px system-ui, sans-serif';
+    fx.textAlign = 'center';
+    for (const p of world.popups) {
+      fx.globalAlpha = Math.min(1, p.life);
+      fx.fillStyle = p.color;
+      fx.fillText(p.text, p.x, p.y);
+    }
+    fx.globalAlpha = 1;
+  }
+
+  let uiTick = 0;
+  function updateSidebarUI() {
+    // Leaderboard
+    const sorted = [...world.fishes].sort((a, b) => (b.kills * 100 + b.age) - (a.kills * 100 + a.age)).slice(0, 5);
+    const lb = document.getElementById('leaderList');
+    lb.innerHTML = sorted.length ? sorted.map(f =>
+      `<div class="leader-item" onclick="selectFish(${f.uid})">
+        <span>${f.kills >= 2 ? '👑 ' : ''}${f.p.vi}</span>
+        <span style="color:#94a3b8">💀${f.kills} · ${Math.floor(f.age)}s</span>
+      </div>`
+    ).join('') : '<div style="color:var(--muted)">Chưa có cá nào trong bể</div>';
+
+    // Inspector
+    const body = document.getElementById('inspectorBody');
+    const f = world.fishes.find(x => x.uid === world.selectedUid);
+    if (!f) {
+      document.getElementById('inspHint').textContent = '';
+      body.className = 'inspector-empty';
+      body.innerHTML = 'Click trực tiếp vào bất kỳ con cá nào trong bể để xem HP, độ đói, đặc tính sinh tồn và số mạng hạ gục.';
+      return;
+    }
+    document.getElementById('inspHint').textContent = `#${f.uid}`;
+    const [rTxt, rCls] = ROLE_LABELS[f.p.group];
+    const stateTags = [
+      f.kills >= 2 ? '👑 Vua Bể' : null,
+      f.hiddenInKelp ? '🌿 Đang nấp rong' : null,
+      f.onDryRock ? '🪨 Đang thở trên cạn' : null,
+      f.isFrenzy ? '🔥 Mùa sinh sản' : null,
+      f.venomTimer > 0 ? '☠️ Trúng độc' : null,
+    ].filter(Boolean).join(' · ') || 'Đang bơi tự do';
+
+    body.className = 'insp-card';
+    body.innerHTML = `
+      <div class="insp-head">
+        <img src="${f.sp.iconUrl}">
+        <div>
+          <div class="insp-name">${f.p.vi} <span class="badge ${rCls}">${rTxt}</span></div>
+          <div style="color:var(--muted);font-size:11px">${f.p.role} · Giới: ${f.gender} · Cỡ: ${Math.round(f.growth*100)}%</div>
+        </div>
+      </div>
+      <div class="stat-row"><span>Máu</span><div class="stat-bar"><div style="width:${Math.max(0,f.hp/f.maxHp*100)}%;background:#10b981"></div></div><span>${Math.round(f.hp)}/${Math.round(f.maxHp)}</span></div>
+      <div class="stat-row"><span>Độ no</span><div class="stat-bar"><div style="width:${Math.round(f.hunger)}%;background:#f59e0b"></div></div><span>${Math.round(f.hunger)}%</span></div>
+      <div style="font-size:11px;color:#cbd5e1">Trạng thái: <b>${stateTags}</b> · Hạ: <b>${f.kills}</b> · Tuổi: <b>${Math.floor(f.age)}s</b></div>
+      <div style="font-size:11px;color:#94a3b8">${f.p.summary}</div>
+    `;
+  }
+
+  // Click interaction on tank
+  stageWrap.addEventListener('click', (e) => {
+    if (e.target.closest('.floating-tools')) return;
+    const rect = stageWrap.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // Hit-test fishes first
+    let hit = null, bd = 48;
+    for (const f of world.fishes) {
+      const d = dist(x, y, f.x, f.y);
+      if (d < bd * f.growth) { bd = d; hit = f; }
+    }
+
+    if (hit && world.tool === 'poke') {
+      hit.panicTimer = 2.0;
+      hit.vx = (hit.x >= x ? 1 : -1) * 190;
+      hit.vy = (Math.random() - 0.5) * 100;
+      addPopup(hit.x, hit.y - 20, '⚡ Giật mình!', '#fde047');
+      return;
+    }
+
+    if (hit) {
+      world.selectedUid = hit.uid;
+      updateSidebarUI();
+      if (world.tool === 'inspect') return;
+    }
+
+    if (world.tool === 'feed' || world.tool === 'meat') {
+      const dropY = Math.max(WATER_TOP + 6, y);
+      const count = world.tool === 'meat' ? 2 : 5;
+      for (let k = 0; k < count; k++) {
+        world.pellets.push({
+          x: x + (Math.random() - 0.5) * 32,
+          y: dropY + (Math.random() - 0.5) * 12,
+          type: world.tool === 'meat' ? 'meat' : 'pellet',
+          onFloor: false,
+          age: 0,
+        });
+      }
+    }
+  });
+
+  // Expose controls
+  window.selectFish = (uid) => { world.selectedUid = uid; updateSidebarUI(); };
+  window.setSpeed = (s) => {
+    world.speed = s;
+    for (const v of [0, 1, 2, 5]) document.getElementById('spd' + v).classList.toggle('active', v === s);
+  };
+  window.setTool = (t) => {
+    world.tool = t;
+    for (const k of ['feed', 'meat', 'inspect', 'poke']) document.getElementById('tool-' + k).classList.toggle('active', k === t);
+  };
+  window.toggleBubbler = () => {
+    world.bubbler = !world.bubbler;
+    const btn = document.getElementById('btnBubbler');
+    btn.classList.toggle('active', world.bubbler);
+    btn.textContent = world.bubbler ? '🫧 Sục Oxy: BẬT' : '🫧 Sục Oxy: TẮT';
+  };
+  window.waterChange = () => {
+    world.nh3 = Math.max(0, world.nh3 * 0.55);
+    world.o2 = Math.min(100, world.o2 + 18);
+    world.corpses = world.corpses.filter(() => Math.random() < 0.4);
+    addLog('Đã thay 40% nước sạch, hạ độc NH3!', 'env');
+  };
+  window.addKelp = () => {
+    world.kelps.push({
+      x: 80 + Math.random() * (world.w - 160),
+      blades: 3 + Math.floor(Math.random() * 3),
+      height: 115 + Math.random() * 60,
+      hp: 100,
+      phase: Math.random() * 6
+    });
+    addLog('Đã trồng thêm bụi rong (tăng O2 & chỗ trốn).', 'birth');
+  };
+  window.rainInsects = () => {
+    world.rainTimer = 6.0;
+    addLog('Trời đổ mưa côn trùng xuống mặt hồ!', 'env');
+  };
+  window.clearTank = () => {
+    world.fishes = [];
+    world.pellets = [];
+    world.corpses = [];
+    world.selectedUid = null;
+    world.totalDeaths = 0;
+    world.o2 = 88;
+    world.nh3 = 6;
+    world.caves.forEach(c => c.ownerUid = null);
+    updateSidebarUI();
+    addLog('Đã dọn sạch bể cá.', 'env');
+  };
+  window.loadBalancedPreset = () => {
+    clearTank();
+    const cohort = [
+      1014613, 1014613, 1014565, 1014565, 1014178, 1014178, 1013852, 1013852, 1014278,
+      1013498, 1014112, 1014078, 1013617,
+      1014681, 1013546, 1013546,
+      1014405, 1014144, 1013504, 1013375
+    ];
+    cohort.forEach(id => spawnFish(id));
+    addLog('🌿 Khởi tạo <b>Hệ Sinh Thái Cân Bằng (20 con)</b>!', 'birth');
+  };
+  window.loadChaosPreset = () => {
+    clearTank();
+    const hunters = [
+      1013375, 1013375, 1014405, 1014405, 1014144, 1014243, 1013504, 1013504,
+      1014681, 1013648, 1013427, 1013427, 1013877, 1013174, 1013498,
+      1014613, 1014613, 1014565, 1013852
+    ];
+    hunters.forEach(id => spawnFish(id));
+    addLog('⚔️ Khởi tạo <b>Đấu Trường Hỗn Chiến</b> — Cá dữ tràn bể!', 'kill');
+  };
+
+  document.getElementById('tempSlider').addEventListener('input', (e) => {
+    world.temp = Number(e.target.value);
+    document.getElementById('tempVal').textContent = world.temp + '°C';
+  });
+
+  // Main Loop
+  let lastTs = performance.now();
+  function frame(ts) {
+    const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    const dt = rawDt * world.speed;
+
+    if (dt > 0) {
+      world.timeSec += dt;
+      updateEnvironment(dt);
+      updateFishAI(dt);
+      uiTick += rawDt;
+      if (uiTick > 0.25) { uiTick = 0; updateSidebarUI(); }
+    }
+
+    renderBackground();
+    renderSpineWebGL();
+    renderOverlayFX();
+    requestAnimationFrame(frame);
+  }
+
+  resizeCanvases();
+  initBundle(() => {
+    buildDock();
+    loadBalancedPreset();
+    requestAnimationFrame(frame);
+  });
+})();
+</script>
+</body>
+</html>

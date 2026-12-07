@@ -1,0 +1,180 @@
+1014278.png
+size: 479,600
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+1001
+  rotate: false
+  xy: 358, 505
+  size: 43, 43
+  orig: 43, 43
+  offset: 0, 0
+  index: -1
+1002
+  rotate: false
+  xy: 358, 391
+  size: 63, 58
+  orig: 63, 58
+  offset: 0, 0
+  index: -1
+1003
+  rotate: true
+  xy: 437, 559
+  size: 26, 23
+  orig: 26, 23
+  offset: 0, 0
+  index: -1
+1004
+  rotate: true
+  xy: 437, 530
+  size: 27, 35
+  orig: 27, 35
+  offset: 0, 0
+  index: -1
+1005
+  rotate: false
+  xy: 399, 550
+  size: 36, 38
+  orig: 36, 38
+  offset: 0, 0
+  index: -1
+1006
+  rotate: false
+  xy: 423, 397
+  size: 55, 62
+  orig: 55, 62
+  offset: 0, 0
+  index: -1
+1007
+  rotate: false
+  xy: 1, 1
+  size: 212, 200
+  orig: 212, 200
+  offset: 0, 0
+  index: -1
+1008
+  rotate: true
+  xy: 25, 370
+  size: 18, 17
+  orig: 18, 17
+  offset: 0, 0
+  index: -1
+1009
+  rotate: true
+  xy: 358, 550
+  size: 40, 39
+  orig: 40, 39
+  offset: 0, 0
+  index: -1
+1010
+  rotate: false
+  xy: 416, 461
+  size: 46, 67
+  orig: 46, 67
+  offset: 0, 0
+  index: -1
+1011
+  rotate: true
+  xy: 425, 349
+  size: 46, 53
+  orig: 46, 53
+  offset: 0, 0
+  index: -1
+a_crown
+  rotate: true
+  xy: 425, 1
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+bizui
+  rotate: false
+  xy: 1, 370
+  size: 22, 19
+  orig: 23, 19
+  offset: 0, 0
+  index: -1
+box
+  rotate: false
+  xy: 44, 370
+  size: 11, 11
+  orig: 10, 10
+  offset: 0, -1
+  index: -1
+crown1
+  rotate: false
+  xy: 358, 451
+  size: 56, 52
+  orig: 56, 52
+  offset: 0, 0
+  index: -1
+crown2
+  rotate: true
+  xy: 425, 59
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+crown3
+  rotate: true
+  xy: 425, 117
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+crown4
+  rotate: true
+  xy: 425, 175
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+crown5
+  rotate: true
+  xy: 425, 233
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+crown6
+  rotate: true
+  xy: 425, 291
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+zm/2
+  rotate: true
+  xy: 215, 1
+  size: 198, 208
+  orig: 199, 208
+  offset: 1, 0
+  index: -1
+zm/3
+  rotate: false
+  xy: 1, 391
+  size: 182, 208
+  orig: 183, 208
+  offset: 1, 0
+  index: -1
+zm/4
+  rotate: false
+  xy: 185, 391
+  size: 171, 208
+  orig: 171, 208
+  offset: 0, 0
+  index: -1
+zm/5
+  rotate: true
+  xy: 1, 203
+  size: 165, 208
+  orig: 165, 208
+  offset: 0, 0
+  index: -1
+zm/6
+  rotate: true
+  xy: 215, 201
+  size: 188, 208
+  orig: 188, 208
+  offset: 0, 0
+  index: -1

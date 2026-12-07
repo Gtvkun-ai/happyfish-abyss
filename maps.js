@@ -87,7 +87,7 @@ function buildEnvironmentGeometry() {
   }
 
   m.caves.forEach(([nx, width], i) => {
-    const x = w * nx, cw = width * s, ch = cw * .49, y = floor + 14 - ch;
+    const x = w * nx, cw = width * s, ch = cw * .49, y = h - 4 - ch;
     const isSmallCrevice = (i === 1);
     const limit = isSmallCrevice ? 22 * s : Infinity;
     sprite('cave', x - cw / 2, y, cw, ch, true);
@@ -101,9 +101,9 @@ function buildEnvironmentGeometry() {
   m.ledges.forEach(([nx, ny, width]) => {
     const lw = width * s, lh = lw * .36;
     const x = clamp(w * nx - lw / 2, 0, w - lw);
-    // Low reef rocks (ny >= 0.90) sit firmly grounded on the sand seabed!
+    // Low reef rocks (ny >= 0.90) sit firmly grounded at the bottom edge of the tank
     const y = ny >= 0.90
-      ? (floor + 14 - lh * 0.88)
+      ? (h - 2 - lh * 0.92)
       : clamp(WATER_TOP + waterH * ny - lh * .5, WATER_TOP + 64, floor - lh * 1.15);
     sprite('ledge', x, y, lw, lh, true);
     addSolid(x + lw * .08, y + lh * .42, lw * .84, lh * .52, 'Ghềnh đá');
@@ -120,13 +120,13 @@ function buildEnvironmentGeometry() {
   world.kelps = m.kelps.map((nx, i) => {
     const key = 'map-' + i, old = previous.get(key);
     return {
-      key, nx, x: w * nx, y: floor + 20, blades: 4,
+      key, nx, x: w * nx, y: h - 2, blades: 4,
       height: (world.bgId === '201014' ? 300 : 210) * s + (i % 3) * 42 * s,
       width: (world.bgId === '201014' ? 160 : 122) * s,
       hp: old?.hp ?? 100, phase: i * 1.7
     };
   });
-  for (const k of previous.values()) if (k.key?.startsWith('extra-')) { k.x = k.nx * w; k.y = floor + 20; world.kelps.push(k); }
+  for (const k of previous.values()) if (k.key?.startsWith('extra-')) { k.x = k.nx * w; k.y = h - 2; world.kelps.push(k); }
   for (const [name, nx, ny, rx, ry, temp, o2, light, flowX, flowY] of m.zones) {
     world.zones.push({ name, x: nx * w, y: WATER_TOP + ny * waterH, rx: rx * w, ry: ry * waterH, temp, o2, light, flowX, flowY });
   }

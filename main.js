@@ -18,7 +18,7 @@
 
   const SPECIES = {}; // id -> compiled spine & metadata
   const WATER_TOP = 92;
-  const SAND_H = 72;
+  const SAND_H = 22;
 
   // World State (wide & deep 16:9 2600x1460 ecosystem with synchronized 2D + WebGL camera)
   const world = {
@@ -195,7 +195,10 @@
     for (const c of [bgCanvas, glCanvas, fxCanvas]) {
       if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
     }
-    renderer.resize(spine.webgl.ResizeMode.Expand);
+    // Keep glCanvas at full HiDPI backing size (Spine SceneRenderer.resize resets it to clientWidth)
+    gl.viewport(0, 0, pw, ph);
+    renderer.camera.setViewport(pw, ph);
+    renderer.camera.update();
     if (!world.terrainMap) {
       buildEnvironmentGeometry();
       resetCameraView();
@@ -964,7 +967,7 @@
       hp: 100,
       phase: Math.random() * 6
     });
-    const k=world.kelps.at(-1); k.key=`extra-${world.timeSec}-${Math.random()}`;k.nx=k.x/world.w; k.y=floor+20; k.width=120;
+    const k=world.kelps.at(-1); k.key=`extra-${world.timeSec}-${Math.random()}`;k.nx=k.x/world.w; k.y=world.h-2; k.width=120;
     addLog('Đã trồng thêm bụi rong (tăng O2 & chỗ trốn).', 'birth');
   };
   window.rainInsects = () => {

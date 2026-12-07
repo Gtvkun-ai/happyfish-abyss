@@ -19,8 +19,9 @@ const LIVE_MAP_ORDER = ['601051', '601120', '201014', '601001'];
 const liveState = {
   active: false,
   director: true,
-  showLegend: false,      // Hidden by default for clean TikTok LIVE Studio / OBS output! Press D to show Demo Test bar.
-  cleanHud: false,        // Ultra-clean mode (?clean=1): hides even top-left HUD for custom TikTok overlays.
+  showLegend: false,      // Static demo bar hidden by default (press D)
+  showTicker: true,       // Ultra-slim 42px auto-scrolling official TikTok 3D gift ticker (press M to toggle)
+  cleanHud: false,        // Ultra-clean mode (?clean=1): hides all HUD for custom TikTok overlays.
   voiceOn: true,          // Vietnamese AI Voice MC (donate thank-you + live ecosystem commentary)
   portraitPreview: false,
   wsUrl: 'ws://localhost:21213/',
@@ -243,6 +244,7 @@ if (liveChannel) {
     else if (msg.type === 'setOption' && liveState.active) {
       if (msg.key === 'director') setLiveDirector(msg.val, false);
       if (msg.key === 'legend') setLiveLegend(msg.val, false);
+      if (msg.key === 'ticker') setLiveTicker(msg.val, false);
       if (msg.key === 'cleanHud') setLiveCleanHud(msg.val, false);
       if (msg.key === 'voice') setLiveVoice(msg.val, false);
       if (msg.key === 'portrait') setLivePortrait(msg.val, false);
@@ -942,7 +944,9 @@ window.toggleLiveMode = (force) => {
     world.zenMode = false;
     const m = document.getElementById('moreTools'); if (m) m.open = false;
     document.getElementById('liveLegend')?.classList.toggle('hidden', !liveState.showLegend);
+    document.getElementById('liveTicker')?.classList.toggle('hidden', !liveState.showTicker);
     app.classList.toggle('clean-hud', liveState.cleanHud);
+    buildLiveTicker();
     LiveVoice.populateSelect();
     // If tank only has wild fish (no viewer fish yet), auto-clear to clean 2-keeper Live starter tank!
     const hasViewerFish = world.fishes.some(f => f.ownerName);
@@ -971,6 +975,43 @@ window.setLiveDirector = (on, broadcast = true) => {
   const b = document.getElementById('btnLiveDirector');
   if (b) { b.classList.toggle('active', liveState.director); b.textContent = `🎬 Đạo diễn Auto: ${liveState.director ? 'BẬT' : 'TẮT'}`; }
   if (broadcast && liveChannel) liveChannel.postMessage({ type: 'setOption', key: 'director', val: liveState.director });
+};
+
+function buildLiveTicker() {
+  const track = document.getElementById('liveTickerTrack');
+  if (!track || track.children.length) return;
+  const items = [
+    { k: 'like100',  txt: '❤️ <b>100 Tym</b> ➜ Rải Cám' },
+    { k: 'follow',   txt: '➕ <b>Follow</b> ➜ Thả Thịt' },
+    { k: 'share',    txt: '↗️ <b>Share</b> ➜ +Rong & O₂' },
+    { k: 'rose',     gi: 'rose',     fi: '1014613', txt: '<b>1xu</b> Cá Đàn' },
+    { k: 'tiktok',   gi: 'tiktok',   fi: '1013409', txt: '<b>1xu</b> Dọn Bể' },
+    { k: 'icecream', gi: 'icecream',                txt: '<b>1xu</b> Lọc Nước +O₂' },
+    { k: 'finger',   gi: 'finger',   fi: '1013617', txt: '<b>5xu</b> Tầng Đáy' },
+    { k: 'panda',    gi: 'panda',                   txt: '<b>5xu</b> Thay Nước · Trị Nấm' },
+    { k: 'boxing',   gi: 'boxing',   fi: '1014681', txt: '<b>10xu</b> Chiến Binh' },
+    { k: 'perfume',  gi: 'perfume',  fi: '1014405', txt: '<b>20xu</b> Săn Mồi Đỉnh' },
+    { k: 'donut',    gi: 'doughnut',                txt: '<b>30xu</b> ⚡ Gọi Thảm Họa!', cls: 'danger' },
+    { k: 'bouquet',  gi: 'bouquet',  fi: '1014343', txt: '<b>30xu</b> Đại Cứu Bể' },
+    { k: 'boss',     gi: 'cap',      fi: '1014405', txt: '<b>99xu</b> 👑 BOSS HOÀNG KIM', cls: 'boss' },
+  ];
+  const renderOnce = () => items.map(it =>
+    `<span class="lt-chip ${it.cls || ''}" onclick="simulateTikTok('${it.k}')">` +
+    (it.gi ? `<img class="gi" src="icons/gifts/${it.gi}.png" alt="">` : '') +
+    `<span>${it.txt}</span>` +
+    (it.fi ? `<img class="fi" src="icons/${it.fi}.png" alt="">` : '') +
+    `</span>`
+  ).join('');
+  // Duplicate once for seamless infinite CSS marquee loop
+  track.innerHTML = renderOnce() + renderOnce();
+}
+
+window.setLiveTicker = (on, broadcast = true) => {
+  liveState.showTicker = !!on;
+  document.getElementById('liveTicker')?.classList.toggle('hidden', !liveState.showTicker);
+  const b = document.getElementById('btnLiveTicker');
+  if (b) { b.classList.toggle('active', liveState.showTicker); b.textContent = `🎞️ Băng Chạy (M): ${liveState.showTicker ? 'HIỆN' : 'ẨN'}`; }
+  if (broadcast && liveChannel) liveChannel.postMessage({ type: 'setOption', key: 'ticker', val: liveState.showTicker });
 };
 
 window.setLiveLegend = (on, broadcast = true) => {
@@ -1047,6 +1088,8 @@ document.addEventListener('keydown', (e) => {
     toggleLiveHostPanel();
   } else if (k === 'd' && liveState.active) {
     setLiveLegend(!liveState.showLegend);
+  } else if (k === 'm' && liveState.active) {
+    setLiveTicker(!liveState.showTicker);
   } else if (k === 'v') {
     setLiveVoice(!liveState.voiceOn);
   } else if (k === 'f' && liveState.active) {
@@ -1058,18 +1101,20 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Pause Auto-Director briefly when host manually drags in Live Mode (ignore gift bar clicks!)
+// Pause Auto-Director briefly when host manually drags in Live Mode (ignore gift bar/ticker clicks!)
 stageWrap?.addEventListener('pointerdown', (e) => {
-  if (e.target.closest?.('.live-legend')) return;
+  if (e.target.closest?.('.live-legend') || e.target.closest?.('.live-ticker')) return;
   if (liveState.active && liveState.director) liveState.dir.pauseLeft = 6.0;
 });
 
-// Support clean OBS Browser Source launch via ?live=1 (pure clean feed, zero bottom bar, auto-connect TikFinity!)
+// Support clean OBS Browser Source launch via ?live=1 (pure clean feed, auto-connect TikFinity!)
 window.addEventListener('DOMContentLoaded', () => {
+  buildLiveTicker();
   LiveVoice.populateSelect();
   const params = new URLSearchParams(window.location.search || '');
   if (params.get('live') === '1') {
     liveState.showLegend = params.get('demo') === '1';
+    if (params.get('ticker') === '0') liveState.showTicker = false;
     liveState.cleanHud = params.get('clean') === '1';
     if (params.get('voice') === '0') liveState.voiceOn = false;
     toggleLiveMode(true);

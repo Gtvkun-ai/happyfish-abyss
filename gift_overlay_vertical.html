@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>HappyFish Abyss — Bảng Quà Dọc 9:16</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 214px;
+    height: 556px;
+    background: transparent;
+    overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .strip {
+    width: 202px;
+    margin: 6px auto 0;
+    padding: 7px;
+    border-radius: 15px;
+    background: linear-gradient(180deg, rgba(6, 20, 34, 0.84) 0%, rgba(4, 12, 22, 0.90) 100%);
+    border: 1.4px solid rgba(103, 232, 249, 0.34);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: #f0f9ff;
+  }
+  .head {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 900;
+    color: #7dd3fc;
+    letter-spacing: 0.4px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(125,211,252,0.18);
+  }
+  .free {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9.5px;
+    font-weight: 800;
+    background: rgba(15, 36, 56, 0.85);
+    padding: 3px 6px;
+    border-radius: 7px;
+    border: 1px solid rgba(251, 113, 133, 0.35);
+    color: #e2e8f0;
+  }
+  .free b { color: #fde047; }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px;
+    height: 41px;
+    border-radius: 9px;
+    background: rgba(12, 32, 50, 0.82);
+    border: 1px solid rgba(148,163,184,0.24);
+  }
+  .row.pred { border-color: rgba(244,63,94,0.60); background: rgba(50,14,26,0.85); }
+  .row.dis  { border-color: rgba(249,115,22,0.72); background: rgba(58,20,12,0.85); }
+  .row.boss { border: 1.5px solid #fbbf24; background: linear-gradient(135deg, rgba(84,48,8,0.92), rgba(28,16,10,0.94)); }
+  .row img.gi { width: 28px; height: 28px; object-fit: contain; flex: 0 0 auto; }
+  .row img.fi { width: 34px; height: 26px; object-fit: contain; flex: 0 0 auto; margin-left: auto; }
+  .meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+  .xu { font-size: 10px; font-weight: 900; color: #fde047; }
+  .lbl { font-size: 11px; font-weight: 800; color: #fff; white-space: nowrap; }
+  .boss .lbl { color: #fde047; }
+</style>
+</head>
+<body>
+<div class="strip">
+  <div class="head">🐟 GẮN @TÊN LÊN CÁ</div>
+  <div class="free"><span>❤️<b>100</b> Cám</span><span>➕<b>FL</b> Thịt</span><span>↗️<b>SH</b> Rong</span></div>
+  <div class="row"><img class="gi" src="icons/gifts/rose.png"><div class="meta"><span class="xu">1 XU</span><span class="lbl">Cá Đàn</span></div><img class="fi" src="icons/1014613.png"></div>
+  <div class="row"><img class="gi" src="icons/gifts/tiktok.png"><div class="meta"><span class="xu">1 XU</span><span class="lbl">Dọn Bể</span></div><img class="fi" src="icons/1013409.png"></div>
+  <div class="row"><img class="gi" src="icons/gifts/icecream.png"><div class="meta"><span class="xu">1 XU</span><span class="lbl">Lọc + Oxy</span></div></div>
+  <div class="row"><img class="gi" src="icons/gifts/finger.png"><div class="meta"><span class="xu">5 XU</span><span class="lbl">Tầng Đáy</span></div><img class="fi" src="icons/1013617.png"></div>
+  <div class="row"><img class="gi" src="icons/gifts/panda.png"><div class="meta"><span class="xu">5 XU</span><span class="lbl">Thay Nước</span></div></div>
+  <div class="row"><img class="gi" src="icons/gifts/boxing.png"><div class="meta"><span class="xu">10 XU</span><span class="lbl">Chiến Binh</span></div><img class="fi" src="icons/1014681.png"></div>
+  <div class="row pred"><img class="gi" src="icons/gifts/perfume.png"><div class="meta"><span class="xu">20 XU</span><span class="lbl">Săn Mồi</span></div><img class="fi" src="icons/1014405.png"></div>
+  <div class="row dis"><img class="gi" src="icons/gifts/doughnut.png"><div class="meta"><span class="xu">30 XU</span><span class="lbl">Thảm Họa!</span></div></div>
+  <div class="row"><img class="gi" src="icons/gifts/bouquet.png"><div class="meta"><span class="xu">30 XU</span><span class="lbl">Đại Cứu Bể</span></div><img class="fi" src="icons/1014343.png"></div>
+  <div class="row boss"><img class="gi" src="icons/gifts/cap.png"><div class="meta"><span class="xu">99 XU</span><span class="lbl">👑 BOSS</span></div><img class="fi" src="icons/1014405.png"></div>
+</div>
+</body>
+</html>

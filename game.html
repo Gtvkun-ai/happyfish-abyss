@@ -225,10 +225,42 @@
   .app.live.portrait-preview { place-items: center; }
   .app.live.portrait-preview .stage-wrap { width: min(100vw, calc(100vh * 9 / 16)); height: 100vh; border-left: 1px solid rgba(125,211,252,.25); border-right: 1px solid rgba(125,211,252,.25); box-shadow: 0 0 60px rgba(0,0,0,.85); }
 
-  .live-hud-top, .live-toasts, .live-legend { display: none; pointer-events: none; position: absolute; z-index: 8; }
-  .app.live .live-hud-top, .app.live .live-toasts, .app.live .live-legend { display: flex; }
-  .app.live.clean-hud .live-hud-top, .app.live.clean-hud .live-toasts { display: none !important; }
-  .live-legend.hidden { display: none !important; }
+  .live-hud-top, .live-toasts, .live-legend, .live-ticker { display: none; pointer-events: none; position: absolute; z-index: 8; }
+  .app.live .live-hud-top, .app.live .live-toasts, .app.live .live-legend, .app.live .live-ticker { display: flex; }
+  .app.live.clean-hud .live-hud-top, .app.live.clean-hud .live-toasts, .app.live.clean-hud .live-ticker { display: none !important; }
+  .live-legend.hidden, .live-ticker.hidden { display: none !important; }
+
+  /* Ultra-slim auto-scrolling official TikTok 3D gift ticker (only 42px tall — zero screen clutter!) */
+  .live-ticker {
+    left: 0; right: 0; bottom: 8px; height: 42px; overflow: hidden; align-items: center;
+    background: linear-gradient(90deg, rgba(4,14,24,0) 0%, rgba(4,16,28,0.78) 6%, rgba(4,16,28,0.78) 94%, rgba(4,14,24,0) 100%);
+    border-top: 1px solid rgba(103, 232, 249, 0.22);
+    border-bottom: 1px solid rgba(103, 232, 249, 0.22);
+    pointer-events: auto;
+  }
+  .live-ticker-track {
+    display: flex; align-items: center; gap: 10px; width: max-content;
+    animation: liveMarquee 36s linear infinite;
+    padding-left: 12px;
+  }
+  .live-ticker:hover .live-ticker-track { animation-play-state: paused; }
+  @keyframes liveMarquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  .lt-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px; height: 32px;
+    background: rgba(12, 32, 50, 0.88); border: 1px solid rgba(125, 211, 252, 0.28);
+    color: #f0f9ff; font-size: 11.5px; font-weight: 800; white-space: nowrap;
+    cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .lt-chip:hover { border-color: #7dd3fc; background: rgba(20, 52, 78, 0.96); }
+  .lt-chip.boss { border-color: #fbbf24; background: linear-gradient(135deg, rgba(84,48,8,.92), rgba(32,18,10,.94)); color: #fde047; }
+  .lt-chip.danger { border-color: rgba(249,115,22,.75); background: rgba(58,20,12,.90); }
+  .lt-chip img.gi { width: 22px; height: 22px; object-fit: contain; }
+  .lt-chip img.fi { width: 28px; height: 22px; object-fit: contain; }
+  .lt-chip b { color: #fde047; }
 
   .live-hud-top { top: 12px; left: 12px; right: 12px; flex-direction: column; gap: 6px; align-items: flex-start; }
   .live-stats-pill {
@@ -375,6 +407,9 @@
       <div class="live-top-kings" id="liveTopKings"></div>
     </div>
     <div class="live-toasts" id="liveToasts"></div>
+    <div class="live-ticker" id="liveTicker" title="Băng chạy quà tự động (bấm M để ẩn/hiện · click vào thẻ để test nhanh)">
+      <div class="live-ticker-track" id="liveTickerTrack"></div>
+    </div>
     <div class="live-legend hidden" id="liveLegend" title="Thanh Demo Test nhanh (bấm D để ẩn/hiện — tự ẩn hoàn toàn khi lên Live thật)">
       <span onclick="simulateTikTok('like100')">❤️<b>100</b> Cám</span>
       <span onclick="simulateTikTok('follow')">➕<b>Follow</b> Thịt</span>
@@ -451,6 +486,7 @@
     <button id="btnLiveDirector" class="active" onclick="setLiveDirector(!world.live.director)">🎬 Đạo diễn Auto: BẬT</button>
     <button id="btnLiveVoice" class="active" onclick="setLiveVoice(!world.live.voiceOn)">🎙️ MC AI (V): BẬT</button>
     <button id="btnLiveLegend" onclick="setLiveLegend(!world.live.showLegend)">🧪 Thanh Test (D): ẨN</button>
+    <button id="btnLiveTicker" class="active" onclick="setLiveTicker(!world.live.showTicker)">🎞️ Băng Chạy (M): HIỆN</button>
     <button id="btnLiveCleanHud" onclick="setLiveCleanHud(!world.live.cleanHud)">🧼 Ẩn HUD trên: TẮT</button>
     <button id="btnLivePortrait" onclick="setLivePortrait(!world.live.portraitPreview)">📱 Khung 9:16: TẮT</button>
     <button onclick="toggleSound()">🔊 Bật/Tắt Âm thanh</button>

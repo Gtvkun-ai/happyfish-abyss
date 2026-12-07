@@ -36,6 +36,9 @@ const liveState = {
   queue: [],
   queueCd: 0,
   giftStreaks: new Map(), // key -> last repeatCount handled
+  graveyard: new Map(),   // ownerLower -> fallen viewer champion for Revive!
+  chatCd: new Map(),      // ownerLower -> timestamp (sec) of last free chat command
+  lastLikeBeamAt: 0,      // throttle Like-to-Boss energy beams cleanly
   // Auto-Director camera state
   dir: {
     targetUid: null,
@@ -278,19 +281,59 @@ function makeRoomForViewerFish() {
   return true;
 }
 
+function buffViewerOwnedFish(owner, bonusExp = 28, healPct = 0.40, buffSec = 8.0) {
+  if (!owner) return null;
+  const key = owner.toLowerCase();
+  const mine = world.fishes
+    .filter(f => f.ownerName && f.ownerName.toLowerCase() === key)
+    .sort((a, b) => ((b.level || 1) - (a.level || 1)) || (b.kills - a.kills) || (b.maxHp - a.maxHp));
+  if (!mine.length) return null;
+  const f = mine[0];
+  f.hp = Math.min(f.maxHp, f.hp + f.maxHp * healPct);
+  f.hunger = Math.min(100, f.hunger + 28);
+  f.ichTimer = 0;
+  f.buffTimer = Math.max(f.buffTimer || 0, buffSec);
+  window.grantFishExp?.(f, bonusExp);
+  world.shockwaves.push({ x: f.x, y: f.y, r: 10, maxR: 72, life: 0.45, maxLife: 0.45, color: '#38bdf8' });
+  addPopup(f.x, f.y - 30, `⚡ BUFF +${bonusExp} EXP!`, '#7dd3fc');
+  return f;
+}
+
 function spawnViewerFish(groupKey, owner, opts = {}) {
   if (!makeRoomForViewerFish()) return null;
-  const spId = opts.speciesId || pickNextSpecies(groupKey);
+  const ownerKey = (owner || '').toLowerCase();
+  const fallen = !opts.speciesId ? liveState.graveyard.get(ownerKey) : null;
+  const isRevive = !!fallen;
+  // Also buff viewer's strongest living fish if they already own one!
+  if (!isRevive) buffViewerOwnedFish(owner, opts.isBoss ? 65 : 22, 0.30, 6.5);
+
+  const spId = isRevive ? fallen.speciesId : (opts.speciesId || pickNextSpecies(groupKey));
   const spanX = Math.min(460, (world.vw / Math.max(0.4, world.cam.zoom)) * 0.55);
   const x = clamp(opts.x ?? (world.cam.x + (Math.random() - 0.5) * spanX), 130, world.w - 130);
   const y = opts.y; // let spawnFish choose proper depth layer (crawlers on floor, surface on top, etc.)
-  const growth = opts.growth ?? (opts.isBoss ? 1.15 : 0.96);
+  const growth = opts.growth ?? (opts.isBoss || fallen?.isBoss ? 1.15 : 0.96);
   const fish = spawnFish(spId, x, y, growth, false);
   if (!fish) return null;
 
   fish.ownerName = owner;
   fish.name = `${owner} · ${fish.p.vi.split(' ').slice(0, 3).join(' ')}`;
   if (opts.gender) fish.gender = opts.gender;
+
+  if (isRevive) {
+    liveState.graveyard.delete(ownerKey);
+    fish.kills = fallen.kills || 0;
+    fish.exp = Math.round((fallen.exp || 0) * 0.85);
+    fish.level = Math.max(1, fallen.level || 1);
+    const tier = window.getEvoTier ? window.getEvoTier(fish.level) : { hpMul: 1 };
+    fish.maxHp = fish.p.hp * fish.growth * fish.genes.sizeGene * tier.hpMul * ((opts.isBoss || fallen.isBoss) ? 1.25 : 1);
+    fish.hp = fish.maxHp;
+    fish.buffTimer = 8.0;
+    if (fallen.isBoss) opts = { ...opts, isBoss: true };
+    world.shockwaves.push({ x: fish.x, y: fish.y, r: 14, maxR: 130, life: 0.65, maxLife: 0.65, color: '#34d399' });
+    addPopup(fish.x, fish.y - 46, `♻️ HỒI SINH Lv.${fish.level}!`, '#6ee7b7');
+    pushLiveToast('♻️', `<b>${owner}</b> vừa <b>HỒI SINH ${fish.p.vi} Lv.${fish.level}</b> giữ nguyên cấp!`, 'boss');
+    LiveVoice.speak(`Huyền thoại trở lại! Cá cấp ${fish.level} của ${owner.replace(/^@/, '')} đã chính thức hồi sinh!`, 3, true);
+  }
 
   if (opts.isBoss) {
     fish.isBoss = true;
@@ -302,13 +345,15 @@ function spawnViewerFish(groupKey, owner, opts = {}) {
     fish.genes.tint = [...palette];
     fish.genes.colorLabel = 'Hoàng Kim Boss';
     fish.genes.mutations = ['Boss Hoàng Kim'];
-    fish.maxHp = fish.p.hp * fish.growth * fish.genes.sizeGene * 1.25;
+    const tier = window.getEvoTier ? window.getEvoTier(fish.level) : { hpMul: 1 };
+    fish.maxHp = fish.p.hp * fish.growth * fish.genes.sizeGene * tier.hpMul * 1.25;
     fish.hp = fish.maxHp;
     fish.speedMul = fish.genes.speedGene;
     fish.kills = Math.max(fish.kills, 2); // wears golden crown!
+    window.grantFishExp?.(fish, 90, true);
     world.shockwaves.push({ x: fish.x, y: fish.y, r: 14, maxR: 120, life: 0.6, maxLife: 0.6, color: 'rgba(251, 191, 36, 0.95)' });
     world.shake = Math.min(8, world.shake + 5);
-  } else {
+  } else if (!isRevive) {
     world.shockwaves.push({ x: fish.x, y: fish.y, r: 10, maxR: 62, life: 0.42, maxLife: 0.42, color: 'rgba(56, 189, 248, 0.85)' });
   }
 
@@ -331,6 +376,40 @@ function setDirectorSpotlight(fish, sec = 5, priority = 3, zoomMul = 1.18) {
   d.priority = priority;
   d.holdLeft = sec;
 }
+
+// Hook called from main.js killFish() to remember fallen viewer champions for Revive!
+window.onLiveFishDied = (victim, killer, reason) => {
+  if (!victim || !victim.ownerName) return;
+  if ((victim.level || 1) >= 2 || victim.kills >= 1 || victim.isBoss) {
+    liveState.graveyard.set(victim.ownerName.toLowerCase(), {
+      speciesId: victim.id,
+      level: victim.level || 1,
+      exp: victim.exp || 0,
+      kills: victim.kills || 0,
+      isBoss: !!victim.isBoss,
+      diedAt: world.timeSec,
+      vi: victim.p.vi,
+    });
+    if (liveState.active) {
+      pushLiveToast('🪦', `<b>${victim.ownerName}</b> (Lv.${victim.level || 1}) đã ngã xuống — thả lại quà để <b>HỒI SINH</b> giữ cấp!`, 'warn');
+    }
+  }
+};
+
+// Hook called from main.js grantFishExp() on Level Up!
+window.onLiveEvolution = (fish, tier) => {
+  if (!fish) return;
+  if (fish.ownerName) {
+    pushLiveToast('✨', `<b>${fish.ownerName}</b> tiến hoá <b>Lv.${tier.lv} ${tier.title}</b>!`, tier.lv >= 4 ? 'boss' : 'good');
+    if (liveState.active && liveState.director && tier.lv >= 3) {
+      setDirectorSpotlight(fish, 5.0, tier.lv >= 5 ? 4 : 3, 1.06);
+    }
+    if (liveState.active && (tier.lv >= 3 || liveState.commentCd <= 0)) {
+      liveState.commentCd = 8;
+      LiveVoice.speak(`Quá đỉnh! Cá của ${fish.ownerName.replace(/^@/, '')} vừa tiến hoá lên cấp ${tier.lv} ${tier.title}!`, tier.lv >= 5 ? 4 : 2, tier.lv >= 5);
+    }
+  }
+};
 
 // Hook called from main.js killFish() so Auto-Director + AI MC immediately report dramatic kills!
 window.onLiveKill = (killer, victim) => {
@@ -504,6 +583,7 @@ function executeGiftAction(item) {
     }
     case 'filter_1':
       quickFilterBoost(owner);
+      buffViewerOwnedFish(owner, 20, 0.25, 6);
       LiveVoice.speak(`Cảm ơn ${spName} đã lọc nhanh hồ cá, nước trong và thêm oxy ngay!`, 2);
       break;
     case 'insects_1':
@@ -523,6 +603,7 @@ function executeGiftAction(item) {
     case 'clean_5':
       waterChange();
       treatIch();
+      buffViewerOwnedFish(owner, 35, 0.55, 9);
       addPopup(world.cam.x, world.cam.y - 45, `💧 ${owner} Thay nước + Trị nấm!`, '#6ee7b7');
       pushLiveToast('🐼', `<b>${owner}</b> vừa <b>Thay 40% Nước + Trị Nấm</b> toàn bể!`, 'good');
       LiveVoice.speak(`Tuyệt vời! Cảm ơn ${spName} đã thay nước sạch và trị nấm cho cả bể cá!`, 2);
@@ -603,12 +684,59 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     const inc = Math.max(1, Number(d.likeCount) || 1);
     liveState.totalLikes += inc;
     liveState.likeBuffer += inc;
+
+    // During Boss Kraken Raid, every Like burst fires a pink-gold Heart Energy Beam into the Boss!
+    if (world.eventState?.active === 'boss_kraken' && window.fireViewerBossAttack) {
+      const now = performance.now() / 1000;
+      if (now - liveState.lastLikeBeamAt >= 0.22) {
+        liveState.lastLikeBeamAt = now;
+        const dmg = clamp(Math.round(inc * 1.4), 4, 28);
+        window.fireViewerBossAttack(owner, dmg, 'like');
+      }
+    }
+
     while (liveState.likeBuffer >= 100) {
       liveState.likeBuffer -= 100;
       dropFoodAtCamera('pellet', 5);
       addPopup(world.cam.x, WATER_TOP + 52, `❤️ 100 Tym! Rải Cám (${owner})`, '#fbbf24');
       pushLiveToast('❤️', `Đủ <b>100 Tym</b>! Rải cám nuôi bể từ <b>${owner}</b>`, 'info');
       LiveVoice.speak(`Cảm ơn cả nhà và ${owner.replace(/^@/, '')} đã thả đủ 100 tim! Rải ngay một đợt cám cho cá ăn!`, 2);
+    }
+    return;
+  }
+
+  if (ev === 'chat') {
+    const rawText = String(d.comment || d.text || '').trim().toLowerCase();
+    if (!rawText) return;
+    const ownerKey = owner.toLowerCase();
+    const nowSec = world.timeSec || (performance.now() / 1000);
+    const lastUse = liveState.chatCd.get(ownerKey) || -999;
+    if (nowSec - lastUse < 12) return; // 12s anti-spam cooldown per viewer
+
+    const isBuff = /^(!?buff|!tangtoc|cố lên|co len)\b/.test(rawText);
+    const isAtk  = /^(!?danh|!?đánh|!tancong|!boss)\b/.test(rawText);
+    const isHeal = /^(!?cuu|!?cứu|!hoi)\b/.test(rawText);
+    if (!isBuff && !isAtk && !isHeal) return;
+    liveState.chatCd.set(ownerKey, nowSec);
+
+    if (isAtk && world.eventState?.active === 'boss_kraken' && window.fireViewerBossAttack) {
+      window.fireViewerBossAttack(owner, 15, 'chat');
+      const own = buffViewerOwnedFish(owner, 14, 0.15, 7);
+      pushLiveToast('⚡', `<b>${owner}</b> chat <b>!danh</b> bắn tia năng lượng vào Boss Kraken!`, 'warn');
+      if (own && liveState.director) setDirectorSpotlight(own, 3.0, 2, 1.02);
+    } else if (isBuff || isAtk) {
+      const own = buffViewerOwnedFish(owner, 15, 0.22, 8);
+      if (own) {
+        pushLiveToast('⚡', `<b>${owner}</b> chat <b>!buff</b> tăng tốc +35% cho <b>${own.p.vi}</b>!`, 'info');
+      } else {
+        dropFoodAtCamera('pellet', 1);
+        addPopup(world.cam.x, WATER_TOP + 58, `💬 ${owner} cổ vũ bể! (+1 Cám)`, '#7dd3fc');
+      }
+    } else if (isHeal) {
+      const own = buffViewerOwnedFish(owner, 10, 0.35, 5);
+      if (own) {
+        pushLiveToast('💚', `<b>${owner}</b> chat <b>!cuu</b> hồi 35% máu cho <b>${own.p.vi}</b>!`, 'good');
+      }
     }
     return;
   }
@@ -795,38 +923,75 @@ window.updateLiveSystem = (rawDt) => {
   }
 };
 
-// Drawn inside renderOverlayFX (world-space) for viewer nameplates & Boss golden aura
+// Drawn inside renderOverlayFX (world-space) for Evolution Auras, Buff trails, EXP bars & viewer nameplates
 window.renderLiveOverlay = () => {
-  const showNames = liveState.active || world.fishes.some(f => f.ownerName);
-  if (!showNames) return;
+  const anyEvo = world.fishes.some(f => f.ownerName || (f.level || 1) >= 2 || (f.buffTimer || 0) > 0);
+  if (!liveState.active && !anyEvo) return;
   fx.save();
   fx.textAlign = 'center';
   fx.textBaseline = 'middle';
   for (const f of world.fishes) {
+    const lv = f.level || 1;
+    const tier = window.getEvoTier ? window.getEvoTier(lv) : { lv: 1, exp: 0, title: '', color: null };
+    const isBuffed = (f.buffTimer || 0) > 0;
+    const isSpot = liveState.active && liveState.dir.targetUid === f.uid && liveState.dir.priority >= 3;
+
+    // 1. Evolution Aura (Lv.2 -> Lv.5) + Chat/Gift Buff Electric Ring
+    if (tier.color || f.isBoss || isBuffed || isSpot) {
+      const baseR = fishSize(f) * 0.50 + Math.sin(world.timeSec * 5 + f.uid) * 3;
+      const auraCol = f.isBoss ? '#fbbf24' : (tier.color || (isBuffed ? '#38bdf8' : '#7dd3fc'));
+      fx.save();
+      fx.strokeStyle = auraCol;
+      fx.globalAlpha = lv >= 4 || f.isBoss ? 0.85 : 0.62;
+      fx.lineWidth = lv >= 5 || f.isBoss ? 2.8 : (lv >= 3 ? 2.1 : 1.5);
+      fx.beginPath();
+      fx.arc(f.x, f.y, baseR, 0, Math.PI * 2);
+      fx.stroke();
+      if (lv >= 5) {
+        fx.setLineDash([7, 5]);
+        fx.lineWidth = 1.6;
+        fx.beginPath();
+        fx.arc(f.x, f.y, baseR + 7, world.timeSec * 1.5, world.timeSec * 1.5 + Math.PI * 2);
+        fx.stroke();
+        fx.setLineDash([]);
+      }
+      if (isBuffed) {
+        fx.strokeStyle = '#38bdf8';
+        fx.lineWidth = 2;
+        fx.beginPath();
+        fx.arc(f.x, f.y, baseR + 4, -world.timeSec * 4, -world.timeSec * 4 + Math.PI * 1.2);
+        fx.stroke();
+      }
+      fx.restore();
+    }
+
     if (!f.ownerName) continue;
     const headY = f.y - Math.max(24, f.sp.spineJson.skeleton.height * fishScale(f) * 0.56);
-    const isSpot = liveState.active && liveState.dir.targetUid === f.uid && liveState.dir.priority >= 3;
-    if (f.isBoss || isSpot) {
-      fx.strokeStyle = f.isBoss ? 'rgba(251, 191, 36, 0.82)' : 'rgba(56, 189, 248, 0.72)';
-      fx.lineWidth = f.isBoss ? 2.6 : 1.8;
-      fx.beginPath();
-      fx.arc(f.x, f.y, fishSize(f) * 0.52 + Math.sin(world.timeSec * 5) * 3, 0, Math.PI * 2);
-      fx.stroke();
-    }
-    const label = (f.isBoss ? '👑 ' : '') + f.ownerName;
-    fx.font = f.isBoss ? 'bold 13px system-ui, sans-serif' : '600 11px system-ui, sans-serif';
-    const tw = fx.measureText(label).width + 12;
-    const ny = Math.max(WATER_TOP + 16, headY - 12);
-    fx.fillStyle = f.isBoss ? 'rgba(66, 32, 6, 0.84)' : 'rgba(6, 20, 34, 0.76)';
-    fx.strokeStyle = f.isBoss ? 'rgba(251, 191, 36, 0.85)' : 'rgba(125, 211, 252, 0.50)';
-    fx.lineWidth = 1.1;
+    const lvTag = lv >= 5 ? '👑Lv.5 ' : `Lv.${lv} `;
+    const label = (f.isBoss && lv < 5 ? '👑 ' : '') + lvTag + f.ownerName + (isBuffed ? ' ⚡' : '');
+    fx.font = (f.isBoss || lv >= 4) ? 'bold 12.5px system-ui, sans-serif' : '600 11px system-ui, sans-serif';
+    const tw = fx.measureText(label).width + 14;
+    const ny = Math.max(WATER_TOP + 16, headY - 14);
+    fx.fillStyle = (f.isBoss || lv >= 5) ? 'rgba(66, 32, 6, 0.86)' : 'rgba(6, 20, 34, 0.78)';
+    fx.strokeStyle = tier.color || (f.isBoss ? 'rgba(251, 191, 36, 0.85)' : 'rgba(125, 211, 252, 0.50)');
+    fx.lineWidth = 1.2;
     fx.beginPath();
     if (fx.roundRect) fx.roundRect(f.x - tw / 2, ny - 9, tw, 18, 9);
     else fx.rect(f.x - tw / 2, ny - 9, tw, 18);
     fx.fill();
     fx.stroke();
-    fx.fillStyle = f.isBoss ? '#fde047' : '#e0f2fe';
+    fx.fillStyle = (f.isBoss || lv >= 5) ? '#fde047' : (tier.color || '#e0f2fe');
     fx.fillText(label, f.x, ny);
+
+    // 2. Sleek 3px EXP progress bar right below viewer nameplate
+    const nextTier = window.EVO_TIERS?.[lv];
+    const barW = Math.min(72, tw - 10);
+    const curBase = tier.exp || 0;
+    const expPct = nextTier ? clamp(((f.exp || 0) - curBase) / Math.max(1, nextTier.exp - curBase), 0, 1) : 1;
+    fx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    fx.fillRect(f.x - barW / 2, ny + 11, barW, 3);
+    fx.fillStyle = tier.color || '#38bdf8';
+    fx.fillRect(f.x - barW / 2, ny + 11, barW * expPct, 3);
   }
   fx.restore();
 };
@@ -854,11 +1019,11 @@ function updateLiveHud() {
       topEl.innerHTML = `<div class="live-king-row" style="color:#7dd3fc"><span>🏆 Chưa có Vua Bể</span><span>Thả 🌹1xu lên Top 1!</span></div>`;
     } else {
       const top3 = [...viewerFish]
-        .sort((a, b) => (b.kills * 120 + (b.isBoss ? 80 : 0) + b.age) - (a.kills * 120 + (a.isBoss ? 80 : 0) + a.age))
+        .sort((a, b) => ((b.level || 1) * 140 + b.kills * 120 + (b.isBoss ? 80 : 0) + b.age) - ((a.level || 1) * 140 + a.kills * 120 + (a.isBoss ? 80 : 0) + a.age))
         .slice(0, 3);
       const medals = ['🥇', '🥈', '🥉'];
       topEl.innerHTML = top3.map((f, i) =>
-        `<div class="live-king-row"><span>${medals[i]} <b>${f.ownerName}</b></span><span>💀${f.kills} · ${Math.floor(f.age)}s</span></div>`
+        `<div class="live-king-row"><span>${medals[i]} <b>${f.ownerName}</b> <small style="color:#7dd3fc">Lv.${f.level || 1}</small></span><span>💀${f.kills} · ${Math.floor(f.age)}s</span></div>`
       ).join('');
     }
   }
@@ -1085,9 +1250,20 @@ window.toggleBrowserFullscreen = () => {
 // Host Simulator helper (works in-tab AND forwards via BroadcastChannel to a separate OBS ?live=1 window!)
 const DEMO_USERS = ['MinhKoi', 'LinhBoi', 'TuanCa', 'VySanHo', 'KhangTroll', 'NgocDaiGia', 'HaiBien'];
 window.simulateTikTok = (kind) => {
-  const user = DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)];
+  const owned = world.fishes.filter(f => f.ownerName);
+  const pickedOwned = owned.length ? owned[Math.floor(Math.random() * owned.length)].ownerName.replace(/^@/, '') : null;
+  const user = (['chatbuff', 'chatatk', 'chatheal'].includes(kind) && pickedOwned)
+    ? pickedOwned
+    : DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)];
+  if (['chatbuff', 'chatatk', 'chatheal'].includes(kind)) {
+    liveState.chatCd.delete('@' + user.toLowerCase());
+  }
   const map = {
     like100:    { event: 'like',   data: { nickname: user, likeCount: 100 } },
+    likeboss:   { event: 'like',   data: { nickname: user, likeCount: 15 } },
+    chatbuff:   { event: 'chat',   data: { nickname: user, comment: '!buff' } },
+    chatatk:    { event: 'chat',   data: { nickname: user, comment: '!danh' } },
+    chatheal:   { event: 'chat',   data: { nickname: user, comment: '!cuu' } },
     follow:     { event: 'follow', data: { nickname: user } },
     share:      { event: 'share',  data: { nickname: user } },
     rose:       { event: 'gift',   data: { nickname: user, giftName: 'Rose', diamondCount: 1, repeatCount: 1, repeatEnd: true } },

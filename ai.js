@@ -215,8 +215,8 @@
 
   const INTENT = {air:'💨',heal:'🩺',seekDoc:'🩺',cool:'❄️',o2:'🫧',court:'💕',ambush:'👁️',stalk:'🎯', dash:'⚡', flee:'❗', grudge:'💢', rest:'💤', mob:'💢', hide:'💤', steal:'⚡', nip:'🎯', graze:'🌿'};
   const INTENT_LABEL = {nursery:'Bơi theo mẹ',nest:'Quanh ổ trứng',air:'Tìm bờ thở',heal:'Trị bệnh',seekDoc:'Tìm Cá Bác Sĩ',cool:'Lặn tránh nóng',o2:'Tìm vùng Oxy',court:'Tìm bạn đời',ambush:'Phục kích',stalk:'Rình mồi',dash:'Lao đớp',flee:'Hoảng chạy',grudge:'Trả thù',rest:'Hồi sức',mob:'Hội đồng',hide:'Trốn sáng',steal:'Cướp cám',nip:'Rỉa vây',graze:'Gặm rong',feed:'Ăn mồi',wander:'Tuần tra'};
-  const fishSize = f => f.p.bodyLength * f.growth * f.genes.sizeGene;
-  const fishScale = f => f.p.scale * f.growth * f.genes.sizeGene;
+  const fishSize = f => f.p.bodyLength * f.growth * f.genes.sizeGene * getEvoTier(f.level).sizeMul;
+  const fishScale = f => f.p.scale * f.growth * f.genes.sizeGene * getEvoTier(f.level).sizeMul;
   const isCrawler = f => hasTrait(f, 'snailGrazer') || hasTrait(f, 'sandSifter');
   const metabolism = f => {const t=sampleEnv(f.x,f.y).temp;return !hasTrait(f,'coldLover') && t<19 ? clamp(1-(19-t)*.15,.45,1):1;};
   const aggressive = f => f.p.group === 'fighter' || f.isFrenzy || f.genes.aggressionOffset >= 35;
@@ -287,7 +287,7 @@
   }
   function growFish(f, amount) {
     const prev=f.maxHp; f.growth=Math.min(f.maxGrowth,f.growth+amount);
-    f.maxHp=f.p.hp*f.growth*f.genes.sizeGene; f.hp=Math.min(f.maxHp,f.hp+Math.max(0,f.maxHp-prev));
+    f.maxHp=f.p.hp*f.growth*f.genes.sizeGene*getEvoTier(f.level).hpMul*(f.isBoss?1.25:1); f.hp=Math.min(f.maxHp,f.hp+Math.max(0,f.maxHp-prev));
   }
   // Boids: separation, alignment and cohesion in velocity space, plus all-species local separation.
   function boidForce(f, school, snapshot, splitActive) {
@@ -321,6 +321,8 @@
       if(f.memory.alarm && f.memory.alarm.until<=world.timeSec) f.memory.alarm=null;
 
       f.age += dt;
+      f.buffTimer = Math.max(0, (f.buffTimer || 0) - dt);
+      if (f.ownerName) grantFishExp(f, 1.0 * dt);
       f.biteCd = Math.max(0, f.biteCd - dt);
       f.annoyCd = Math.max(0, (f.annoyCd || 0) - dt);
       f.breedCd = Math.max(0, f.breedCd - dt);
@@ -595,7 +597,7 @@
       }
       const choice=choices.reduce((a,b)=>b.score>a.score?b:a);
       let mode=choice.mode, target=choice.target;
-      let spd=f.p.spd*f.speedMul;
+      let spd=f.p.spd*f.speedMul*(f.buffTimer>0?1.35:1);
       if(hasTrait(f,'coldLover')) spd*=env.temp<=20?1.38:env.temp>=27?.72:1;
       else spd*=metabolism(f);
       if(isNight && (hasTrait(f,'nocturnal')||hasTrait(f,'blindSonar'))) spd*=1.25;
@@ -629,6 +631,7 @@
           if(target.venomTimer>0)target.venomTimer*=.4;
           target.hp=Math.min(target.maxHp,target.hp+20);
           f.hunger=Math.min(100,f.hunger+20);
+          grantFishExp(f, 18);
           addPopup(target.x,target.y-24,curedIch?'🩺 Khỏi nấm!':'🩺 +20 HP','#6ee7b7');
         }
       }else if(mode==='rest'||mode==='hide'){
@@ -675,7 +678,7 @@
           f.biteCd=nip?2.8:1.15; f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?5:14));
           if(isFedSnap) f.annoyCd = 11 + Math.random() * 6;
           playEat(f);
-          let dmg=f.p.atk*f.growth*f.genes.sizeGene*(1+Math.max(-.35,aggr*.005));
+          let dmg=f.p.atk*f.growth*f.genes.sizeGene*getEvoTier(f.level).dmgMul*(f.buffTimer>0?1.30:1)*(1+Math.max(-.35,aggr*.005));
           if(nip){dmg*=.32*clamp(size/fishSize(target),.18,1);dmg=Math.min(dmg,target.maxHp*.045);f.nipRetreat=2.4;f.nipVictim=target.uid;target.memory.grudge={uid:f.uid,until:world.timeSec+28};}
           else if(fishSize(target)>size) dmg*=clamp(size/fishSize(target),.25,1);
           if(mode==='mob') dmg*=1.12;
@@ -690,7 +693,7 @@
       }else if(mode==='graze' && target){
         f.tx=target.x;f.ty=target.y-kelpHeight(target)*.4;arrive=true;
         if(dist(f.x,f.y,f.tx,f.ty)<32 && lineClear(f.x,f.y,f.tx,f.ty,0) && f.biteCd<=0 && target.hp>4){
-          const eaten=Math.min(23,target.hp);target.hp-=eaten;f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
+          const eaten=Math.min(23,target.hp);target.hp-=eaten;f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);grantFishExp(f,6);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
         }
       }else if(mode==='corpse' && target){
         f.tx=target.x;f.ty=target.y-6;arrive=true;
@@ -698,6 +701,7 @@
           const biteAmt=hasTrait(f,'sandSifter')?28:18;
           const eaten=Math.min(biteAmt,target.mass);
           target.mass-=eaten;f.biteCd=.7;playEat(f);soundEffect('scavenge',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+eaten*1.4);
+          grantFishExp(f, 12);
           world.nh3=Math.max(0,world.nh3-eaten*(hasTrait(f,'sandSifter')?.22:.15));
           addPopup(f.x,f.y-18,hasTrait(f,'sandSifter')?'🦀 Dọn cát':'♻️ Dọn xác','#38bdf8');
         }
@@ -705,7 +709,7 @@
         f.tx=target.x;f.ty=target.y+(mode==='steal'&&!target.onFloor?12:0);arrive=true;
         if(mode==='steal' && f.stamina>14){spd*=1.85;staminaRate=-22;}
         const idx=world.pellets.indexOf(target);
-        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
+        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);grantFishExp(f,target.type==='meat'?16:10);if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
       }else{
         f.wanderTimer-=dt;
         if(f.wanderTimer<=0||dist(f.x,f.y,f.tx,f.ty)<34||oldIntent!=='wander'){

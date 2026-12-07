@@ -76,6 +76,7 @@ const eventState = {
   elapsed: 0,
   actors: [],         // Spine WebGL creatures: { id, kind, x, y, vx, vy, tx, ty, facing, scale, skel, state, hp, maxHp, hitFlash, skillCd, biteCd, phase }
   bolts: [],          // Lightning bolts: { x, yEnd, pts, life, maxLife }
+  beams: [],          // Viewer Like/Chat Raid energy beams: { x0, y0, x1, y1, color, life, maxLife, kind }
   flashAlpha: 0,      // Full-screen lightning/shock flash
   snow: [],           // Ice crystals / embers / biolum sparkles
   vents: [],          // Volcano vents on seabed: [{ x, power }]
@@ -172,6 +173,7 @@ function stopActiveEvent(silent = false) {
   eventState.timer = 0;
   eventState.actors = [];
   eventState.bolts = [];
+  eventState.beams = [];
   eventState.snow = [];
   eventState.vents = [];
   eventState.whirlpool = null;
@@ -203,6 +205,7 @@ function triggerEvent(key, customCaller = null) {
   eventState.elapsed = 0;
   eventState.actors = [];
   eventState.bolts = [];
+  eventState.beams = [];
   eventState.snow = [];
   eventState.vents = [];
   eventState.whirlpool = null;
@@ -395,11 +398,12 @@ function handleBossVictory(boss) {
       age: 0,
     });
   }
-  // Heal & buff all surviving fish!
+  // Heal & buff all surviving fish + reward raid EXP!
   for (const f of world.fishes) {
     f.hp = f.maxHp;
     f.hunger = Math.min(100, f.hunger + 45);
     f.energy = 100;
+    if (f.ownerName) window.grantFishExp?.(f, 55);
   }
   // Crown MVP!
   let mvpName = 'Đàn Cá Bể';
@@ -411,6 +415,7 @@ function handleBossVictory(boss) {
   if (finisher && world.fishes.includes(finisher)) {
     finisher.kills += 2;
     finisher.hp = finisher.maxHp;
+    window.grantFishExp?.(finisher, 95);
     addPopup(finisher.x, finisher.y - 40, '👑 HẠ BOSS KRAKEN!', '#fde047');
   }
   addPopup(bx, by - 40, `🏆 CHIẾN THẮNG! MVP: ${mvpName}`, '#fde047');
@@ -419,11 +424,52 @@ function handleBossVictory(boss) {
   stopActiveEvent(true);
 }
 
+function fireViewerBossAttack(owner, power = 12, kind = 'like') {
+  if (eventState.active !== 'boss_kraken') return false;
+  const boss = eventState.actors[0];
+  if (!boss || boss.hp <= 0) return false;
+
+  const dmg = clamp(Math.round(power), 3, 40);
+  // Launch glowing energy beam from bottom viewport edge toward Boss Kraken
+  const spreadX = (Math.random() - 0.5) * 680;
+  const x0 = clamp((world.cam.x || boss.x) + spreadX, 80, world.w - 80);
+  const y0 = world.h - 24;
+  const color = kind === 'like' ? '#f472b6' : '#38bdf8';
+  eventState.beams.push({ x0, y0, x1: boss.x, y1: boss.y, color, life: 0.42, maxLife: 0.42, kind });
+  boss.hp = Math.max(0, boss.hp - dmg);
+  boss.hitFlash = 0.22;
+  const credit = owner || '@Viewer';
+  eventState.bossDmgByOwner.set(credit, (eventState.bossDmgByOwner.get(credit) || 0) + dmg);
+  // Also boost any living fish owned by this viewer to charge the Boss!
+  const ownFish = world.fishes.find(f => f.ownerName && f.ownerName.toLowerCase() === credit.toLowerCase());
+  if (ownFish) {
+    eventState.lastAttacker = ownFish;
+    window.grantFishExp?.(ownFish, Math.round(dmg * 0.8));
+  }
+  world.shockwaves.push({ x: boss.x + (Math.random() - 0.5) * 50, y: boss.y + (Math.random() - 0.5) * 50, r: 8, maxR: 68, life: 0.35, maxLife: 0.35, color });
+  for (let i = 0; i < 6; i++) {
+    const a = Math.random() * Math.PI * 2, s = 55 + Math.random() * 110;
+    world.particles.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2.8, kind: 'scale', life: 0.45 });
+  }
+  addPopup(boss.x + (Math.random() - 0.5) * 110, boss.y - 55, `${kind === 'like' ? '❤️' : '⚡'} -${dmg} ${credit}`, color);
+  if (Math.random() < 0.45) soundEffect('bite', boss.x, boss.y);
+
+  if (boss.hp <= 0) {
+    handleBossVictory(boss);
+  }
+  return true;
+}
+window.fireViewerBossAttack = fireViewerBossAttack;
+
 function updateEvents(dt) {
   if (eventState.flashAlpha > 0) eventState.flashAlpha = Math.max(0, eventState.flashAlpha - dt * 1.6);
   for (let i = eventState.bolts.length - 1; i >= 0; i--) {
     eventState.bolts[i].life -= dt;
     if (eventState.bolts[i].life <= 0) eventState.bolts.splice(i, 1);
+  }
+  for (let i = eventState.beams.length - 1; i >= 0; i--) {
+    eventState.beams[i].life -= dt;
+    if (eventState.beams[i].life <= 0) eventState.beams.splice(i, 1);
   }
   if (!eventState.active) return;
 
@@ -575,13 +621,15 @@ function updateEvents(dt) {
         }
         // Strike Boss when close!
         if (dF < 165 && f.biteCd <= 0) {
-          const dmg = (f.p.group === 'predator' ? 16 : (f.p.group === 'fighter' ? 11 : 6)) * (f.isLiveBoss ? 1.7 : 1) * (0.85 + Math.random() * 0.3);
+          const evoMul = window.getEvoTier ? window.getEvoTier(f.level).dmgMul : 1;
+          const dmg = (f.p.group === 'predator' ? 16 : (f.p.group === 'fighter' ? 11 : 6)) * evoMul * (f.isBoss ? 1.7 : 1) * (f.buffTimer > 0 ? 1.35 : 1) * (0.85 + Math.random() * 0.3);
           f.biteCd = 0.85 + Math.random() * 0.45;
           a.hp = Math.max(0, a.hp - dmg);
           a.hitFlash = 0.22;
           eventState.lastAttacker = f;
           const credit = f.ownerName || f.p.vi;
           eventState.bossDmgByOwner.set(credit, (eventState.bossDmgByOwner.get(credit) || 0) + dmg);
+          window.grantFishExp?.(f, Math.round(dmg * 1.15));
           world.biteEffects.push({ x: a.x + (f.x - a.x) * 0.45, y: a.y + (f.y - a.y) * 0.45, ang: Math.atan2(dyF, dxF), scale: 0.9, life: 0.28, maxLife: 0.28, isKill: false });
           if (Math.random() < 0.35) addPopup(a.x + (Math.random() - 0.5) * 90, a.y - 45, `-${Math.round(dmg)}`, '#fde047');
           if (Math.random() < 0.3) soundEffect('bite', a.x, a.y);
@@ -793,7 +841,7 @@ function renderEventsSpine() {
 }
 
 function renderEventsFront(ctx) {
-  if (!eventState.active && eventState.flashAlpha <= 0 && !eventState.bolts.length) return;
+  if (!eventState.active && eventState.flashAlpha <= 0 && !eventState.bolts.length && !eventState.beams.length) return;
   const key = eventState.active;
 
   // 1. Ice crust along water surface during Deep Freeze
@@ -857,6 +905,26 @@ function renderEventsFront(ctx) {
     ctx.stroke();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3.5 * a;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3b. Viewer Like / Chat Raid energy beams into Boss Kraken
+  for (const bm of eventState.beams) {
+    const a = clamp(bm.life / bm.maxLife, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = bm.color;
+    ctx.lineWidth = 10 * a;
+    ctx.shadowColor = bm.color;
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.moveTo(bm.x0, bm.y0);
+    ctx.lineTo(bm.x1, bm.y1);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.2 * a;
     ctx.stroke();
     ctx.restore();
   }

@@ -396,6 +396,45 @@
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
+  const EVO_TIERS = [
+    { lv: 1, exp: 0,   title: 'Tân Binh',    sizeMul: 1.00, hpMul: 1.00, dmgMul: 1.00, color: null },
+    { lv: 2, exp: 70,  title: 'Chiến Ngư',   sizeMul: 1.10, hpMul: 1.18, dmgMul: 1.16, color: '#38bdf8' },
+    { lv: 3, exp: 180, title: 'Thủ Lĩnh',    sizeMul: 1.20, hpMul: 1.38, dmgMul: 1.34, color: '#34d399' },
+    { lv: 4, exp: 340, title: 'Bá Chủ',      sizeMul: 1.30, hpMul: 1.62, dmgMul: 1.54, color: '#c084fc' },
+    { lv: 5, exp: 580, title: 'Huyền Thoại', sizeMul: 1.40, hpMul: 1.92, dmgMul: 1.78, color: '#fde047' },
+  ];
+  function getEvoTier(lv) { return EVO_TIERS[clamp((lv || 1) - 1, 0, EVO_TIERS.length - 1)]; }
+  function grantFishExp(f, amount, silent = false) {
+    if (!f || !amount || amount <= 0) return;
+    f.exp = (f.exp || 0) + amount;
+    let lv = f.level || 1;
+    while (lv < EVO_TIERS.length && f.exp >= EVO_TIERS[lv].exp) {
+      lv++;
+    }
+    if (lv > (f.level || 1)) {
+      const prevMax = f.maxHp;
+      f.level = lv;
+      const tier = getEvoTier(lv);
+      f.maxHp = f.p.hp * f.growth * f.genes.sizeGene * tier.hpMul * (f.isBoss ? 1.85 : 1);
+      f.hp = Math.min(f.maxHp, f.hp + Math.max(0, f.maxHp - prevMax) + f.maxHp * 0.35);
+      if (!silent) {
+        soundEffect('birth', f.x, f.y);
+        world.shockwaves.push({ x: f.x, y: f.y, r: 12, maxR: 85 + lv * 22, life: 0.65, maxLife: 0.65, color: tier.color || '#fde047' });
+        for (let i = 0; i < 14; i++) {
+          const a = Math.random() * Math.PI * 2, s = 50 + Math.random() * 110;
+          world.particles.push({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2.5 + Math.random() * 2.5, kind: 'scale', life: 0.65 });
+        }
+        addPopup(f.x, f.y - 38, `⬆️ Lv.${lv} ${tier.title}!`, tier.color || '#fde047');
+        const label = f.ownerName ? `${f.ownerName} (${f.p.vi})` : f.p.vi;
+        addLog(`✨ <b>${label}</b> tiến hoá lên <b>Lv.${lv} ${tier.title}</b>!`, 'birth');
+        window.onLiveEvolution?.(f, tier);
+      }
+    }
+  }
+  window.EVO_TIERS = EVO_TIERS;
+  window.getEvoTier = getEvoTier;
+  window.grantFishExp = grantFishExp;
+
   const RARE_TINTS = [
     { label: 'Bạch Tạng', rgb: [1.22, 1.22, 1.26] },
     { label: 'Huyết Đỏ', rgb: [1.22, 0.66, 0.72] },
@@ -525,6 +564,9 @@
       name: `${['Lam','Mây','Sương','Ngọc','Sao','Hổ','Bạc','Lưu','Chớp','Đá','San','Vân'][Math.floor(Math.random()*12)]}${['',' Vảy',' Đốm',' Sóng',' Mắt',' Lửa'][Math.floor(Math.random()*6)]} #${uid}`,
       age: 0,
       kills: 0,
+      level: 1,
+      exp: 0,
+      buffTimer: 0,
       gender: Math.random() < 0.5 ? 'M' : 'F',
       speedMul: genes.speedGene,
       biteCd: 0.4,
@@ -635,8 +677,11 @@
       });
     }
 
+    window.onLiveFishDied?.(victim, killer, reason);
+
     if (killer) {
       killer.kills++;
+      grantFishExp(killer, 48);
       addLog(`<b>${killer.p.vi}</b> đã hạ <b>${victim.p.vi}</b>${killer.kills === 2 ? ' 👑 (Lên Vua Bể!)' : ''}`, 'kill');
       if (killer.kills === 2) addPopup(killer.x, killer.y - 34, '👑 VUA BỂ!', '#fbbf24');
       window.onLiveKill?.(killer, victim);
@@ -751,6 +796,7 @@
       <div class="stat-row"><span>Máu</span><div class="stat-bar"><div style="width:${Math.max(0,f.hp/f.maxHp*100)}%;background:#10b981"></div></div><span>${Math.round(f.hp)}/${Math.round(f.maxHp)}</span></div>
       <div class="stat-row"><span>Độ no</span><div class="stat-bar"><div style="width:${Math.round(f.hunger)}%;background:#f59e0b"></div></div><span>${Math.round(f.hunger)}%</span></div>
       <div class="stat-row"><span>Thể lực</span><div class="stat-bar"><div style="width:${f.stamina}%;background:#38bdf8"></div></div><span>${Math.round(f.stamina)}%</span></div>
+      ${(() => { const t = getEvoTier(f.level); const nt = EVO_TIERS[f.level || 1]; const pct = nt ? clamp(((f.exp||0)-t.exp)/Math.max(1,nt.exp-t.exp)*100,0,100) : 100; return `<div class="stat-row"><span>Lv.${f.level||1}</span><div class="stat-bar"><div style="width:${pct}%;background:${t.color||'#38bdf8'}"></div></div><span>${nt?`${Math.floor(f.exp||0)}/${nt.exp}`:'MAX'}</span></div>`; })()}
       <div style="font-size:11px;color:#7dd3fc">Ý định: <b>${INTENT[f.intent]||''} ${INTENT_LABEL[f.intent]||f.intent}</b> · Dòng #${f.lineage}</div>
       <div style="font-size:11px;color:#7dd3fc">📍 ${local.zone} · ${local.temp.toFixed(1)}°C · O₂ ${Math.round(local.o2)}% · Sáng ${Math.round(local.light*100)}%</div>
       <div style="font-size:11px;color:#e879f9">Tính cách: <b>${describeTemperament(f.genes.aggressionOffset)}</b></div>

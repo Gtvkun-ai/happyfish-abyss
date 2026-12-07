@@ -197,9 +197,10 @@ function routeFish(f, x, y) {
   const nodes = [{ x: f.x, y: f.y }, goal];
   for (const c of world.colliders) {
     if (c.maxRadius !== null && r <= c.maxRadius) continue;
-    // Only include corners near the segment bounding box to keep graph search instant on wide maps
+    // Cull colliders outside both X and Y segment bounding boxes for fast routing on 2600x1460 maps
     const pad = 260;
     if (c.x + c.w < Math.min(f.x, goal.x) - pad || c.x > Math.max(f.x, goal.x) + pad) continue;
+    if (c.y + c.h < Math.min(f.y, goal.y) - pad || c.y > Math.max(f.y, goal.y) + pad) continue;
     for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
       const q = clampPoint(dx < 0 ? c.x - r - 8 : c.x + c.w + r + 8, dy < 0 ? c.y - r - 8 : c.y + c.h + r + 8, r);
       if (!blocked(q.x, q.y, r)) nodes.push(q);

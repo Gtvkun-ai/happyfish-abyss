@@ -468,11 +468,16 @@
     const genes = createFishGenes(parent, mate);
 
     const waterSpan = world.h - WATER_TOP - SAND_H - 90;
-    const defaultY = p.zone === 'surface'
-      ? WATER_TOP + 45 + Math.random() * (waterSpan * 0.22)
-      : (p.zone === 'bottom' || p.group === 'bottom' || p.traits.includes('snailGrazer') || p.traits.includes('sandSifter'))
-        ? (world.h - SAND_H - 45) - Math.random() * (waterSpan * 0.24)
-        : WATER_TOP + 70 + Math.random() * (waterSpan * 0.85);
+    const isBottomCrawler = p.traits.includes('snailGrazer') || p.traits.includes('sandSifter');
+    const defaultY = isBottomCrawler
+      ? (world.h - SAND_H - 20)
+      : p.zone === 'surface'
+        ? WATER_TOP + 45 + Math.random() * (waterSpan * 0.22)
+        : (p.zone === 'bottom' || p.group === 'bottom')
+          ? (world.h - SAND_H - 34) - Math.random() * 140
+          : WATER_TOP + 70 + Math.random() * (waterSpan * 0.85);
+    const spawnX = x ?? (120 + Math.random() * (world.w - 240));
+    const spawnY = y ?? defaultY;
     const fish = {
       uid,
       id: speciesId,
@@ -481,12 +486,12 @@
       skel,
       state,
       genes,
-      x: x ?? (120 + Math.random() * (world.w - 240)),
-      y: y ?? defaultY,
-      vx: facing * 35,
+      x: spawnX,
+      y: spawnY,
+      vx: facing * (isBottomCrawler ? 14 : 35),
       vy: 0,
-      tx: x || 300,
-      ty: y || 300,
+      tx: spawnX,
+      ty: spawnY,
       facing,
       pendingTurnFlip: false,
       turnCooldown: 0,
@@ -518,8 +523,14 @@
       onDryRock: false,
       panicTimer: 0,
       wanderTimer: 0.2,
-      homeCaveIdx: p.traits.includes('territorial') || p.traits.includes('caveAmbush') || p.traits.includes('blindSonar') ? (uid % world.caves.length) : -1,
+      homeCaveIdx: -1,
     };
+
+    if ((p.traits.includes('territorial') || p.traits.includes('caveAmbush') || p.traits.includes('blindSonar')) && world.caves.length) {
+      const r = fishRadius(fish);
+      const validIdx = world.caves.map((c, idx) => ({ c, idx })).filter(({ c }) => r <= c.maxRadius);
+      if (validIdx.length) fish.homeCaveIdx = validIdx[uid % validIdx.length].idx;
+    }
 
     if (fish.homeCaveIdx >= 0 && p.traits.includes('territorial') && world.caves[fish.homeCaveIdx].ownerUid == null) {
       world.caves[fish.homeCaveIdx].ownerUid = uid;

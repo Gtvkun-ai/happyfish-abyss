@@ -261,9 +261,15 @@
     bottom: 12px; left: 12px; right: 12px; flex-wrap: wrap; justify-content: center; gap: 5px;
     padding: 6px 10px; border-radius: 12px; font-size: 11px; color: #e2e8f0;
     background: rgba(5, 18, 30, 0.72); backdrop-filter: blur(8px);
-    border: 1px solid rgba(125, 211, 252, 0.22);
+    border: 1px solid rgba(125, 211, 252, 0.22); pointer-events: auto;
   }
-  .live-legend span { background: rgba(15, 36, 54, 0.75); padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(148,163,184,.18); white-space: nowrap; }
+  .live-legend span {
+    background: rgba(15, 36, 54, 0.78); padding: 3px 8px; border-radius: 999px;
+    border: 1px solid rgba(148,163,184,.22); white-space: nowrap;
+    cursor: pointer; transition: transform .12s, background .15s, border-color .15s;
+  }
+  .live-legend span:hover { background: rgba(24, 62, 92, 0.95); border-color: #7dd3fc; transform: translateY(-1px); }
+  .live-legend span:active { transform: scale(0.95); }
   .live-legend b { color: #fde047; }
 
   /* Hidden Host Control & Gift Simulator Drawer (ONLY visible when host presses H) */
@@ -364,21 +370,22 @@
       <div class="live-top-kings" id="liveTopKings"></div>
     </div>
     <div class="live-toasts" id="liveToasts"></div>
-    <div class="live-legend" id="liveLegend">
-      <span>❤️<b>100</b> Cám</span>
-      <span>➕<b>Follow</b> Thịt</span>
-      <span>↗️<b>Share</b> +Rong</span>
-      <span>🌹<b>1xu</b> Cá đàn</span>
-      <span>🎵<b>1xu</b> Dọn bể</span>
-      <span>🍦<b>1xu</b> Lọc nước</span>
-      <span>🤍<b>1xu</b> Mưa bọ</span>
-      <span>🫰<b>5xu</b> Tầng đáy</span>
-      <span>🐼<b>5xu</b> Thay nước/Trị nấm</span>
-      <span>🥊<b>10xu</b> Chiến binh</span>
-      <span>🧴<b>20xu</b> Săn mồi</span>
-      <span>🍩<b>30xu</b> Thảm họa</span>
-      <span>💐<b>30xu</b> Cứu bể</span>
-      <span>🎩<b>99xu</b> Boss Hoàng Kim</span>
+    <div class="live-legend" id="liveLegend" title="Click trực tiếp từng thẻ để test thử quà (hoặc bấm H mở bảng Host)">
+      <span onclick="simulateTikTok('like100')">❤️<b>100</b> Cám</span>
+      <span onclick="simulateTikTok('follow')">➕<b>Follow</b> Thịt</span>
+      <span onclick="simulateTikTok('share')">↗️<b>Share</b> +Rong</span>
+      <span onclick="simulateTikTok('rose')">🌹<b>1xu</b> Cá đàn</span>
+      <span onclick="simulateTikTok('tiktok')">🎵<b>1xu</b> Dọn bể</span>
+      <span onclick="simulateTikTok('icecream')">🍦<b>1xu</b> Lọc nước</span>
+      <span onclick="simulateTikTok('heartme')">🤍<b>1xu</b> Mưa bọ</span>
+      <span onclick="simulateTikTok('finger')">🫰<b>5xu</b> Tầng đáy</span>
+      <span onclick="simulateTikTok('panda')">🐼<b>5xu</b> Thay nước/Trị nấm</span>
+      <span onclick="simulateTikTok('boxing')">🥊<b>10xu</b> Chiến binh</span>
+      <span onclick="simulateTikTok('perfume')">🧴<b>20xu</b> Săn mồi</span>
+      <span onclick="simulateTikTok('donut')">🍩<b>30xu</b> Thảm họa</span>
+      <span onclick="simulateTikTok('bouquet')">💐<b>30xu</b> Cứu bể</span>
+      <span onclick="simulateTikTok('boss')">🎩<b>99xu</b> Boss Hoàng Kim</span>
+      <span onclick="simulateTikTok('world')">🕶️<b>199xu</b> Đổi Map</span>
     </div>
   </main>
 

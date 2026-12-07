@@ -696,8 +696,9 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Pause Auto-Director briefly when host manually drags in Live Mode
-stageWrap?.addEventListener('pointerdown', () => {
+// Pause Auto-Director briefly when host manually drags in Live Mode (ignore gift bar clicks!)
+stageWrap?.addEventListener('pointerdown', (e) => {
+  if (e.target.closest?.('.live-legend')) return;
   if (liveState.active && liveState.director) liveState.dir.pauseLeft = 6.0;
 });
 

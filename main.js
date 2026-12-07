@@ -780,7 +780,7 @@
   let dragState = null;
   stageWrap.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    if (e.target.closest('.floating-tools') || e.target.closest('.minimap-wrap') || e.target.closest('.hint-pill')) return;
+    if (e.target.closest('.floating-tools') || e.target.closest('.minimap-wrap') || e.target.closest('.hint-pill') || e.target.closest('.live-legend')) return;
     dragState = {
       id: e.pointerId,
       startX: e.clientX,

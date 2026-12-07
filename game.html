@@ -183,6 +183,9 @@
         <input type="range" id="tempSlider" min="16" max="32" value="23" step="1">
         <b id="tempVal">23°C</b>
       </div>
+      <div class="meter" id="disasterPill" title="Sự kiện thảm họa tự nhiên xoay vòng" style="border-color:rgba(245,158,11,.35);background:rgba(30,22,12,.9)">
+        <span id="disasterLabel">🌪️ Biến cố sau: <b>45s</b></span>
+      </div>
       <div class="meter"><span>🐟 Sống: <b id="popVal">0</b></span></div>
       <div class="meter"><span>💀 Tử: <b id="killVal">0</b></span></div>
     </div>
@@ -191,6 +194,7 @@
       <button onclick="setSpeed(1)" id="spd1" class="active">1x</button>
       <button onclick="setSpeed(2)" id="spd2">2x</button>
       <button onclick="setSpeed(5)" id="spd5">5x</button>
+      <button onclick="triggerNextDisaster()" style="border-color:#f59e0b" title="Kích hoạt ngay 1 thảm họa ngẫu nhiên">⚡ Thảm Họa</button>
       <button onclick="loadBalancedPreset()" style="border-color:#10b981">🌿 Bể Cân Bằng</button>
       <button onclick="loadChaosPreset()" style="border-color:#f43f5e">⚔️ Hỗn Chiến</button>
       <button onclick="clearTank()" class="danger">🧹 Xoá Bể</button>
@@ -208,6 +212,7 @@
       <button onclick="setTool('poke')" id="tool-poke">👉 Chọc / Dọa</button>
       <button onclick="toggleBubbler()" id="btnBubbler" class="good active">🫧 Sục Oxy: BẬT</button>
       <button onclick="waterChange()">💧 Thay 40% Nước</button>
+      <button onclick="treatIch()" title="Rải thuốc trị nấm trắng cho cá trong bể">💊 Trị Nấm</button>
       <button onclick="addKelp()">🌱 +Rong</button>
       <button onclick="rainInsects()">🌧️ Mưa Bọ</button>
       <select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;padding:4px 8px;font-size:12px;font-weight:600;cursor:pointer;"></select>
@@ -290,6 +295,7 @@
     o2: 86,
     nh3: 8,
     temp: 23,
+    userTemp: 23,
     bubbler: true,
     rainTimer: 0,
     nextFishUid: 1,
@@ -309,6 +315,12 @@
     dryRocks: [],
     bgId: '601051',
     bgImages: {},
+    disaster: {
+      active: null,   // 'heatwave' | 'algalBloom' | 'ichOutbreak' | 'bubblerJam'
+      timer: 0,
+      cooldown: 45,
+      nextType: 'heatwave',
+    },
   };
 
   const ROLE_LABELS = {
@@ -537,7 +549,76 @@
     world.popups.push({ x, y, text, color, life: 1.25 });
   }
 
-  function spawnFish(speciesId, x, y, growth = 1.0, logSpawn = false) {
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  const RARE_TINTS = [
+    { label: 'Bạch Tạng', rgb: [1.22, 1.22, 1.26] },
+    { label: 'Huyết Đỏ', rgb: [1.22, 0.66, 0.72] },
+    { label: 'Hoàng Kim', rgb: [1.24, 1.12, 0.54] },
+    { label: 'Tím Dị', rgb: [0.88, 0.70, 1.24] },
+  ];
+
+  function createFishGenes(parent = null, mate = null) {
+    let aggr, sizeG, spdG, immG, tint = [1, 1, 1], colorLabel = null;
+    const mutations = [];
+
+    if (parent && mate) {
+      aggr = clamp(Math.round((parent.genes.aggressionOffset + mate.genes.aggressionOffset) * 0.5 + (Math.random() - 0.5) * 20), -60, 85);
+      sizeG = clamp((parent.genes.sizeGene + mate.genes.sizeGene) * 0.5 + (Math.random() - 0.5) * 0.08, 0.82, 1.38);
+      spdG = clamp((parent.genes.speedGene + mate.genes.speedGene) * 0.5 + (Math.random() - 0.5) * 0.08, 0.82, 1.40);
+      immG = clamp((parent.genes.immuneGene + mate.genes.immuneGene) * 0.5 + (Math.random() - 0.5) * 0.12, 0.75, 1.9);
+      if (parent.genes.colorLabel && Math.random() < 0.35) {
+        tint = [...parent.genes.tint];
+        colorLabel = parent.genes.colorLabel;
+      }
+
+      // 25% chance of distinct birth mutation!
+      if (Math.random() < 0.25) {
+        const roll = Math.random();
+        if (roll < 0.24) {
+          sizeG = clamp(sizeG + 0.24, 1.18, 1.38);
+          mutations.push('Khổng Lồ');
+        } else if (roll < 0.46) {
+          spdG = clamp(spdG + 0.25, 1.18, 1.40);
+          mutations.push('Thần Tốc');
+        } else if (roll < 0.68) {
+          aggr = clamp(aggr + 45, 30, 85);
+          mutations.push('Hung Ác');
+        } else if (roll < 0.82) {
+          aggr = clamp(aggr - 40, -60, -25);
+          immG = clamp(immG + 0.35, 1.1, 1.9);
+          mutations.push('Hiền Lành');
+        } else {
+          const picked = RARE_TINTS[Math.floor(Math.random() * RARE_TINTS.length)];
+          tint = [...picked.rgb];
+          colorLabel = picked.label;
+          mutations.push('Màu ' + picked.label);
+        }
+      }
+    } else {
+      // Initial spawned fish: natural bell-curve variation around species baseline
+      aggr = Math.round((Math.random() + Math.random() - 1) * 32); // -32..+32%
+      sizeG = Number((0.91 + Math.random() * 0.18).toFixed(2));
+      spdG = Number((0.91 + Math.random() * 0.18).toFixed(2));
+      immG = Number((0.88 + Math.random() * 0.28).toFixed(2));
+      // Small 8% chance of natural standout on spawn
+      if (Math.random() < 0.08) {
+        aggr = Math.random() < 0.5 ? 36 : -32;
+      }
+    }
+
+    return { aggressionOffset: aggr, sizeGene: sizeG, speedGene: spdG, immuneGene: immG, tint, colorLabel, mutations };
+  }
+
+  function describeTemperament(aggr) {
+    if (aggr >= 45) return `😡 Đột biến Hung Ác (+${aggr}%)`;
+    if (aggr >= 15) return `🔥 Hiếu chiến hơn loài +${aggr}%`;
+    if (aggr <= -35) return `🕊️ Hiền lành cực độ (${aggr}%)`;
+    if (aggr <= -12) return `🌿 Hiền hơn loài ${aggr}%`;
+    return `⚖️ Chuẩn loài (${aggr >= 0 ? '+' : ''}${aggr}%)`;
+  }
+
+  function spawnFish(speciesId, x, y, growth = 1.0, logSpawn = false, parent = null, mate = null) {
     const sp = SPECIES[speciesId];
     if (!sp) return null;
     if (world.fishes.length >= 65) {
@@ -553,7 +634,7 @@
     const uid = world.nextFishUid++;
     const p = sp.profile;
     const facing = Math.random() < 0.5 ? 1 : -1;
-    const randTrait = (0.9 + Math.random() * 0.22);
+    const genes = createFishGenes(parent, mate);
 
     const fish = {
       uid,
@@ -562,6 +643,7 @@
       p,
       skel,
       state,
+      genes,
       x: x ?? (120 + Math.random() * (world.w - 240)),
       y: y ?? (WATER_TOP + 60 + Math.random() * (world.h - WATER_TOP - SAND_H - 110)),
       vx: facing * 35,
@@ -572,20 +654,21 @@
       pendingTurnFlip: false,
       turnCooldown: 0,
       growth,
-      maxGrowth: p.group === 'predator' ? 1.48 : 1.24,
-      hp: p.hp * growth,
-      maxHp: p.hp * growth,
+      maxGrowth: (p.group === 'predator' ? 1.48 : 1.24) * genes.sizeGene,
+      hp: p.hp * growth * genes.sizeGene,
+      maxHp: p.hp * growth * genes.sizeGene,
       hunger: 75 + Math.random() * 20, // 100 = full, 0 = starving
       stamina: 100,
       age: 0,
       kills: 0,
       gender: Math.random() < 0.5 ? 'M' : 'F',
-      speedMul: randTrait,
+      speedMul: genes.speedGene,
       biteCd: 0.4,
-      breedCd: 22 + Math.random() * 15,
+      breedCd: 24 + Math.random() * 15,
       frenzyTimer: 0,
       isFrenzy: false,
       venomTimer: 0,
+      ichTimer: 0,
       hitFlash: 0,
       hiddenInKelp: false,
       onDryRock: false,
@@ -599,7 +682,12 @@
     }
 
     world.fishes.push(fish);
-    if (logSpawn) addLog(`Thả <b>${p.vi}</b> vào bể.`);
+    if (genes.mutations.length) {
+      addPopup(fish.x, fish.y - 24, `🧬 ${genes.mutations.join(', ')}!`, '#e879f9');
+      addLog(`🧬 Cá con <b>${p.vi}</b> đột biến: <b>${genes.mutations.join(', ')}</b> (${describeTemperament(genes.aggressionOffset)})!`, 'birth');
+    } else if (logSpawn) {
+      addLog(`Thả <b>${p.vi}</b> (${describeTemperament(genes.aggressionOffset)}).`);
+    }
     return fish;
   }
 
@@ -663,6 +751,40 @@
     }
   }
 
+  const DISASTER_DEFS = {
+    heatwave:    { title: '☀️ Nắng Nóng 31°C', dur: 22, msg: 'Nhiệt độ tăng vọt 31°C, O₂ giảm nhanh, cá nước lạnh gặp nguy!' },
+    algalBloom:  { title: '🟢 Tảo Nở Hoa', dur: 24, msg: 'Tảo xanh bùng phát! Ban đêm sẽ rút cạn O₂ cực nhanh!' },
+    ichOutbreak: { title: '🍄 Dịch Nấm Trắng', dur: 28, msg: 'Dịch nấm trắng bùng phát — lây lan khi cá bơi sát nhau!' },
+    bubblerJam:  { title: '🔧 Kẹt Máy Sục Oxy', dur: 20, msg: 'Máy sục Oxy bị kẹt hỏng tạm thời!' },
+  };
+  const DISASTER_KEYS = Object.keys(DISASTER_DEFS);
+
+  function startDisaster(typeKey = null) {
+    const d = world.disaster;
+    const key = typeKey || d.nextType || DISASTER_KEYS[Math.floor(Math.random() * DISASTER_KEYS.length)];
+    const def = DISASTER_DEFS[key];
+    d.active = key;
+    d.timer = def.dur;
+    const others = DISASTER_KEYS.filter(k => k !== key);
+    d.nextType = others[Math.floor(Math.random() * others.length)];
+
+    addLog(`🚨 <b>THẢM HỌA: ${def.title}</b> — ${def.msg}`, 'kill');
+    addPopup(world.w / 2, WATER_TOP + 45, `🚨 ${def.title}!`, '#fbbf24');
+
+    if (key === 'bubblerJam') {
+      world.bubbler = false;
+    } else if (key === 'ichOutbreak' && world.fishes.length > 0) {
+      const infectN = Math.min(2, world.fishes.length);
+      for (let k = 0; k < infectN; k++) {
+        const host = world.fishes[Math.floor(Math.random() * world.fishes.length)];
+        if (host && host.ichTimer <= 0) {
+          host.ichTimer = 26;
+          addPopup(host.x, host.y - 24, '🍄 Nhiễm Nấm!', '#f8fafc');
+        }
+      }
+    }
+  }
+
   function updateEnvironment(dt) {
     const prevDay = world.dayFloat;
     world.dayFloat += dt / 72; // 72s = 1 full day cycle
@@ -678,19 +800,85 @@
     document.getElementById('clockLabel').textContent =
       `Ngày ${world.dayCount} · ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')} ${isDay ? '☀️' : '🌙'}`;
 
-    // O2 balance
+    // Disaster lifecycle
+    const dis = world.disaster;
+    if (dis.active) {
+      dis.timer -= dt;
+      if (dis.active === 'heatwave') {
+        world.temp = Math.min(31, world.temp + 4.5 * dt);
+      } else if (dis.active === 'bubblerJam') {
+        world.bubbler = false;
+      } else if (dis.active === 'ichOutbreak' && world.nh3 > 45 && Math.random() < dt * 0.25 && world.fishes.length) {
+        const hFish = world.fishes[Math.floor(Math.random() * world.fishes.length)];
+        if (hFish && hFish.ichTimer <= 0) hFish.ichTimer = 22;
+      }
+      if (dis.timer <= 0) {
+        const ended = DISASTER_DEFS[dis.active];
+        if (dis.active === 'bubblerJam') world.bubbler = true;
+        dis.active = null;
+        dis.cooldown = 42 + Math.random() * 18;
+        addLog(`✅ Đã qua đợt <b>${ended.title}</b>.`, 'env');
+      }
+    } else {
+      // Relax temperature gently back toward user's slider setting
+      if (Math.abs(world.temp - world.userTemp) > 0.1) {
+        world.temp += Math.sign(world.userTemp - world.temp) * 2.2 * dt;
+      }
+      dis.cooldown -= dt;
+      if (dis.cooldown <= 0 && world.fishes.length > 0) {
+        startDisaster();
+      }
+    }
+
+    // Update disaster pill & slider UI
+    const dPill = document.getElementById('disasterPill');
+    const dLbl = document.getElementById('disasterLabel');
+    if (dis.active) {
+      dPill.style.borderColor = '#f43f5e';
+      dPill.style.background = 'rgba(76, 29, 43, 0.85)';
+      dLbl.innerHTML = `<span style="color:#fda4af">🚨 ${DISASTER_DEFS[dis.active].title} (${Math.ceil(dis.timer)}s)</span>`;
+    } else {
+      dPill.style.borderColor = 'rgba(245,158,11,.35)';
+      dPill.style.background = 'rgba(30,22,12,.9)';
+      const nxt = DISASTER_DEFS[dis.nextType]?.title || 'Biến cố';
+      dLbl.innerHTML = `⏳ Sắp tới: <b>${nxt}</b> (${Math.ceil(dis.cooldown)}s)`;
+    }
+    const bubBtn = document.getElementById('btnBubbler');
+    if (dis.active === 'bubblerJam') {
+      bubBtn.classList.remove('active');
+      bubBtn.textContent = `🔧 KẸT SỤC OXY (${Math.ceil(dis.timer)}s)`;
+    } else {
+      bubBtn.classList.toggle('active', world.bubbler);
+      bubBtn.textContent = world.bubbler ? '🫧 Sục Oxy: BẬT' : '🫧 Sục Oxy: TẮT';
+    }
+    document.getElementById('tempVal').textContent = Math.round(world.temp) + '°C';
+    document.getElementById('tempSlider').value = Math.round(world.temp);
+
+    // Natural Ich trigger if NH3 stays critically dirty (> 64%)
+    if (world.nh3 > 64 && Math.random() < dt * 0.18 && world.fishes.length) {
+      const target = world.fishes[Math.floor(Math.random() * world.fishes.length)];
+      if (target && target.ichTimer <= 0 && target.genes.immuneGene < 1.35) {
+        target.ichTimer = 24;
+        addPopup(target.x, target.y - 22, '🍄 Nấm do nước bẩn!', '#f8fafc');
+      }
+    }
+
+    // O2 balance (Algal bloom drains O2 heavily at night!)
     const bioMass = world.fishes.reduce((s, f) => s + f.growth, 0);
     const kelpTotal = world.kelps.reduce((s, k) => s + (k.hp > 15 ? 1 : 0), 0);
-    const tempPenalty = Math.max(0, world.temp - 22) * 0.08;
-    const o2Prod = (world.bubbler ? 2.4 : 0.25) + (isDay ? kelpTotal * 0.24 : -kelpTotal * 0.06);
-    const o2Cons = bioMass * (0.14 + tempPenalty * 0.1);
+    const tempPenalty = Math.max(0, world.temp - 22) * 0.10;
+    const bloomNightDrain = (dis.active === 'algalBloom' && !isDay) ? 3.2 : 0;
+    const heatDrain = dis.active === 'heatwave' ? 0.7 : 0;
+    const o2Prod = (world.bubbler ? 2.45 : 0.25) + (isDay ? kelpTotal * 0.26 + (dis.active === 'algalBloom' ? 0.8 : 0) : -kelpTotal * 0.06);
+    const o2Cons = bioMass * (0.14 + tempPenalty * 0.1) + bloomNightDrain + heatDrain;
     world.o2 = Math.max(5, Math.min(100, world.o2 + (o2Prod - o2Cons) * dt));
 
-    // NH3 pollution from corpses, rotting pellets, and crowding
+    // NH3 pollution from corpses, rotting pellets, algal bloom decay, and crowding
     const rottingPellets = world.pellets.filter(p => p.onFloor).length;
     const corpseTax = world.corpses.length * 0.55;
-    const wasteTax = bioMass * 0.035;
-    const kelpClean = kelpTotal * 0.09;
+    const wasteTax = bioMass * 0.035 + (dis.active === 'algalBloom' ? 0.22 : 0);
+    const gobyClean = world.fishes.filter(x => hasTrait(x, 'algaeCleaner')).length * 0.12;
+    const kelpClean = kelpTotal * 0.09 + gobyClean;
     world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + rottingPellets * 0.14 - kelpClean) * dt));
 
     // Bubble emitter
@@ -800,8 +988,22 @@
       // Venom DoT
       if (f.venomTimer > 0) {
         f.venomTimer -= dt;
-        f.hp -= 7.5 * dt;
+        f.hp -= (7.5 / f.genes.immuneGene) * dt;
         if (Math.random() < dt * 3) addPopup(f.x, f.y - 22, '☠️', '#a3e635');
+      }
+
+      // White Spot (Ich) Disease & Contagion on proximity
+      if (f.ichTimer > 0) {
+        f.ichTimer -= dt * f.genes.immuneGene;
+        f.hp -= (2.1 / f.genes.immuneGene) * dt;
+        for (const other of world.fishes) {
+          if (other !== f && other.ichTimer <= 0 && !other.onDryRock && dist(f.x, f.y, other.x, other.y) < 36) {
+            if (Math.random() < (dt * 1.4) / other.genes.immuneGene) {
+              other.ichTimer = 22;
+              addPopup(other.x, other.y - 20, '🍄 Lây nấm!', '#f8fafc');
+            }
+          }
+        }
       }
 
       // Environmental Stress (O2, NH3, Temp)
@@ -810,15 +1012,15 @@
         f.hp -= o2Stress * dt;
       }
       if (world.nh3 > 50) {
-        const resist = hasTrait(f, 'envHardy') ? 0.08 : 1.0;
+        const resist = (hasTrait(f, 'envHardy') ? 0.08 : 1.0) / f.genes.immuneGene;
         f.hp -= (world.nh3 - 50) * 0.14 * resist * dt;
       }
       if (hasTrait(f, 'coldLover') && world.temp >= 27) {
-        f.hp -= (world.temp - 26) * 1.4 * dt;
+        f.hp -= (world.temp - 26) * 1.55 * dt;
       }
 
       if (f.hp <= 0) {
-        const cause = f.venomTimer > 0 ? 'trúng độc Cá Lá' : (world.o2 < 25 ? 'ngạt Oxy' : (world.nh3 > 55 ? 'ngộ độc NH3' : (hasTrait(f, 'coldLover') && world.temp >= 27 ? 'sốc nhiệt nóng' : 'đói kiệt sức')));
+        const cause = f.venomTimer > 0 ? 'trúng độc Cá Lá' : (f.ichTimer > 0 ? 'bệnh nấm trắng' : (world.o2 < 25 ? 'ngạt Oxy' : (world.nh3 > 55 ? 'ngộ độc NH3' : (hasTrait(f, 'coldLover') && world.temp >= 27 ? 'sốc nhiệt nóng' : 'đói kiệt sức'))));
         killFish(f, cause, null);
         continue;
       }
@@ -918,16 +1120,21 @@
         }
       }
 
-      // Hunt / Attack check
+      // Hunt / Attack check modulated by individual temperament (aggressionOffset)
       let targetFish = null;
       if (mode !== 'flee') {
-        const wantsHunt = (f.p.group === 'predator' && f.hunger < 84) || f.isFrenzy || (f.p.group === 'fighter' && f.hunger < 65);
+        const aggr = f.genes.aggressionOffset;
+        const baseThreshold = f.p.group === 'predator' ? 84 : (f.p.group === 'fighter' ? 65 : 0);
+        const huntThreshold = baseThreshold + aggr * 0.45;
+        const mutantPreyBiter = (f.p.group === 'prey' || f.p.group === 'bottom') && aggr >= 28 && f.hunger < 82;
+        const wantsHunt = (aggr > -38 && f.hunger < huntThreshold) || f.isFrenzy || mutantPreyBiter;
         if (wantsHunt) {
           let bestD = sight * (hasTrait(f, 'caveAmbush') ? 0.65 : 1.05);
           for (const other of world.fishes) {
             if (other === f || other.id === f.id || other.onDryRock) continue;
             if (other.hiddenInKelp && dist(f.x, f.y, other.x, other.y) > 52) continue;
-            if (other.growth * other.p.scale < f.growth * f.p.scale * (f.isFrenzy ? 1.15 : 0.92)) {
+            const sizeRatio = f.isFrenzy ? 1.15 : (aggr >= 35 ? 1.04 : 0.92);
+            if (other.growth * other.p.scale < f.growth * f.p.scale * sizeRatio) {
               const d = dist(f.x, f.y, other.x, other.y);
               if (d < bestD) { bestD = d; targetFish = other; }
             }
@@ -988,13 +1195,14 @@
         if (targetCorpse || targetFood) mode = 'feed';
       }
 
-      // Speed calculation with environmental modifiers
+      // Speed calculation with environmental & disease modifiers
       let spd = f.p.spd * f.speedMul;
       if (hasTrait(f, 'coldLover')) {
         spd *= world.temp <= 20 ? 1.38 : (world.temp >= 27 ? 0.72 : 1.0);
       }
       if (isNight && hasTrait(f, 'nocturnal')) spd *= 1.25;
       if (f.isFrenzy) spd *= 1.28;
+      if (f.ichTimer > 0) spd *= 0.72;
 
       // Steering
       if (mode === 'flee' && nearestThreat) {
@@ -1035,7 +1243,7 @@
         if (d < strikeRange && f.biteCd <= 0) {
           f.biteCd = hasTrait(f, 'finNip') ? 0.75 : 1.05;
           playEat(f);
-          let dmg = f.p.atk * f.growth;
+          let dmg = f.p.atk * f.growth * (1 + Math.max(-0.35, f.genes.aggressionOffset * 0.005));
           if (hasTrait(targetFish, 'armored')) dmg *= 0.5;
           targetFish.hp -= dmg;
           targetFish.hitFlash = 0.28;
@@ -1136,7 +1344,8 @@
         if (hasMate) {
           f.breedCd = 34 + Math.random() * 14;
           f.hunger -= 26;
-          spawnFish(f.id, f.x + 15, f.y + 6, 0.54);
+          const mateObj = mates.find(o => o.gender !== f.gender) || mates[0] || f;
+          spawnFish(f.id, f.x + 15, f.y + 6, 0.54, false, f, mateObj);
           addLog(`<b>${f.p.vi}</b> sinh sản thêm cá con!`, 'birth');
         }
       }
@@ -1182,14 +1391,15 @@
       if (crownSlot) {
         crownSlot.setAttachment(f.kills >= 2 && f.sp.crownAtt ? f.skel.getAttachment(crownSlot.data.index, f.sp.crownAtt) : null);
       }
+      const [tr, tg, tb] = f.genes.tint;
       if (f.hitFlash > 0) {
         f.skel.color.set(1, 0.45, 0.45, 1);
       } else if (f.isFrenzy) {
-        f.skel.color.set(1, 0.72, 0.72, 1);
+        f.skel.color.set(Math.min(1.3, tr), tg * 0.72, tb * 0.72, 1);
       } else if (f.hiddenInKelp) {
-        f.skel.color.set(0.75, 0.9, 0.85, 0.72);
+        f.skel.color.set(tr * 0.78, tg * 0.92, tb * 0.85, 0.76);
       } else {
-        f.skel.color.set(1, 1, 1, 1);
+        f.skel.color.set(tr, tg, tb, 1);
       }
 
       f.skel.x = f.x - w / 2;
@@ -1252,7 +1462,7 @@
       bg.fillRect(0, 0, w, h);
     }
 
-    // 2. Dynamic Day/Night + NH3 Murkiness atmosphere overlay
+    // 2. Dynamic Day/Night + NH3 Murkiness + Algal Bloom / Heatwave atmosphere overlay
     const nightAlpha = (1 - daySin) * 0.44;
     if (nightAlpha > 0.02) {
       bg.fillStyle = `rgba(3, 10, 26, ${nightAlpha.toFixed(3)})`;
@@ -1261,6 +1471,13 @@
     if (murky > 0.08) {
       bg.fillStyle = `rgba(74, 88, 28, ${(murky * 0.42).toFixed(3)})`;
       bg.fillRect(0, WATER_TOP, w, h - WATER_TOP);
+    }
+    if (world.disaster.active === 'algalBloom') {
+      bg.fillStyle = 'rgba(16, 110, 48, 0.30)';
+      bg.fillRect(0, WATER_TOP, w, h - WATER_TOP);
+    } else if (world.disaster.active === 'heatwave') {
+      bg.fillStyle = 'rgba(220, 72, 24, 0.14)';
+      bg.fillRect(0, 0, w, h);
     }
 
     // 3. Subtle Sunbeams during daytime
@@ -1465,8 +1682,18 @@
       fx.restore();
     }
 
-    // Selected fish highlight ring & mini bars
+    // Selected fish highlight ring, ich white spots & mini bars
     for (const f of world.fishes) {
+      if (f.ichTimer > 0) {
+        fx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        for (let d = 0; d < 6; d++) {
+          const ox = Math.sin(d * 2.1 + f.uid) * 18 * f.growth;
+          const oy = Math.cos(d * 1.7 + world.timeSec * 2) * 9 * f.growth;
+          fx.beginPath();
+          fx.arc(f.x + ox, f.y + oy, 2.2, 0, Math.PI * 2);
+          fx.fill();
+        }
+      }
       const isSel = f.uid === world.selectedUid;
       if (isSel || f.hp < f.maxHp * 0.7 || f.isFrenzy) {
         const bw = 40;
@@ -1527,10 +1754,12 @@
     const [rTxt, rCls] = ROLE_LABELS[f.p.group];
     const stateTags = [
       f.kills >= 2 ? '👑 Vua Bể' : null,
+      f.ichTimer > 0 ? '🍄 Nhiễm nấm trắng' : null,
       f.hiddenInKelp ? '🌿 Đang nấp rong' : null,
       f.onDryRock ? '🪨 Đang thở trên cạn' : null,
       f.isFrenzy ? '🔥 Mùa sinh sản' : null,
       f.venomTimer > 0 ? '☠️ Trúng độc' : null,
+      f.genes.mutations.length ? '🧬 ' + f.genes.mutations.join(', ') : null,
     ].filter(Boolean).join(' · ') || 'Đang bơi tự do';
 
     body.className = 'insp-card';
@@ -1544,6 +1773,8 @@
       </div>
       <div class="stat-row"><span>Máu</span><div class="stat-bar"><div style="width:${Math.max(0,f.hp/f.maxHp*100)}%;background:#10b981"></div></div><span>${Math.round(f.hp)}/${Math.round(f.maxHp)}</span></div>
       <div class="stat-row"><span>Độ no</span><div class="stat-bar"><div style="width:${Math.round(f.hunger)}%;background:#f59e0b"></div></div><span>${Math.round(f.hunger)}%</span></div>
+      <div style="font-size:11px;color:#e879f9">Tính cách: <b>${describeTemperament(f.genes.aggressionOffset)}</b></div>
+      <div style="font-size:11px;color:#93c5fd">Thiên phú gen: Cỡ <b>${Math.round(f.genes.sizeGene*100)}%</b> · Tốc <b>${Math.round(f.genes.speedGene*100)}%</b> · Kháng <b>${Math.round(f.genes.immuneGene*100)}%</b></div>
       <div style="font-size:11px;color:#cbd5e1">Trạng thái: <b>${stateTags}</b> · Hạ: <b>${f.kills}</b> · Tuổi: <b>${Math.floor(f.age)}s</b></div>
       <div style="font-size:11px;color:#94a3b8">${f.p.summary}</div>
     `;
@@ -1603,16 +1834,38 @@
     for (const k of ['feed', 'meat', 'inspect', 'poke']) document.getElementById('tool-' + k).classList.toggle('active', k === t);
   };
   window.toggleBubbler = () => {
+    if (world.disaster.active === 'bubblerJam') {
+      addPopup(world.w / 2, WATER_TOP + 45, '🔧 Máy sục đang kẹt, chưa bật lại được!', '#fbbf24');
+      return;
+    }
     world.bubbler = !world.bubbler;
     const btn = document.getElementById('btnBubbler');
     btn.classList.toggle('active', world.bubbler);
     btn.textContent = world.bubbler ? '🫧 Sục Oxy: BẬT' : '🫧 Sục Oxy: TẮT';
   };
+  window.treatIch = () => {
+    let cured = 0;
+    for (const f of world.fishes) {
+      if (f.ichTimer > 0) {
+        f.ichTimer = 0;
+        f.hp = Math.min(f.maxHp, f.hp + 15);
+        addPopup(f.x, f.y - 20, '💊 Khỏi nấm!', '#6ee7b7');
+        cured++;
+      }
+    }
+    if (world.disaster.active === 'ichOutbreak') world.disaster.timer = Math.min(world.disaster.timer, 3);
+    addLog(cured > 0 ? `💊 Đã rải thuốc chữa khỏi nấm cho <b>${cured}</b> con cá!` : '💊 Đã sát khuẩn bể phòng nấm trắng.', 'birth');
+  };
+  window.triggerNextDisaster = () => {
+    startDisaster();
+  };
   window.waterChange = () => {
     world.nh3 = Math.max(0, world.nh3 * 0.55);
     world.o2 = Math.min(100, world.o2 + 18);
+    world.temp = Math.max(world.userTemp, world.temp - 2);
     world.corpses = world.corpses.filter(() => Math.random() < 0.4);
-    addLog('Đã thay 40% nước sạch, hạ độc NH3!', 'env');
+    for (const f of world.fishes) if (f.ichTimer > 0) f.ichTimer *= 0.65;
+    addLog('Đã thay 40% nước sạch mát, hạ NH3!', 'env');
   };
   window.addKelp = () => {
     world.kelps.push({
@@ -1644,6 +1897,11 @@
     world.totalDeaths = 0;
     world.o2 = 88;
     world.nh3 = 6;
+    world.temp = world.userTemp;
+    world.bubbler = true;
+    world.disaster.active = null;
+    world.disaster.timer = 0;
+    world.disaster.cooldown = 45;
     world.caves.forEach(c => c.ownerUid = null);
     document.getElementById('logBox').innerHTML = '';
     updateSidebarUI();
@@ -1672,7 +1930,8 @@
   };
 
   document.getElementById('tempSlider').addEventListener('input', (e) => {
-    world.temp = Number(e.target.value);
+    world.userTemp = Number(e.target.value);
+    world.temp = world.userTemp;
     document.getElementById('tempVal').textContent = world.temp + '°C';
   });
 

@@ -253,17 +253,18 @@ function updateArenaDuel(dt) {
   }
 
   duelState.timer -= dt;
-  // Keep both duelists softly inside the Arena Ring and push spectators gently outside!
+  // Softly keep both duelists inside the Arena Ring (without rubber-banding) and nudge spectators outward!
   for (const f of world.fishes) {
     const dx = f.x - duelState.x, dy = f.y - duelState.y, d = Math.hypot(dx, dy) || 1;
     if (f.uid === duelState.redUid || f.uid === duelState.blueUid) {
-      if (d > duelState.radius - 32) {
-        f.vx -= (dx / d) * 240 * dt;
-        f.vy -= (dy / d) * 240 * dt;
+      if (d > duelState.radius - 26) {
+        const pull = Math.min(1, (d - (duelState.radius - 26)) / 60);
+        f.x -= (dx / d) * pull * 80 * dt;
+        f.y -= (dy / d) * pull * 80 * dt;
       }
-    } else if (!f.onDryRock && d < duelState.radius + 35) {
-      f.vx += (dx / d) * 145 * dt;
-      f.vy += (dy / d) * 145 * dt;
+    } else if (!f.onDryRock && d < duelState.radius + 32) {
+      f.vx += (dx / d) * 120 * dt;
+      f.vy += (dy / d) * 120 * dt;
     }
   }
 

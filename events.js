@@ -842,19 +842,18 @@ function updateEvents(dt) {
         }
       }
 
-      // ALLIED RAID: Predators, Fighters & Viewer fish rally to attack Boss / Chest / Mimic!
+      // ALLIED RAID: ai.js handles smooth 'raid' steering & dashes; events.js handles strike hit detection cleanly!
       for (const f of world.fishes) {
         if (f.onDryRock || (a.kind === 'boss' && (f.p.group === 'support' || f.p.group === 'bottom'))) continue;
         const dxF = a.x - f.x, dyF = a.y - f.y, dF = Math.hypot(dxF, dyF) || 1;
-        if (dF > 120 && (f.p.group === 'predator' || f.p.group === 'fighter' || f.ownerName || a.kind === 'mimic')) {
-          const pull = f.p.group === 'predator' ? 235 : (f.p.group === 'fighter' ? 200 : 145);
-          f.vx += (dxF / dF) * pull * dt;
-          f.vy += (dyF / dF) * pull * dt;
-        }
         if (dF < 168 && f.biteCd <= 0) {
           const evoMul = window.getEvoTier ? window.getEvoTier(f.level).dmgMul : 1;
           const dmg = (f.p.group === 'predator' ? 16 : (f.p.group === 'fighter' ? 11 : 7)) * evoMul * (f.isBoss ? 1.7 : 1) * (f.buffTimer > 0 ? 1.35 : 1) * (0.85 + Math.random() * 0.3);
           f.biteCd = 0.85 + Math.random() * 0.45;
+          playEat(f);
+          // Natural recoil bounce after striking Boss so allied fish swoop in & out dynamically!
+          f.vx -= (dxF / dF) * 145;
+          f.vy -= (dyF / dF) * 95;
           const credit = f.ownerName || f.p.vi;
           window.grantFishExp?.(f, Math.round(dmg * 1.15));
           world.biteEffects.push({ x: a.x + (f.x - a.x) * 0.45, y: a.y + (f.y - a.y) * 0.45, ang: Math.atan2(dyF, dxF), scale: 0.9, life: 0.28, maxLife: 0.28, isKill: false });
@@ -1199,41 +1198,28 @@ function renderEventsFront(ctx) {
   }
   ctx.restore();
 
-  // 3. Lightning bolts
+  // 3. Lightning bolts (fast multi-stroke glow — ZERO shadowBlur software stalls!)
   for (const b of eventState.bolts) {
     const a = clamp(b.life / b.maxLife, 0, 1);
     ctx.save();
-    ctx.globalAlpha = a;
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 9 * a;
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 24;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath();
     b.pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-    ctx.stroke();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3.5 * a;
-    ctx.stroke();
+    ctx.globalAlpha = a * 0.28; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 22 * a; ctx.stroke();
+    ctx.globalAlpha = a * 0.78; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 9 * a; ctx.stroke();
+    ctx.globalAlpha = a;        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.2 * a; ctx.stroke();
     ctx.restore();
   }
 
-  // 3b. Viewer Like / Chat Raid energy beams
+  // 3b. Viewer Like / Chat Raid energy beams (fast multi-stroke glow — ZERO shadowBlur!)
   for (const bm of eventState.beams) {
     const a = clamp(bm.life / bm.maxLife, 0, 1);
     ctx.save();
-    ctx.globalAlpha = a;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = bm.color;
-    ctx.lineWidth = 10 * a;
-    ctx.shadowColor = bm.color;
-    ctx.shadowBlur = 18;
-    ctx.beginPath();
-    ctx.moveTo(bm.x0, bm.y0);
-    ctx.lineTo(bm.x1, bm.y1);
-    ctx.stroke();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3.2 * a;
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bm.x0, bm.y0); ctx.lineTo(bm.x1, bm.y1);
+    ctx.globalAlpha = a * 0.28; ctx.strokeStyle = bm.color; ctx.lineWidth = 20 * a; ctx.stroke();
+    ctx.globalAlpha = a * 0.85; ctx.strokeStyle = bm.color; ctx.lineWidth = 9 * a; ctx.stroke();
+    ctx.globalAlpha = a;        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * a; ctx.stroke();
     ctx.restore();
   }
 

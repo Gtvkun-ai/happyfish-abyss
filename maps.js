@@ -195,11 +195,12 @@ function relocateFish(f) {
 }
 
 function routeFish(f, x, y) {
-  const r = fishRadius(f), goal = nearestFree(x, y, r);
-  if (lineClear(f.x, f.y, goal.x, goal.y, r)) { f.nav = null; return goal; }
-  if (f.nav && world.timeSec < f.nav.until && Math.hypot(f.nav.goal.x - goal.x, f.nav.goal.y - goal.y) < 48) {
-    if (Math.hypot(f.x - f.nav.x, f.y - f.nav.y) > 14 && lineClear(f.x, f.y, f.nav.x, f.nav.y, r)) return f.nav;
+  const r = fishRadius(f);
+  if (f.nav && world.timeSec < f.nav.until && Math.hypot(f.nav.goal.x - x, f.nav.goal.y - y) < 76) {
+    if (Math.hypot(f.x - f.nav.x, f.y - f.nav.y) > 16 && lineClear(f.x, f.y, f.nav.x, f.nav.y, r)) return f.nav;
   }
+  const goal = nearestFree(x, y, r);
+  if (lineClear(f.x, f.y, goal.x, goal.y, r)) { f.nav = null; return goal; }
   const nodes = [{ x: f.x, y: f.y }, goal];
   for (const c of world.colliders) {
     if (c.maxRadius !== null && r <= c.maxRadius) continue;

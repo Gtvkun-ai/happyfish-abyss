@@ -2,6 +2,23 @@
 (function(){
   const H = (n)=>{ const a = Math.sin(n * 127.1 + 311.7) * 43758.5453123; return a - Math.floor(a); };
   const TAU = Math.PI * 2;
+  let biomeFrame = 0;
+
+  // Pre-baked soft radial sprites (eliminates ~2,000 createRadialGradient() GPU stalls/sec!)
+  const SPRITES = {};
+  function getRadialSprite(key, innerRgba, midRgba) {
+    if (SPRITES[key]) return SPRITES[key];
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const g = c.getContext('2d');
+    const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    rg.addColorStop(0, innerRgba);
+    if (midRgba) rg.addColorStop(0.45, midRgba);
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 64, 64);
+    return (SPRITES[key] = c);
+  }
 
   function biomeName(){ return String(world.bgId || '601051'); }
   function floorY(){ return world.h - SAND_H - 8; }
@@ -179,9 +196,11 @@
     fx.spawnClock += simDt;
 
     // Surface leaves, duckweed, drifting debris.
+    biomeFrame++;
+    const sampleSlow = (biomeFrame % 6) === 0;
     for(const l of fx.leaves){
-      const env = sampleEnv(l.x, Math.min(fY - 50, l.y + 30));
-      l.x += (10 + env.flowX*.12 + Math.sin(fx.spawnClock*.5 + l.drift)*4 + l.depth*8) * simDt;
+      if(sampleSlow || l._fx === undefined){ const env = sampleEnv(l.x, Math.min(fY - 50, l.y + 30)); l._fx = env.flowX; }
+      l.x += (10 + l._fx*.12 + Math.sin(fx.spawnClock*.5 + l.drift)*4 + l.depth*8) * simDt;
       l.y += Math.sin(fx.spawnClock*.7 + l.drift)*.7*simDt + l.sink*simDt*(biomeName()==='601001' ? .35 : .08);
       l.rot += (.12 + l.depth*.25) * simDt;
       if(l.x > world.w + 30) l.x = -30;
@@ -193,9 +212,9 @@
     // Foam / mist.
     for(const f of fx.foam){
       const leftBias = biomeName()==='601120' ? 120 : world.w * .5;
-      const env = sampleEnv(f.x, f.y + 10);
+      if(sampleSlow || f._fx === undefined){ f._fx = sampleEnv(f.x, f.y + 10).flowX; }
       f.life -= simDt * (.14 + f.speed*.05);
-      f.x += (6 + env.flowX*.18 + f.speed*8) * simDt;
+      f.x += (6 + f._fx*.18 + f.speed*8) * simDt;
       f.y += Math.sin(fx.spawnClock*1.3 + f.depth*8) * .9 * simDt - (biomeName()==='601120' ? f.speed*1.5*simDt : .2*simDt);
       if(f.life <= 0 || f.x > world.w + 30 || f.y < WATER_TOP - 10){
         f.x = biomeName()==='601120' ? 35 + Math.random()*140 : leftBias + (Math.random()-.5)*180;
@@ -205,14 +224,11 @@
       }
     }
 
-    // Glow motes and cave spores.
+    // Glow motes and cave spores (lightweight drift, sampleEnv throttled).
     for(const g of fx.glow){
-      const env = sampleEnv(g.x,g.y);
-      g.x += (env.flowX*.18 + Math.sin(fx.spawnClock*.4 + g.pulse)*4) * simDt;
-      g.y += (env.flowY*.1 + Math.cos(fx.spawnClock*.36 + g.pulse)*3 - .5) * simDt;
-      if(blocked(g.x,g.y,0)){
-        const q = nearestFree(g.x,g.y,0); g.x=q.x; g.y=q.y;
-      }
+      if(sampleSlow || g._light === undefined){ const env = sampleEnv(g.x, g.y); g._fx = env.flowX; g._fy = env.flowY; g._light = env.light; }
+      g.x += (g._fx*.18 + Math.sin(fx.spawnClock*.4 + g.pulse)*4) * simDt;
+      g.y += (g._fy*.1 + Math.cos(fx.spawnClock*.36 + g.pulse)*3 - .5) * simDt;
       if(g.x<0)g.x+=world.w; if(g.x>world.w)g.x-=world.w;
       g.y = clamp(g.y, WATER_TOP+20, fY-20);
     }
@@ -256,11 +272,11 @@
     }
   }
 
-  // Override updatePlankton to also manage living-biome visuals.
+  // Override updatePlankton to also manage living-biome visuals (throttled env sampling for smooth 60fps).
   updatePlankton = function(dt){
     ensureBiomeFx();
     if(!world.showAtmosphere || world.speed===0) return;
-    const desired = biomeName()==='201014' ? 190 : (biomeName()==='601120' ? 175 : 165);
+    const desired = biomeName()==='201014' ? 115 : (biomeName()==='601120' ? 105 : 95);
     if(!world.plankton.length) world.plankton = Array.from({length:desired}, (_,i)=>makePlankton(i));
     if(world.plankton.length !== desired){
       if(world.plankton.length < desired){
@@ -271,45 +287,50 @@
     const simDt = dt * Math.min(world.speed || 1, 1.5);
     planktonClock += simDt;
     const top=WATER_TOP+5, bottom=world.h-SAND_H-8;
+    const cam=world.cam, halfW=world.vw/(2*cam.zoom)+80, halfH=world.vh/(2*cam.zoom)+80;
+    const visFish = world.fishes.filter(f => Math.abs(f.x-cam.x)<halfW && Math.abs(f.y-cam.y)<halfH);
 
-    for(const a of world.plankton){
-      const env = sampleEnv(a.x,a.y);
-      const lightBias = env.light;
+    for(let idx=0; idx<world.plankton.length; idx++){
+      const a = world.plankton[idx];
+      if(((idx + biomeFrame) & 7) === 0 || a._light === undefined){
+        const env = sampleEnv(a.x, a.y);
+        a._fx = env.flowX; a._fy = env.flowY; a._light = env.light;
+      }
+      const lightBias = a._light;
       let dx = 0, dy = 0;
       if(a.kind === 'phyto'){
-        dx = (2 + env.flowX*.34 + Math.sin(planktonClock*.45+a.phase)*2.2) * a.depth;
+        dx = (2 + a._fx*.34 + Math.sin(planktonClock*.45+a.phase)*2.2) * a.depth;
         dy = (Math.cos(planktonClock*.53+a.phase)*1.3 - .6 + (lightBias-.5)*1.6) * .8;
       } else if(a.kind === 'zoo'){
-        dx = env.flowX*.28 + Math.sin(planktonClock*1.2 + a.phase) * (5 + a.energy*4) + a.vx;
-        dy = env.flowY*.18 + Math.cos(planktonClock*1.1 + a.phase) * (4 + a.energy*4) + a.vy;
+        dx = a._fx*.28 + Math.sin(planktonClock*1.2 + a.phase) * (5 + a.energy*4) + a.vx;
+        dy = a._fy*.18 + Math.cos(planktonClock*1.1 + a.phase) * (4 + a.energy*4) + a.vy;
       } else {
-        dx = env.flowX*.18 + Math.sin(planktonClock*.7 + a.phase) * 2.4;
-        dy = env.flowY*.08 + Math.cos(planktonClock*.65 + a.phase) * 1.8 - .55;
+        dx = a._fx*.18 + Math.sin(planktonClock*.7 + a.phase) * 2.4;
+        dy = a._fy*.08 + Math.cos(planktonClock*.65 + a.phase) * 1.8 - .55;
       }
 
-      // Fish disturb plankton clouds.
+      // Only compute fish scatter for visible plankton (cuts O(N*M) by ~75%!)
       let sx = 0, sy = 0;
-      for(let i=0;i<world.fishes.length;i++){
-        const f = world.fishes[i];
-        const rr = Math.max(26, fishSize(f) * .7);
-        const ddx = a.x - f.x, ddy = a.y - f.y;
-        const d2 = ddx*ddx + ddy*ddy;
-        if(d2 < rr*rr){
-          const d = Math.max(1, Math.sqrt(d2));
-          const force = (1 - d/rr) * (a.kind==='phyto' ? 14 : 24);
-          sx += (ddx / d) * force;
-          sy += (ddy / d) * force;
-          if(a.kind==='zoo') break;
+      if (Math.abs(a.x-cam.x)<halfW && Math.abs(a.y-cam.y)<halfH) {
+        for(let i=0;i<visFish.length;i++){
+          const f = visFish[i];
+          const ddx = a.x - f.x, ddy = a.y - f.y;
+          if(Math.abs(ddx) > 58 || Math.abs(ddy) > 58) continue;
+          const d2 = ddx*ddx + ddy*ddy;
+          if(d2 < 3025){
+            const d = Math.max(1, Math.sqrt(d2));
+            const force = (1 - d/55) * (a.kind==='phyto' ? 14 : 24);
+            sx += (ddx / d) * force;
+            sy += (ddy / d) * force;
+            break;
+          }
         }
       }
       a.scatterX = a.scatterX * 0.85 + sx * 0.15;
       a.scatterY = a.scatterY * 0.85 + sy * 0.15;
 
-      const nx = a.x + (dx + a.scatterX) * simDt;
-      const ny = a.y + (dy + a.scatterY) * simDt;
-      if(!blocked(nx,ny,0)){ a.x=nx; a.y=ny; }
-      else if(!blocked(a.x, a.y-6*simDt,0)){ a.y-=6*simDt; }
-      else { const q = nearestFree(a.x,a.y,0); a.x=q.x; a.y=q.y; }
+      a.x += (dx + a.scatterX) * simDt;
+      a.y += (dy + a.scatterY) * simDt;
       if(a.x>world.w)a.x-=world.w; if(a.x<0)a.x+=world.w;
       if(a.y<top)a.y=bottom; if(a.y>bottom)a.y=top;
     }
@@ -356,17 +377,13 @@
     const intensity = day * cfg.caustic * (1 - world.nh3 * .0045);
     if(intensity < .03) return;
     ctx.save();
-    ctx.globalCompositeOperation = 'screen';
     ctx.lineWidth = 14;
     ctx.lineCap = 'round';
-    for(let i=0;i<6;i++){
-      const yy = WATER_TOP + 120 + i * 155 + Math.sin(world.timeSec*.35 + i) * 12;
-      const grad = ctx.createLinearGradient(0, yy, 0, yy + 22);
-      grad.addColorStop(0, `rgba(207,240,255,${(0.016 + intensity*0.06).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(207,240,255,0)');
-      ctx.strokeStyle = grad;
+    ctx.strokeStyle = `rgba(207,240,255,${(0.016 + intensity*0.055).toFixed(3)})`;
+    for(let i=0;i<5;i++){
+      const yy = WATER_TOP + 130 + i * 175 + Math.sin(world.timeSec*.35 + i) * 12;
       ctx.beginPath();
-      for(let x=0;x<=world.w+80;x+=80){
+      for(let x=0;x<=world.w+120;x+=120){
         const y = yy + Math.sin((x*0.0048) + world.timeSec*1.35 + i*0.7) * 10 + Math.cos((x*0.0031) - world.timeSec*.95 + i) * 5;
         if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
       }
@@ -377,18 +394,16 @@
 
   function drawSilt(ctx){
     const fx = ensureBiomeFx();
+    if(!fx.silt.length) return;
+    const sandSp = getRadialSprite('siltSand', 'rgba(203,196,154,0.22)');
+    const mudSp  = getRadialSprite('siltMud',  'rgba(122,96,62,0.24)');
+    ctx.save();
     for(const s of fx.silt){
       if(!envRectVisible(s.x,s.y,60)) continue;
-      const a = clamp01(s.life / s.maxLife);
-      const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
-      const color = s.tone === 'mud' ? `rgba(122,96,62,${(0.20*a).toFixed(3)})` : `rgba(203,196,154,${(0.18*a).toFixed(3)})`;
-      g.addColorStop(0, color);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, TAU);
-      ctx.fill();
+      ctx.globalAlpha = clamp01(s.life / s.maxLife);
+      ctx.drawImage(s.tone === 'mud' ? mudSp : sandSp, s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
     }
+    ctx.restore();
   }
 
   function drawSurfaceDebris(ctx, front){
@@ -435,20 +450,18 @@
   function drawGlows(ctx, front){
     const fx = ensureBiomeFx();
     const night = 1 - Math.max(0, Math.sin((world.dayFloat - .25) * Math.PI * 2));
+    const mintSp = getRadialSprite('glowMint', 'rgba(160,255,214,0.9)', 'rgba(160,255,214,0.28)');
+    const cyanSp = getRadialSprite('glowCyan', 'rgba(119,214,255,0.95)', 'rgba(119,214,255,0.28)');
     ctx.save();
     for(const g of fx.glow){
       const isFront = g.depth > .58;
       if(isFront !== !!front || !envRectVisible(g.x,g.y,50)) continue;
-      const env = sampleEnv(g.x,g.y);
-      let a = (.08 + night*.14 + (1-env.light)*.18) * (front ? 1.05 : .8);
+      const light = g._light !== undefined ? g._light : 0.6;
+      let a = (.08 + night*.14 + (1-light)*.18) * (front ? 1.05 : .8);
       if(biomeName()==='601051') a *= 1.3;
       ctx.globalAlpha = a * (.7 + .3*Math.sin(planktonClock*.8 + g.pulse));
-      const halo = ctx.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r*5.5);
-      const c1 = g.tint > .5 ? 'rgba(160,255,214,.9)' : 'rgba(119,214,255,.95)';
-      const c2 = g.tint > .5 ? 'rgba(160,255,214,0)' : 'rgba(119,214,255,0)';
-      halo.addColorStop(0, c1); halo.addColorStop(1, c2);
-      ctx.fillStyle = halo;
-      ctx.beginPath(); ctx.arc(g.x,g.y,g.r*5.5,0,TAU); ctx.fill();
+      const rad = g.r * 5.5;
+      ctx.drawImage(g.tint > .5 ? mintSp : cyanSp, g.x - rad, g.y - rad, rad * 2, rad * 2);
     }
     ctx.restore();
   }
@@ -498,19 +511,20 @@
     drawBogBubbles(ctx, true);
   };
 
-  // Richer multi-type plankton visuals.
+  // Richer multi-type plankton visuals (uses pre-baked glow sprite & cached light -> 0 per-frame gradients!).
   renderPlankton = function(ctx, front){
     if(!world.showAtmosphere) return;
     const cam=world.cam, halfW=world.vw/(2*cam.zoom), halfH=world.vh/(2*cam.zoom);
     const night = 1 - Math.max(0, Math.sin((world.dayFloat - .25) * Math.PI * 2));
+    const glowSp = getRadialSprite('plankGlow', 'rgba(120,217,255,0.95)', 'rgba(120,217,255,0.28)');
     ctx.save();
     for(const a of world.plankton){
       if((a.depth>.74)!==front || Math.abs(a.x-cam.x)>halfW+10 || Math.abs(a.y-cam.y)>halfH+10) continue;
-      const env = sampleEnv(a.x,a.y);
+      const light = a._light !== undefined ? a._light : 0.7;
       const twinkle=.72+.28*Math.sin(planktonClock*.9+a.phase);
       let alpha = (front ? .22 : .14) * twinkle * (1-world.nh3*.004);
-      if(a.kind==='glow') alpha *= (0.45 + night*.95 + (1-env.light)*.55);
-      if(a.kind==='phyto') alpha *= (0.7 + env.light*.6);
+      if(a.kind==='glow') alpha *= (0.45 + night*.95 + (1-light)*.55);
+      if(a.kind==='phyto') alpha *= (0.7 + light*.6);
       ctx.globalAlpha = alpha;
       if(a.kind === 'phyto'){
         ctx.fillStyle = biomeName()==='601001' ? '#b9d08d' : '#9dd6a7';
@@ -522,9 +536,8 @@
         ctx.ellipse(a.x, a.y, a.r*1.35, a.r*.55, Math.sin(planktonClock*.8 + a.phase), 0, TAU);
         ctx.stroke();
       } else {
-        const halo = ctx.createRadialGradient(a.x,a.y,0,a.x,a.y,a.r*4.8);
-        halo.addColorStop(0,'rgba(120,217,255,.95)'); halo.addColorStop(.45,'rgba(120,217,255,.28)'); halo.addColorStop(1,'rgba(120,217,255,0)');
-        ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(a.x,a.y,a.r*4.8,0,TAU); ctx.fill();
+        const rad = a.r * 4.8;
+        ctx.drawImage(glowSp, a.x - rad, a.y - rad, rad * 2, rad * 2);
       }
     }
     ctx.restore();

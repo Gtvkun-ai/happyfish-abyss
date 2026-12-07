@@ -406,7 +406,8 @@
   function getEvoTier(lv) { return EVO_TIERS[clamp((lv || 1) - 1, 0, EVO_TIERS.length - 1)]; }
   function grantFishExp(f, amount, silent = false) {
     if (!f || !amount || amount <= 0) return;
-    f.exp = (f.exp || 0) + amount;
+    const mult = window.getEventExpMultiplier ? window.getEventExpMultiplier() : 1;
+    f.exp = (f.exp || 0) + amount * mult;
     let lv = f.level || 1;
     while (lv < EVO_TIERS.length && f.exp >= EVO_TIERS[lv].exp) {
       lv++;
@@ -799,6 +800,7 @@
       ${(() => { const t = getEvoTier(f.level); const nt = EVO_TIERS[f.level || 1]; const pct = nt ? clamp(((f.exp||0)-t.exp)/Math.max(1,nt.exp-t.exp)*100,0,100) : 100; return `<div class="stat-row"><span>Lv.${f.level||1}</span><div class="stat-bar"><div style="width:${pct}%;background:${t.color||'#38bdf8'}"></div></div><span>${nt?`${Math.floor(f.exp||0)}/${nt.exp}`:'MAX'}</span></div>`; })()}
       <div style="font-size:11px;color:#7dd3fc">Ý định: <b>${INTENT[f.intent]||''} ${INTENT_LABEL[f.intent]||f.intent}</b> · Dòng #${f.lineage}</div>
       <div style="font-size:11px;color:#7dd3fc">📍 ${local.zone} · ${local.temp.toFixed(1)}°C · O₂ ${Math.round(local.o2)}% · Sáng ${Math.round(local.light*100)}%</div>
+      ${everydayInfo(f)?`<div style="font-size:11px;color:#a7f3d0">Đời sống: ${everydayInfo(f)}</div>`:''}
       <div style="font-size:11px;color:#e879f9">Tính cách: <b>${describeTemperament(f.genes.aggressionOffset)}</b></div>
       <div style="font-size:11px;color:#93c5fd">Thiên phú gen: Cỡ <b>${Math.round(f.genes.sizeGene*100)}%</b> · Tốc <b>${Math.round(f.genes.speedGene*100)}%</b> · Kháng <b>${Math.round(f.genes.immuneGene*100)}%</b></div>
       <div style="font-size:11px;color:#cbd5e1">Trạng thái: <b>${stateTags}</b> · Hạ: <b>${f.kills}</b> · Tuổi: <b>${Math.floor(f.age)}s</b></div>
@@ -1032,7 +1034,7 @@
   window.setBgTheme = (id) => {
     if(!MAPS[id] || world.bgId===id) return;
     soundEffect('map'); world.bgId = id;document.getElementById('bgSelect').value=id;
-    world.kelps=[]; buildEnvironmentGeometry();
+    world.kelps=[]; buildEnvironmentGeometry(); resetEveryday(true);
     for(const e of world.eggs) Object.assign(e, nurserySpot(e.x));
     world.plankton=[]; world.hatchRipples=[];
     for(const f of world.fishes){f.onDryRock=false;f.nav=null;relocateFish(f);f.tx=f.x;f.ty=f.y;f.skel.x=f.x;f.skel.y=-f.y;f.skel.updateWorldTransform();}
@@ -1042,7 +1044,7 @@
   };
   window.clearTank = () => {
     soundEffect('ui');
-    world.fishes = [];
+    world.fishes = []; resetEveryday();
     world.eggs = []; world.hatchRipples = [];
     world.pellets = [];
     world.corpses = [];

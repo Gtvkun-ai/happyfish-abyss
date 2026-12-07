@@ -90,6 +90,8 @@ function renderBackground() {
     bg.restore();
   }
 
+  window.renderBiomeBack?.(bg);
+
   // 4. Animated water surface wave across wide world
   bg.strokeStyle = 'rgba(186, 230, 253, 0.36)';
   bg.lineWidth = 2;
@@ -183,6 +185,7 @@ function renderOverlayFX() {
   applyCamera2D(fx);
 
   renderTerrainFront();
+  window.renderBiomeFront?.(fx);
   renderPlankton(fx,true);
 
   // Shockwaves

@@ -354,6 +354,10 @@ function spawnViewerFish(groupKey, owner, opts = {}) {
     world.shockwaves.push({ x: fish.x, y: fish.y, r: 14, maxR: 120, life: 0.6, maxLife: 0.6, color: 'rgba(251, 191, 36, 0.95)' });
     world.shake = Math.min(8, world.shake + 5);
   } else if (!isRevive) {
+    if (world.eventState?.active === 'golden_rush') {
+      window.grantFishExp?.(fish, 26, true); // x3 during golden_rush => 78 EXP -> instant Lv.2!
+      addPopup(fish.x, fish.y - 48, '🐉 GIỜ VÀNG Lv.2!', '#fde047');
+    }
     world.shockwaves.push({ x: fish.x, y: fish.y, r: 10, maxR: 62, life: 0.42, maxLife: 0.42, color: 'rgba(56, 189, 248, 0.85)' });
   }
 
@@ -685,8 +689,8 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     liveState.totalLikes += inc;
     liveState.likeBuffer += inc;
 
-    // During Boss Kraken Raid, every Like burst fires a pink-gold Heart Energy Beam into the Boss!
-    if (world.eventState?.active === 'boss_kraken' && window.fireViewerBossAttack) {
+    // During any Raid Boss or Treasure Mimic event, every Like burst fires a pink-gold Heart Energy Beam!
+    if (window.isRaidEvent?.() && window.fireViewerBossAttack) {
       const now = performance.now() / 1000;
       if (now - liveState.lastLikeBeamAt >= 0.22) {
         liveState.lastLikeBeamAt = now;
@@ -719,10 +723,10 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     if (!isBuff && !isAtk && !isHeal) return;
     liveState.chatCd.set(ownerKey, nowSec);
 
-    if (isAtk && world.eventState?.active === 'boss_kraken' && window.fireViewerBossAttack) {
+    if (isAtk && window.isRaidEvent?.() && window.fireViewerBossAttack) {
       window.fireViewerBossAttack(owner, 15, 'chat');
       const own = buffViewerOwnedFish(owner, 14, 0.15, 7);
-      pushLiveToast('⚡', `<b>${owner}</b> chat <b>!danh</b> bắn tia năng lượng vào Boss Kraken!`, 'warn');
+      pushLiveToast('⚡', `<b>${owner}</b> chat <b>!danh</b> bắn tia năng lượng vào mục tiêu Raid!`, 'warn');
       if (own && liveState.director) setDirectorSpotlight(own, 3.0, 2, 1.02);
     } else if (isBuff || isAtk) {
       const own = buffViewerOwnedFish(owner, 15, 0.22, 8);
@@ -822,6 +826,9 @@ function updateLiveDirector(rawDt) {
       );
       if (dramatic && (d.holdLeft <= 0 || d.priority < 2)) {
         setDirectorSpotlight(dramatic, 5.2, 2, 1.20);
+      } else if (d.holdLeft <= 0 && world.everyday?.enabled && world.fishes.some(f=>['play','guard','surf','eggRaid'].includes(f.intent)) && Math.random()<.55) {
+        const moment = world.fishes.find(f=>['guard','eggRaid'].includes(f.intent)) || world.fishes.find(f=>['play','surf'].includes(f.intent));
+        setDirectorSpotlight(moment, 5.0, 1, 1.09);
       } else if (d.holdLeft <= 0) {
         // Priority 1 / 0: Alternate between Top King / Viewer fish, densest cluster, and full-height ocean panorama!
         d.scenicPhase = (d.scenicPhase + 1) % 4;
@@ -1317,7 +1324,19 @@ window.onLiveWorldEvent = (key, def, caller) => {
   const toastKind = def.kind === 'boss' ? 'boss' : (def.kind === 'blessing' ? 'good' : 'kill');
   pushLiveToast(def.title.split(' ')[0], `${caller ? `<b>${caller}</b> triệu hồi ` : ''}<b>${def.title}</b>!`, toastKind);
   if (key === 'boss_kraken') {
-    LiveVoice.speak(`Báo động đỏ! ${spCaller}Quái vật Boss Kraken Vực Sâu đã xuất hiện! Toàn bộ cá của cả nhà mau hợp lực đánh Boss nhận kho báu!`, 4, true);
+    LiveVoice.speak(`Báo động đỏ! ${spCaller}Quái vật Boss Kraken Vực Sâu đã xuất hiện! Cả nhà thả tim và chat đánh để hạ Boss nhận kho báu!`, 4, true);
+  } else if (key === 'boss_angler') {
+    LiveVoice.speak(`Tắt đèn rồi cả nhà ơi! ${spCaller}Boss Cá Đèn Lồng Vực Sâu đã xuất hiện trong bóng đêm! Mau thả tim bắn hạ nó đi!`, 4, true);
+  } else if (key === 'boss_shark') {
+    LiveVoice.speak(`Khẩn cấp! ${spCaller}Boss Cá Mập Hổ Vực Sâu đang lao xé nước cực nhanh! Toàn bể hợp lực cản đầu và thả tim ngay!`, 4, true);
+  } else if (key === 'treasure_mimic') {
+    LiveVoice.speak(`Rương Kho Báu Hoàng Kim vừa trồi lên đáy biển! Cả nhà mau thả tim đập rương xem là kho báu thật hay quái rương Mimic nhé!`, 4, true);
+  } else if (key === 'blood_moon') {
+    LiveVoice.speak(`Đêm Trăng Máu đã giáng xuống! Toàn bộ cá bật cuồng chiến hút máu quyết đấu giành ngôi Vua Bể!`, 4, true);
+  } else if (key === 'siren_song') {
+    LiveVoice.speak(`Hải Yêu Siren vừa cất tiếng hát mê hoặc! Toàn bể ngừng đánh nhau, chữa sạch bệnh và sinh sản hàng loạt!`, 3, true);
+  } else if (key === 'golden_rush') {
+    LiveVoice.speak(`Giờ Vàng Rồng Phú Quý đến rồi! Nhân ba kinh nghiệm toàn bể, ai thả quà lúc này cá lên thẳng cấp hai ngay lập tức!`, 4, true);
   } else if (key === 'lightning_storm') {
     LiveVoice.speak(`Cẩn thận! ${spCaller}Bão sét Lôi Đình! Rồng Lôi đang giáng sấm chớp xuống bể!`, 3, true);
   } else if (key === 'deep_freeze') {
@@ -1333,9 +1352,9 @@ window.onLiveWorldEvent = (key, def, caller) => {
   }
 };
 
-window.onLiveBossVictory = (mvpName, dmg) => {
-  pushLiveToast('🏆', `<b>HẠ GỤC BOSS KRAKEN!</b> MVP: <b>${mvpName}</b> (${dmg} sát thương)!`, 'boss');
-  LiveVoice.speak(`Chúc mừng cả nhà đã hạ gục Boss Kraken Vực Sâu! Vinh danh M V P ${String(mvpName).replace(/^@/, '')} dẫn đầu sát thương! Toàn bể nhận mưa thịt kho báu!`, 4, true);
+window.onLiveBossVictory = (mvpName, dmg, title = 'Boss Vực Sâu') => {
+  pushLiveToast('🏆', `<b>HOÀN THÀNH ${title.toUpperCase()}!</b> MVP: <b>${mvpName}</b> (${dmg} sát thương)!`, 'boss');
+  LiveVoice.speak(`Chúc mừng cả nhà đã chinh phục ${title}! Vinh danh M V P ${String(mvpName).replace(/^@/, '')} dẫn đầu sát thương! Toàn bể nhận mưa thịt kho báu!`, 4, true);
 };
 
 // Support clean OBS Browser Source launch via ?live=1 (pure clean feed, auto-connect TikFinity!)

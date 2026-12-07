@@ -28,7 +28,7 @@ function updateNursery(dt){
     if(e.health<=0){
       world.eggs.splice(i,1);
       if(!world.fishes.some(f=>f.lineage===e.parent.lineage)&&!world.eggs.some(a=>a.parent.lineage===e.parent.lineage)){const l=world.lineages.get(e.parent.lineage);if(l)l.ended=world.timeSec;}
-      addLog('Một trứng không nở do chất lượng nước kém.','env');continue;
+      if(!e.raidDamage || e.raidDamage<60)addLog('Một trứng không nở do điều kiện ấp kém.','env');continue;
     }
     e.progress+=dt*clamp((env.temp-12)/11,.35,1.25)*(env.o2<25?.35:1);
     if(e.progress<e.duration)continue;

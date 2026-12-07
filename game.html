@@ -390,15 +390,21 @@
 </div>
             <div class="menu-title">Bể &amp; kịch bản</div>
             <div class="menu-grid"><select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;font-weight:600;cursor:pointer;"></select><button onclick="loadBalancedPreset()" style="border-color:#10b981">🌿 Bể Cân Bằng</button><button onclick="loadChaosPreset()" style="border-color:#f43f5e">⚔️ Hỗn Chiến</button><button onclick="triggerNextDisaster()" style="border-color:#f59e0b" title="Kích hoạt ngay 1 sự kiện ngẫu nhiên">⚡ Event Ngẫu Nhiên</button><button onclick="clearTank()" class="danger">🧹 Xoá Bể</button></div>
-            <div class="menu-title">🌟 Sự kiện &amp; Đại hoạ (Test)</div>
+            <div class="menu-title">🌟 Sự kiện &amp; Đại hoạ (13 Event Test)</div>
             <div class="menu-grid">
               <button onclick="triggerEvent('boss_kraken')" style="border-color:#f43f5e;color:#fda4af">🐙 Boss Kraken</button>
+              <button onclick="triggerEvent('boss_angler')" style="border-color:#a3e635;color:#d9f99d">🏮 Boss Đèn Lồng</button>
+              <button onclick="triggerEvent('boss_shark')" style="border-color:#38bdf8;color:#bae6fd">🦈 Boss Cá Mập</button>
+              <button onclick="triggerEvent('treasure_mimic')" style="border-color:#fbbf24;color:#fde68a">📦 Rương Mimic</button>
+              <button onclick="triggerEvent('blood_moon')" style="border-color:#ef4444;color:#fca5a5">🩸 Trăng Máu PvP</button>
               <button onclick="triggerEvent('lightning_storm')" style="border-color:#facc15;color:#fef08a">⚡ Bão Sét Rồng</button>
               <button onclick="triggerEvent('deep_freeze')" style="border-color:#38bdf8;color:#bae6fd">❄️ Kỷ Băng Hà</button>
               <button onclick="triggerEvent('volcano_eruption')" style="border-color:#fb923c;color:#fed7aa">🌋 Núi Lửa Rồng</button>
               <button onclick="triggerEvent('whirlpool')" style="border-color:#22d3ee;color:#a5f3fc">🌀 Xoáy Nước</button>
+              <button onclick="triggerEvent('siren_song')" style="border-color:#2dd4bf;color:#99f6e4">🧜‍♀️ Hát Siren</button>
+              <button onclick="triggerEvent('golden_rush')" style="border-color:#fde047;color:#fef08a">🐉 Rồng Vàng x3</button>
               <button onclick="triggerEvent('biolum_night')" style="border-color:#a855f7;color:#e9d5ff">✨ Đêm Phát Quang</button>
-              <button onclick="triggerEvent('whale_fall')" style="border-color:#34d399;color:#a7f3d0">🐋 Đại Tiệc Cá Voi</button>
+              <button onclick="triggerEvent('whale_fall')" style="border-color:#34d399;color:#a7f3d0">🐋 Tiệc Cá Voi</button>
               <button onclick="stopActiveEvent()" class="danger">⏹️ Dừng Event</button>
             </div>
             <div class="menu-title">Quan sát &amp; kiểm thử</div>
@@ -529,13 +535,19 @@
     <button onclick="simulateTikTok('boss')">🎩 99xu · Boss Vàng</button>
     <button onclick="simulateTikTok('world')" style="grid-column:1/-1">🕶️ 199xu · Đổi Map + Cặp Cá Hồi Vàng</button>
   </div>
-  <div class="menu-title">🌟 Kích hoạt Sự Kiện &amp; Boss Raid</div>
+  <div class="menu-title">🌟 Kích hoạt 13 Sự Kiện &amp; 3 Boss Raid</div>
   <div class="lhp-grid">
     <button onclick="triggerEvent('boss_kraken')" style="border-color:#f43f5e;color:#fda4af">🐙 Boss Kraken</button>
+    <button onclick="triggerEvent('boss_angler')" style="border-color:#a3e635;color:#d9f99d">🏮 Boss Đèn Lồng</button>
+    <button onclick="triggerEvent('boss_shark')" style="border-color:#38bdf8;color:#bae6fd">🦈 Boss Cá Mập</button>
+    <button onclick="triggerEvent('treasure_mimic')" style="border-color:#fbbf24;color:#fde68a">📦 Rương Mimic</button>
+    <button onclick="triggerEvent('blood_moon')" style="border-color:#ef4444;color:#fca5a5">🩸 Trăng Máu PvP</button>
     <button onclick="triggerEvent('lightning_storm')" style="border-color:#facc15;color:#fef08a">⚡ Bão Sét Rồng</button>
     <button onclick="triggerEvent('deep_freeze')" style="border-color:#38bdf8;color:#bae6fd">❄️ Kỷ Băng Hà</button>
     <button onclick="triggerEvent('volcano_eruption')" style="border-color:#fb923c;color:#fed7aa">🌋 Núi Lửa Rồng</button>
     <button onclick="triggerEvent('whirlpool')" style="border-color:#22d3ee;color:#a5f3fc">🌀 Xoáy Nước</button>
+    <button onclick="triggerEvent('siren_song')" style="border-color:#2dd4bf;color:#99f6e4">🧜‍♀️ Hát Siren</button>
+    <button onclick="triggerEvent('golden_rush')" style="border-color:#fde047;color:#fef08a">🐉 Rồng Vàng x3</button>
     <button onclick="triggerEvent('biolum_night')" style="border-color:#a855f7;color:#e9d5ff">✨ Đêm Phát Quang</button>
     <button onclick="triggerEvent('whale_fall')" style="border-color:#34d399;color:#a7f3d0">🐋 Tiệc Cá Voi</button>
     <button onclick="stopActiveEvent()" class="danger">⏹️ Dừng Event</button>
@@ -554,6 +566,7 @@
 <script src="ai.js"></script>
 <script src="render.js"></script>
 <script src="life.js"></script>
+<script src="biome.js"></script>
 <script src="events.js"></script>
 <script src="audio_bundle.js"></script>
 <script src="audio.js"></script>

@@ -55,86 +55,155 @@ const liveState = {
 
 // ============================================================================
 // Vietnamese AI Voice MC (Donate Thank-You + Live Ecosystem Commentary)
-// Uses native browser neural voices (e.g. Microsoft HoaiMy / NamMinh on Edge,
-// Google Vietnamese on Chrome) — 100% offline/free, anti-spam priority queue.
+// Strictly Vietnamese only — NEVER falls back to English Hazel/Zira!
+// Tier 1: Browser Vietnamese Neural Voice (Edge HoaiMy / NamMinh, Google vi-VN)
+// Tier 2: Optional local Neural TTS server (http://localhost:21214/tts)
+// Tier 3: Instant Vietnamese <audio> TTS fallback (works in Chrome & OBS!)
 // ============================================================================
 const LiveVoice = (() => {
   const synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
-  let selectedVoiceUri = '';
+  let userPickedUri = '';
   let speaking = false;
+  let activeAudio = null;
   let q = []; // { text, priority }
 
   function listViVoices() {
     if (!synth || !synth.getVoices) return [];
     const all = synth.getVoices() || [];
-    const vi = all.filter(v => /^vi/i.test(v.lang) || /vietnam|hoaimy|namminh/i.test(v.name));
-    // Rank Natural / Neural voices (Edge HoaiMy / NamMinh, Google) first
+    const vi = all.filter(v => /^vi\b|^vi[-_]/i.test(v.lang || '') || /vietnam|hoaimy|namminh/i.test(v.name || ''));
     return vi.sort((a, b) => {
       const score = v => (/natural|online|neural|hoaimy|namminh/i.test(v.name) ? 3 : /google/i.test(v.name) ? 2 : 1);
       return score(b) - score(a);
     });
   }
 
-  function pickVoice() {
+  function pickViVoice() {
     const vi = listViVoices();
-    if (selectedVoiceUri) {
-      const found = (synth?.getVoices() || []).find(v => v.voiceURI === selectedVoiceUri);
+    if (!vi.length) return null;
+    if (userPickedUri) {
+      const found = vi.find(v => v.voiceURI === userPickedUri);
       if (found) return found;
     }
-    return vi[0] || null;
+    return vi[0];
   }
 
   function populateSelect() {
     const sel = document.getElementById('liveVoiceSelect');
-    if (!sel || !synth) return;
+    if (!sel) return;
     const vi = listViVoices();
-    const all = vi.length ? vi : (synth.getVoices() || []).slice(0, 8);
-    if (!all.length) {
-      sel.innerHTML = '<option value="">(Mặc định trình duyệt)</option>';
-      return;
+    const opts = [];
+    for (const v of vi) opts.push(`<option value="web:${v.voiceURI}">🇻🇳 ${v.name}</option>`);
+    opts.push('<option value="gtts">🇻🇳 Giọng Tiếng Việt Online (Chị Google)</option>');
+    opts.push('<option value="local">🎙️ Local AI Server (localhost:21214)</option>');
+    sel.innerHTML = opts.join('');
+    if (userPickedUri === '__gtts__') sel.value = 'gtts';
+    else if (userPickedUri === '__local__') sel.value = 'local';
+    else if (vi.length) {
+      const chosen = pickViVoice();
+      sel.value = 'web:' + chosen.voiceURI;
+    } else {
+      // Chrome on Windows has no local vi-VN SAPI voice -> auto-select Vietnamese online voice (NEVER English Hazel/Zira!)
+      sel.value = 'gtts';
     }
-    sel.innerHTML = all.map(v => `<option value="${v.voiceURI}">${v.name} (${v.lang})</option>`).join('');
-    if (selectedVoiceUri) sel.value = selectedVoiceUri;
-    else { selectedVoiceUri = all[0].voiceURI; sel.value = selectedVoiceUri; }
   }
 
-  function setVoiceUri(uri) {
-    selectedVoiceUri = uri || '';
+  function setVoiceUri(val) {
+    if (val === 'gtts') userPickedUri = '__gtts__';
+    else if (val === 'local') userPickedUri = '__local__';
+    else if (String(val).startsWith('web:')) userPickedUri = val.slice(4);
+    else userPickedUri = '';
     speak('Xin chào cả nhà, MC bể cá đại dương đã sẵn sàng!', 3, true);
   }
 
+  function playAudioUrl(url, onDone) {
+    if (typeof Audio === 'undefined') { onDone(false); return; }
+    try {
+      const a = new Audio();
+      a.crossOrigin = null;
+      a.preload = 'auto';
+      a.volume = 0.95;
+      activeAudio = a;
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        if (activeAudio === a) activeAudio = null;
+        onDone(ok);
+      };
+      a.onended = () => done(true);
+      a.onerror = () => done(false);
+      a.src = url;
+      const p = a.play();
+      if (p && typeof p.catch === 'function') p.catch(() => done(false));
+    } catch (_) {
+      onDone(false);
+    }
+  }
+
+  function speakViaGtts(text, done) {
+    // Split gently at <=175 chars for reliable Vietnamese audio playback
+    const chunks = [];
+    let rest = text;
+    while (rest.length > 175) {
+      let cut = rest.lastIndexOf(' ', 175);
+      if (cut < 60) cut = 175;
+      chunks.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) chunks.push(rest);
+    let idx = 0;
+    const nextChunk = () => {
+      if (!liveState.voiceOn || idx >= chunks.length) { done(); return; }
+      const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${encodeURIComponent(chunks[idx++])}`;
+      playAudioUrl(url, (ok) => { if (ok) nextChunk(); else done(); });
+    };
+    nextChunk();
+  }
+
   function flushNext() {
-    if (!synth || !liveState.voiceOn || !q.length) { speaking = false; return; }
-    // Pick highest priority utterance first
+    if (!liveState.voiceOn || !q.length) { speaking = false; return; }
     q.sort((a, b) => b.priority - a.priority);
     const item = q.shift();
-    try {
-      const u = new SpeechSynthesisUtterance(item.text);
-      const v = pickVoice();
-      if (v) { u.voice = v; u.lang = v.lang || 'vi-VN'; }
-      else u.lang = 'vi-VN';
-      u.rate = 1.08;
-      u.pitch = 1.03;
-      u.volume = 0.95;
-      speaking = true;
-      u.onend = u.onerror = () => { speaking = false; setTimeout(flushNext, 160); };
-      synth.speak(u);
-    } catch (_) {
-      speaking = false;
+    const finish = () => { speaking = false; setTimeout(flushNext, 160); };
+    speaking = true;
+
+    // Mode 1: Local Neural TTS server (explicitly chosen by host)
+    if (userPickedUri === '__local__') {
+      const url = `http://localhost:21214/tts?text=${encodeURIComponent(item.text)}`;
+      playAudioUrl(url, (ok) => { if (ok) finish(); else speakViaGtts(item.text, finish); });
+      return;
     }
+
+    // Mode 2: Native browser Vietnamese voice (e.g. Microsoft HoaiMy / NamMinh on Edge, Google vi-VN)
+    const viVoice = userPickedUri === '__gtts__' ? null : pickViVoice();
+    if (viVoice && synth) {
+      try {
+        const u = new SpeechSynthesisUtterance(item.text);
+        u.voice = viVoice;
+        u.lang = viVoice.lang || 'vi-VN';
+        u.rate = 1.08;
+        u.pitch = 1.02;
+        u.volume = 0.95;
+        u.onend = u.onerror = finish;
+        synth.speak(u);
+        return;
+      } catch (_) {}
+    }
+
+    // Mode 3: Vietnamese Online TTS fallback (works in Chrome/OBS even when Windows lacks vi-VN voices!)
+    speakViaGtts(item.text, finish);
   }
 
   function speak(text, priority = 2, interrupt = false) {
     if (!liveState.voiceOn || !text) return false;
     const cleanText = String(text).replace(/@/g, '').replace(/\s+/g, ' ').trim();
     if (!cleanText) return false;
-    if (!synth) return true; // headless Node test-safe
     if (interrupt && speaking) {
-      try { synth.cancel(); } catch (_) {}
+      try { synth?.cancel(); } catch (_) {}
+      if (activeAudio) { try { activeAudio.pause(); } catch (_) {} activeAudio = null; }
       speaking = false;
       q = [];
     }
-    // Keep queue short (max 2) so voice never falls far behind during gift storms
     if (q.length >= 2) {
       if (priority <= q[q.length - 1].priority) return false;
       q.pop();
@@ -148,12 +217,13 @@ const LiveVoice = (() => {
     q = [];
     speaking = false;
     try { synth?.cancel(); } catch (_) {}
+    if (activeAudio) { try { activeAudio.pause(); } catch (_) {} activeAudio = null; }
   }
 
   if (synth && typeof synth.addEventListener === 'function') {
     synth.addEventListener('voiceschanged', populateSelect);
   }
-  return { speak, stop, populateSelect, setVoiceUri, listViVoices };
+  return { speak, stop, populateSelect, setVoiceUri, listViVoices, pickViVoice };
 })();
 
 window.setLiveVoiceUri = (uri) => LiveVoice.setVoiceUri(uri);

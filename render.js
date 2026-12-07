@@ -296,6 +296,7 @@ function renderOverlayFX() {
 
   window.renderLiveOverlay?.();
   window.renderEventsFront?.(fx);
+  window.renderArenaDuel?.(fx);
 
   // Floating popups with crisp dark outline
   fx.font = 'bold 13px system-ui, sans-serif';

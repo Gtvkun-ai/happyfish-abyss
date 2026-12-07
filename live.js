@@ -56,6 +56,7 @@ const liveState = {
   envWarnCd: 0,
   rrIndex: { prey: 0, support: 0, bottom: 0, fighter: 0, predator: 0 },
 };
+window.liveState = liveState;
 
 // ============================================================================
 // Vietnamese AI Voice MC (Donate Thank-You + Live Ecosystem Commentary)
@@ -394,6 +395,7 @@ window.onLiveFishDied = (victim, killer, reason) => {
       diedAt: world.timeSec,
       vi: victim.p.vi,
     });
+    window.saveLivePersistence?.(liveState.graveyard, true);
     if (liveState.active) {
       pushLiveToast('🪦', `<b>${victim.ownerName}</b> (Lv.${victim.level || 1}) đã ngã xuống — thả lại quà để <b>HỒI SINH</b> giữ cấp!`, 'warn');
     }
@@ -404,6 +406,7 @@ window.onLiveFishDied = (victim, killer, reason) => {
 window.onLiveEvolution = (fish, tier) => {
   if (!fish) return;
   if (fish.ownerName) {
+    window.recordHallOfFame?.(fish.ownerName, { level: tier.lv });
     pushLiveToast('✨', `<b>${fish.ownerName}</b> tiến hoá <b>Lv.${tier.lv} ${tier.title}</b>!`, tier.lv >= 4 ? 'boss' : 'good');
     if (liveState.active && liveState.director && tier.lv >= 3) {
       setDirectorSpotlight(fish, 5.0, tier.lv >= 5 ? 4 : 3, 1.06);
@@ -417,6 +420,7 @@ window.onLiveEvolution = (fish, tier) => {
 
 // Hook called from main.js killFish() so Auto-Director + AI MC immediately report dramatic kills!
 window.onLiveKill = (killer, victim) => {
+  if (killer?.ownerName) window.recordHallOfFame?.(killer.ownerName, { kills: 1, level: killer.level || 1 });
   if (!liveState.active) return;
   if (liveState.director && killer) setDirectorSpotlight(killer, 5.2, 2, 1.02);
   if (!killer) return;
@@ -697,6 +701,15 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
         const dmg = clamp(Math.round(inc * 1.4), 4, 28);
         window.fireViewerBossAttack(owner, dmg, 'like');
       }
+    } else if (world.duelState?.active && window.cheerDuelSide) {
+      const now = performance.now() / 1000;
+      if (now - liveState.lastLikeBeamAt >= 0.65) {
+        liveState.lastLikeBeamAt = now;
+        const r = world.fishes.find(f => f.uid === world.duelState.redUid);
+        const b = world.fishes.find(f => f.uid === world.duelState.blueUid);
+        const side = (r && b && (r.hp / r.maxHp) <= (b.hp / b.maxHp)) ? 'red' : 'blue';
+        window.cheerDuelSide(side, owner);
+      }
     }
 
     while (liveState.likeBuffer >= 100) {
@@ -715,7 +728,28 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     const ownerKey = owner.toLowerCase();
     const nowSec = world.timeSec || (performance.now() / 1000);
     const lastUse = liveState.chatCd.get(ownerKey) || -999;
+
+    // During 1v1 Arena Duel, free audience cheering via "1" / "2" (6s cooldown)
+    if (world.duelState?.active && window.cheerDuelSide) {
+      const cheerRed = /^(!?1|đỏ|do|red)\b/.test(rawText);
+      const cheerBlue = /^(!?2|xanh|blue)\b/.test(rawText);
+      if ((cheerRed || cheerBlue) && nowSec - lastUse >= 6) {
+        liveState.chatCd.set(ownerKey, nowSec);
+        window.cheerDuelSide(cheerRed ? 'red' : 'blue', owner);
+        return;
+      }
+    }
+
     if (nowSec - lastUse < 12) return; // 12s anti-spam cooldown per viewer
+
+    const isSolo = /^(!?solo|!thachdau|thách đấu)\b/.test(rawText);
+    if (isSolo && window.startArenaDuel) {
+      if (!world.duelState?.active && (nowSec - (world.duelState?.lastEndAt ?? -999)) >= 40) {
+        liveState.chatCd.set(ownerKey, nowSec);
+        window.startArenaDuel(owner);
+      }
+      return;
+    }
 
     const isBuff = /^(!?buff|!tangtoc|cố lên|co len)\b/.test(rawText);
     const isAtk  = /^(!?danh|!?đánh|!tancong|!boss)\b/.test(rawText);
@@ -782,6 +816,7 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     const coins = Number(d.diamondCount ?? d.coins ?? 1) || 1;
     liveState.totalGifts += delta;
     liveState.totalCoins += coins * delta;
+    window.recordHallOfFame?.(owner, { coins: coins * delta });
     const action = resolveGiftAction(d.giftName, coins, d.giftId);
     // Cap burst queue per streak to 8 items to keep gift storms fluid and snappy
     const queuedCount = Math.min(delta, 8);
@@ -866,6 +901,14 @@ function updateLiveDirector(rawDt) {
         }
       }
     }
+  }
+
+  // Priority 3.6: Spotlight active 1v1 Arena Duel Ring!
+  if (world.duelState?.active && d.priority < 4) {
+    d.targetUid = null;
+    d.targetX = world.duelState.x;
+    d.targetY = world.duelState.y;
+    d.targetZoom = Math.max(baseZoom, baseZoom * 1.12);
   }
 
   // Priority 3.5: Spotlight active dramatic Boss / Dragon / Whale / Whirlpool event!
@@ -1023,7 +1066,14 @@ function updateLiveHud() {
   if (topEl) {
     const viewerFish = world.fishes.filter(f => f.ownerName);
     if (!viewerFish.length) {
-      topEl.innerHTML = `<div class="live-king-row" style="color:#7dd3fc"><span>🏆 Chưa có Vua Bể</span><span>Thả 🌹1xu lên Top 1!</span></div>`;
+      const hof = window.getTopHallOfFame ? window.getTopHallOfFame(3) : [];
+      if (hof.length) {
+        const medals = ['🥇', '🥈', '🥉'];
+        topEl.innerHTML = `<div class="live-king-row" style="color:#fde047"><span>🏆 Bảng Vàng Mùa</span><span>Thả 🌹1xu Hồi Sinh!</span></div>` +
+          hof.map((r, i) => `<div class="live-king-row"><span>${medals[i]} <b>${r.owner}</b> <small style="color:#7dd3fc">Lv.${r.bestLevel}</small></span><span>🏆${r.duelWins} · 💀${r.totalKills}</span></div>`).join('');
+      } else {
+        topEl.innerHTML = `<div class="live-king-row" style="color:#7dd3fc"><span>🏆 Chưa có Vua Bể</span><span>Thả 🌹1xu lên Top 1!</span></div>`;
+      }
     } else {
       const top3 = [...viewerFish]
         .sort((a, b) => ((b.level || 1) * 140 + b.kills * 120 + (b.isBoss ? 80 : 0) + b.age) - ((a.level || 1) * 140 + a.kills * 120 + (a.isBoss ? 80 : 0) + a.age))
@@ -1262,7 +1312,7 @@ window.simulateTikTok = (kind) => {
   const user = (['chatbuff', 'chatatk', 'chatheal'].includes(kind) && pickedOwned)
     ? pickedOwned
     : DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)];
-  if (['chatbuff', 'chatatk', 'chatheal'].includes(kind)) {
+  if (['chatbuff', 'chatatk', 'chatheal', 'cheer1', 'cheer2'].includes(kind)) {
     liveState.chatCd.delete('@' + user.toLowerCase());
   }
   const map = {
@@ -1271,6 +1321,8 @@ window.simulateTikTok = (kind) => {
     chatbuff:   { event: 'chat',   data: { nickname: user, comment: '!buff' } },
     chatatk:    { event: 'chat',   data: { nickname: user, comment: '!danh' } },
     chatheal:   { event: 'chat',   data: { nickname: user, comment: '!cuu' } },
+    cheer1:     { event: 'chat',   data: { nickname: user, comment: '1' } },
+    cheer2:     { event: 'chat',   data: { nickname: user, comment: '2' } },
     follow:     { event: 'follow', data: { nickname: user } },
     share:      { event: 'share',  data: { nickname: user } },
     rose:       { event: 'gift',   data: { nickname: user, giftName: 'Rose', diamondCount: 1, repeatCount: 1, repeatEnd: true } },
@@ -1353,12 +1405,28 @@ window.onLiveWorldEvent = (key, def, caller) => {
 };
 
 window.onLiveBossVictory = (mvpName, dmg, title = 'Boss Vực Sâu') => {
+  if (mvpName && String(mvpName).startsWith('@')) window.recordHallOfFame?.(mvpName, { bossMvps: 1 });
   pushLiveToast('🏆', `<b>HOÀN THÀNH ${title.toUpperCase()}!</b> MVP: <b>${mvpName}</b> (${dmg} sát thương)!`, 'boss');
   LiveVoice.speak(`Chúc mừng cả nhà đã chinh phục ${title}! Vinh danh M V P ${String(mvpName).replace(/^@/, '')} dẫn đầu sát thương! Toàn bể nhận mưa thịt kho báu!`, 4, true);
 };
 
+window.onLiveDuelStart = (red, blue) => {
+  const rLbl = (red.ownerName || red.p.vi).replace(/^@/, '');
+  const bLbl = (blue.ownerName || blue.p.vi).replace(/^@/, '');
+  pushLiveToast('⚔️', `<b>SOLO 1v1:</b> 🔴 <b>${red.ownerName || red.p.vi}</b> vs 🔵 <b>${blue.ownerName || blue.p.vi}</b>! Gõ <b>1</b> hoặc <b>2</b> cổ vũ!`, 'boss');
+  LiveVoice.speak(`Kèo solo một đấu một bùng nổ! Phe đỏ ${rLbl} đối đầu phe xanh ${bLbl}! Cả nhà gõ phím một hoặc hai trên chat để buff máu cổ vũ nhé!`, 4, true);
+};
+
+window.onLiveDuelEnd = (winner, loser, reason) => {
+  const wLbl = winner ? (winner.ownerName || winner.p.vi) : 'Hoà';
+  pushLiveToast('🏆', `<b>THẮNG SOLO (${reason}):</b> <b>${wLbl}</b> (+120 EXP)!`, 'boss');
+  if (winner) LiveVoice.speak(`Kết thúc kèo solo! Chiến thắng gọi tên ${wLbl.replace(/^@/, '')} nhận ngay một trăm hai mươi kinh nghiệm!`, 3, true);
+};
+
 // Support clean OBS Browser Source launch via ?live=1 (pure clean feed, auto-connect TikFinity!)
 window.addEventListener('DOMContentLoaded', () => {
+  window.loadLivePersistence?.(liveState.graveyard);
+  window.addEventListener('beforeunload', () => window.saveLivePersistence?.(liveState.graveyard, true));
   buildLiveTicker();
   LiveVoice.populateSelect();
   const params = new URLSearchParams(window.location.search || '');

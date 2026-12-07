@@ -405,6 +405,7 @@
               <button onclick="triggerEvent('golden_rush')" style="border-color:#fde047;color:#fef08a">🐉 Rồng Vàng x3</button>
               <button onclick="triggerEvent('biolum_night')" style="border-color:#a855f7;color:#e9d5ff">✨ Đêm Phát Quang</button>
               <button onclick="triggerEvent('whale_fall')" style="border-color:#34d399;color:#a7f3d0">🐋 Tiệc Cá Voi</button>
+              <button onclick="startArenaDuel()" style="border-color:#fbbf24;color:#fde047">⚔️ Solo 1v1</button>
               <button onclick="stopActiveEvent()" class="danger">⏹️ Dừng Event</button>
             </div>
             <div class="menu-title">Quan sát &amp; kiểm thử</div>
@@ -520,6 +521,10 @@
     <button onclick="simulateTikTok('likeboss')" style="border-color:#f472b6;color:#fbcfe8">💖 Bắn Tim Boss</button>
     <button onclick="simulateTikTok('chatbuff')" style="border-color:#38bdf8;color:#bae6fd">💬 Chat !buff</button>
     <button onclick="simulateTikTok('chatatk')" style="border-color:#facc15;color:#fef08a">💬 Chat !danh Boss</button>
+    <button onclick="startArenaDuel()" style="border-color:#fbbf24;color:#fde047">⚔️ Mở Kèo Solo 1v1</button>
+    <button onclick="simulateTikTok('cheer1')" style="border-color:#f43f5e;color:#fda4af">🔴 Cổ vũ [1]</button>
+    <button onclick="simulateTikTok('cheer2')" style="border-color:#38bdf8;color:#bae6fd">🔵 Cổ vũ [2]</button>
+    <button onclick="clearLivePersistence()" class="danger">🗑️ Xoá BXH Lưu</button>
     <button onclick="simulateTikTok('follow')">➕ Follow (Thịt)</button>
     <button onclick="simulateTikTok('share')">↗️ Share (+Rong)</button>
     <button onclick="simulateTikTok('rose')">🌹 1xu · Cá Đàn</button>
@@ -569,6 +574,7 @@
 <script src="life.js"></script>
 <script src="biome.js"></script>
 <script src="events.js"></script>
+<script src="arena.js"></script>
 <script src="audio_bundle.js"></script>
 <script src="audio.js"></script>
 <script src="live.js"></script>

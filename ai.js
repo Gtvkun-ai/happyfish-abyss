@@ -213,8 +213,8 @@
     return Math.hypot(ax - bx, ay - by);
   }
 
-  const INTENT = {air:'💨',heal:'🩺',seekDoc:'🩺',cool:'❄️',o2:'🫧',court:'💕',ambush:'👁️',stalk:'🎯', dash:'⚡', flee:'❗', grudge:'💢', rest:'💤', mob:'💢', hide:'💤', steal:'⚡', nip:'🎯', graze:'🌿'};
-  const INTENT_LABEL = {nursery:'Bơi theo mẹ',nest:'Quanh ổ trứng',air:'Tìm bờ thở',heal:'Trị bệnh',seekDoc:'Tìm Cá Bác Sĩ',cool:'Lặn tránh nóng',o2:'Tìm vùng Oxy',court:'Tìm bạn đời',ambush:'Phục kích',stalk:'Rình mồi',dash:'Lao đớp',flee:'Hoảng chạy',grudge:'Trả thù',rest:'Hồi sức',mob:'Hội đồng',hide:'Trốn sáng',steal:'Cướp cám',nip:'Rỉa vây',graze:'Gặm rong',feed:'Ăn mồi',wander:'Tuần tra'};
+  const INTENT = {air:'💨',heal:'🩺',seekDoc:'🩺',cool:'❄️',o2:'🫧',court:'💕',ambush:'👁️',stalk:'🎯', dash:'⚡', flee:'❗', grudge:'💢', rest:'💤', mob:'💢', hide:'💤', steal:'⚡', nip:'🎯', graze:'🌿', shelter:'🪨', baitball:'🌀', bodyguard:'🛡️', duel:'⚔️'};
+  const INTENT_LABEL = {nursery:'Bơi theo mẹ',nest:'Quanh ổ trứng',air:'Tìm bờ thở',heal:'Trị bệnh',seekDoc:'Tìm Cá Bác Sĩ',cool:'Lặn tránh nóng',o2:'Tìm vùng Oxy',court:'Tìm bạn đời',ambush:'Phục kích',stalk:'Rình mồi',dash:'Lao đớp',flee:'Hoảng chạy',grudge:'Trả thù',rest:'Hồi sức',mob:'Hội đồng',hide:'Trốn sáng',steal:'Cướp cám',nip:'Rỉa vây',graze:'Gặm rong',feed:'Ăn mồi',wander:'Tuần tra',shelter:'Trú bão',baitball:'Cầu bầy đàn',bodyguard:'Bảo kê cùng chủ',duel:'Solo Đấu Trường'};
   const fishSize = f => f.p.bodyLength * f.growth * f.genes.sizeGene * getEvoTier(f.level).sizeMul;
   const fishScale = f => f.p.scale * f.growth * f.genes.sizeGene * getEvoTier(f.level).sizeMul;
   const isCrawler = f => hasTrait(f, 'snailGrazer') || hasTrait(f, 'sandSifter');
@@ -462,7 +462,8 @@
       // Habitat and sensory model. Grazed kelp loses effective cover immediately.
       f.hiddenInKelp = world.kelps.some(k=>k.hp>25 && Math.abs(f.x-k.x)<(k.width||100)*.40 && f.y>k.y-kelpHeight(k)*.9 && f.y<k.y+18)
         && (hasTrait(f,'plantStealth') || f.p.group==='prey' || oldIntent==='rest' || oldIntent==='ambush');
-      f.hiddenInCave = world.caves.some(c=>dist(f.x,f.y,c.x,c.y)<c.r*.82 && fishRadius(f)<=c.maxRadius) && ['hide','rest','wander','ambush','cool'].includes(oldIntent);
+      f.hiddenInCave = world.caves.some(c=>dist(f.x,f.y,c.x,c.y)<c.r*.82 && fishRadius(f)<=c.maxRadius) && ['hide','rest','wander','ambush','cool','shelter'].includes(oldIntent);
+      f.inBaitBall = false;
       let sight = hasTrait(f,'blindSonar') ? (isNight?340:115) : 265;
       if(isNight && !hasTrait(f,'blindSonar') && !hasTrait(f,'nocturnal')) sight*=.56;
       if(world.nh3>45 && !hasTrait(f,'blindSonar')) sight*=.68;
@@ -518,6 +519,33 @@
       if(f.wounded && refuge) offer('rest',hungry?88:145,refuge);
       if(f.exhausted) offer('rest',hungry?82:112,refuge);
       if(hasTrait(f,'blindSonar') && !isNight) offer('hide',hungry?85:150,shelter(f,floorY,true));
+      // 1. Collective Disaster Shelter: fish huddle inside caves & kelp thickets during deadly storms!
+      const evAct = world.eventState?.active;
+      const stormDanger = (evAct === 'lightning_storm' || evAct === 'whirlpool' || evAct === 'volcano_eruption' || (evAct === 'deep_freeze' && !hasTrait(f, 'coldLover')) || (evAct === 'boss_shark' && (f.p.group === 'prey' || f.p.group === 'support')));
+      if (stormDanger && !hungry && !isCrawler(f) && !f.isBoss) {
+        const safeSpot = refuge || (evAct === 'whirlpool' && world.eventState.whirlpool
+          ? nearestFree(f.x + Math.sign(f.x - world.eventState.whirlpool.x || 1) * 320, floorY - 60, fishRadius(f))
+          : null);
+        if (safeSpot) {
+          const shelScore = (f.p.group === 'prey' || f.p.group === 'support' || hpRatio < 0.65) ? 124 : (evAct === 'deep_freeze' || evAct === 'lightning_storm' ? 92 : 68);
+          offer('shelter', shelScore, safeSpot);
+        }
+      }
+      // 2. Owner Bodyguard AI: viewer's strong predator/fighter intercepts bullies attacking smaller same-owner fish!
+      if (f.ownerName && (f.p.group === 'predator' || f.p.group === 'fighter' || f.isBoss) && !f.exhausted && hpRatio > 0.35 && !window.isSirenPeaceActive?.()) {
+        const oKey = f.ownerName.toLowerCase();
+        const ward = others.find(o => o.ownerName && o.ownerName.toLowerCase() === oKey && fishSize(o) < size * 0.92 && dTo(o) < 520 && (o.memory?.alarm || others.some(e => e.huntTarget === o.uid)));
+        if (ward) {
+          const bully = (ward.memory?.alarm && others.find(e => e.uid === ward.memory.alarm.uid && (!e.ownerName || e.ownerName.toLowerCase() !== oKey)))
+            || others.find(e => e.huntTarget === ward.uid && (!e.ownerName || e.ownerName.toLowerCase() !== oKey));
+          if (bully && dTo(bully) < 420 && !knowsPoison(f, bully)) {
+            offer('bodyguard', 136, bully);
+          }
+        }
+      }
+      // 3. 1v1 Arena Duel override: keeps both duelists locked on each other inside the Colosseum Ring!
+      const duelOpp = window.getDuelOpponent?.(f);
+      if (duelOpp) offer('duel', 240, duelOpp);
       if(threat) offer('flee',(hungry?37:104)+(dTo(threat)<72?20:0),threat);
       if(poisonThreat) offer('flee',123,poisonThreat);
       if(f.nipRetreat>0){const v=others.find(o=>o.uid===f.nipVictim);if(v)offer('flee',135,v);}
@@ -621,7 +649,7 @@
       if(f.ichTimer>0)spd*=.72;
       f.intent=mode;
       let staminaRate=9, arrive=false;
-      const attacking=['hunt','grudge','mob','nip'].includes(mode);
+      const attacking=['hunt','grudge','mob','nip','bodyguard','duel'].includes(mode);
       if(!attacking){f.huntTarget=null;f.dashLeft=0;}
       if(mode!=='eggRaid' && f.everyday) f.everyday.raidEgg=null;
       if(LIFE_MODES.has(mode) && target){({spd,staminaRate,arrive}=executeEveryday(f,mode,target,spd,dt));}
@@ -651,16 +679,16 @@
           grantFishExp(f, 18);
           addPopup(target.x,target.y-24,curedIch?'🩺 Khỏi nấm!':'🩺 +20 HP','#6ee7b7');
         }
-      }else if(mode==='rest'||mode==='hide'){
+      }else if(mode==='rest'||mode==='hide'||mode==='shelter'){
         if(target){f.tx=target.x;f.ty=target.y;arrive=true;}
         else{f.tx=f.x;f.ty=f.y;arrive=true;}
-        spd*=mode==='hide'?.70:(f.exhausted?.50:.72);
-        staminaRate=24;
-        if(target && dTo(target)<target.r && f.hunger>22 && env.o2>30 && world.nh3<50 && f.venomTimer<=0 && f.ichTimer<=0){
+        spd*=mode==='shelter'?1.22:(mode==='hide'?.70:(f.exhausted?.50:.72));
+        staminaRate=mode==='shelter'?14:24;
+        if(target && dTo(target)<(target.r||48) && f.hunger>22 && env.o2>30 && world.nh3<50 && f.venomTimer<=0 && f.ichTimer<=0){
           f.hp=Math.min(f.maxHp,f.hp+3.4*dt);f.hunger=Math.max(0,f.hunger-.38*dt);
         }
       }else if(mode==='flee' && target){
-        f.panicTimer=1.6; f.intent='flee';if(oldIntent!=='flee')soundEffect('flee',f.x,f.y,fishSize(f)/100);
+        f.panicTimer=1.6; f.intent='flee';if(oldIntent!=='flee'&&oldIntent!=='baitball')soundEffect('flee',f.x,f.y,fishSize(f)/100);
         const dx=f.x-target.x,dy=f.y-target.y,len=Math.hypot(dx,dy)||1;
         const esc=pickEscapePoint(f,target,refuge,floorY);
         f.tx=esc.x;f.ty=esc.y;
@@ -675,6 +703,21 @@
           // Two flanks first, then curl into the wake behind the charging hunter.
           const sideDist=(f.split.until-world.timeSec>.65?110:70)*side;
           f.tx=target.x-ux*115-uy*sideDist;f.ty=target.y-uy*115+ux*sideDist;
+        }else if(hasTrait(f,'schooling') && !f.hiddenInCave){
+          // Bait Ball Defense: >= 3 schooling allies swirl tightly into a rotating protective sphere while drifting away!
+          const mates = others.filter(o => o.id === f.id && dTo(o) < 230);
+          if (mates.length >= 3) {
+            let cx = f.x, cy = f.y;
+            for (const m of mates) { cx += m.x; cy += m.y; }
+            cx /= (mates.length + 1); cy /= (mates.length + 1);
+            const orbitAng = Math.atan2(f.y - cy, f.x - cx) + 0.92;
+            const orbitR = 42 + (f.uid % 3) * 14;
+            const driftX = (dx / len) * 65, driftY = (dy / len) * 45;
+            f.tx = clamp(cx + Math.cos(orbitAng) * orbitR + driftX, 80, w - 80);
+            f.ty = clamp(cy + Math.sin(orbitAng) * orbitR * 0.8 + driftY, WATER_TOP + 50, floorY - 50);
+            f.inBaitBall = true;
+            f.intent = 'baitball';
+          } else if(refuge && len>45 && dTo(refuge)<240 && dist(refuge.x,refuge.y,target.x,target.y)>len+20){f.tx=refuge.x;f.ty=refuge.y;arrive=true;}
         }else if(refuge && len>45 && (f.p.group==='prey'||hasTrait(f,'plantStealth')) && dTo(refuge)<240 && dist(refuge.x,refuge.y,target.x,target.y)>len+20){f.tx=refuge.x;f.ty=refuge.y;arrive=true;}
         spd*=hasTrait(f,'agileDodge')?1.65:1.38;staminaRate=-12;
       }else if(attacking && target){
@@ -684,7 +727,7 @@
         const dashRange=hasTrait(f,'suctionStrike')?160:136;
         if(!f.dashLeft && d<dashRange && f.stamina>=32 && f.biteCd<=.25 && mode!=='nip' && !isFedSnap){ f.dashLeft=.74;soundEffect('dash',f.x,f.y,size/100);}
         const dashing=f.dashLeft>0 && f.stamina>10;
-        f.intent=mode==='grudge'||mode==='mob'?mode:mode==='nip'?'nip':dashing?'dash':'stalk';
+        f.intent=(mode==='grudge'||mode==='mob'||mode==='bodyguard'||mode==='duel')?mode:mode==='nip'?'nip':dashing?'dash':'stalk';
         const lead=dashing?clamp(d/(spd*2.25),.05,.45):0;
         f.tx=target.x+target.vx*lead;f.ty=target.y+target.vy*lead;
         const ambushBurst = oldIntent === 'ambush' ? 1.15 : 1;
@@ -699,14 +742,21 @@
           if(nip){dmg*=.32*clamp(size/fishSize(target),.18,1);dmg=Math.min(dmg,target.maxHp*.045);f.nipRetreat=2.4;f.nipVictim=target.uid;target.memory.grudge={uid:f.uid,until:world.timeSec+28};}
           else if(fishSize(target)>size) dmg*=clamp(size/fishSize(target),.25,1);
           if(mode==='mob') dmg*=1.12;
+          if(mode==='bodyguard'){ dmg*=1.22; if(oldIntent!=='bodyguard') addPopup(f.x,f.y-28,`🛡️ Bảo kê ${f.ownerName}!`,'#38bdf8'); }
+          if(mode==='duel') dmg*=0.85;
+          if(target.inBaitBall) dmg*=0.75; // Bait Ball synchronized evasion reduces incoming damage 25%!
           if(hasTrait(target,'armored'))dmg*=.5;
-          target.hp-=dmg;target.hitFlash=.28;target.panicTimer=1.5;
-          if(bloodMoon && dmg>0){ const ls=dmg*0.40; f.hp=Math.min(f.maxHp,f.hp+ls); if(ls>=3) addPopup(f.x,f.y-26,`🩸+${Math.round(ls)}`,'#fb7185'); }
-          target.memory.alarm={uid:f.uid,until:world.timeSec+2};
-          const dead=target.hp<=0;spawnBiteVfx(f,target,dmg,dead,nip);addPopup(target.x,target.y-22,`-${Math.round(dmg)}`,dead?'#ff4d6d':'#fde047');
-          if(hasTrait(target,'venomThorns')){soundEffect('poison',f.x,f.y);f.venomTimer=4.5;f.memory.poison.set(target.id,world.timeSec+45);f.huntTarget=null;addPopup(f.x,f.y-26,'☠️ Nhớ loài độc 45s','#bef264');}
-          if(dead){f.hunger=Math.min(100,f.hunger+(nip?5:44));growFish(f,.06);f.hp=Math.min(f.maxHp,f.hp+Math.min(28,f.maxHp*.18));killFish(target,'bị ăn thịt',f);}
-          else f.hunger=Math.min(100,f.hunger+(nip?2:5));
+          if(mode==='duel' && window.handleDuelHit?.(f, target, dmg)){
+            target.hitFlash=.28; spawnBiteVfx(f,target,dmg,false,false);
+          } else {
+            target.hp-=dmg;target.hitFlash=.28;target.panicTimer=1.5;
+            if(bloodMoon && dmg>0){ const ls=dmg*0.40; f.hp=Math.min(f.maxHp,f.hp+ls); if(ls>=3) addPopup(f.x,f.y-26,`🩸+${Math.round(ls)}`,'#fb7185'); }
+            target.memory.alarm={uid:f.uid,until:world.timeSec+2};
+            const dead=target.hp<=0;spawnBiteVfx(f,target,dmg,dead,nip);addPopup(target.x,target.y-22,`-${Math.round(dmg)}`,dead?'#ff4d6d':'#fde047');
+            if(hasTrait(target,'venomThorns')){soundEffect('poison',f.x,f.y);f.venomTimer=4.5;f.memory.poison.set(target.id,world.timeSec+45);f.huntTarget=null;addPopup(f.x,f.y-26,'☠️ Nhớ loài độc 45s','#bef264');}
+            if(dead){f.hunger=Math.min(100,f.hunger+(nip?5:44));growFish(f,.06);f.hp=Math.min(f.maxHp,f.hp+Math.min(28,f.maxHp*.18));killFish(target,'bị ăn thịt',f);}
+            else f.hunger=Math.min(100,f.hunger+(nip?2:5));
+          }
         }
       }else if(mode==='graze' && target){
         f.tx=target.x;f.ty=target.y-kelpHeight(target)*.4;arrive=true;

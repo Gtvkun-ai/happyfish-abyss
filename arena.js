@@ -1,0 +1,373 @@
+'use strict';
+
+// ============================================================================
+// HappyFish Abyss — 1v1 PvP Arena Duel & Persistent Hall of Fame / Graveyard
+// Saves Hall of Fame & fallen viewer champions across sessions via localStorage
+// and runs dramatic spectator 1v1 duels with free audience cheering (chat 1 / 2)!
+// ============================================================================
+
+const LIVE_STORE_KEY = 'happyfish_abyss_live_v1';
+
+const hallOfFame = new Map(); // ownerLower -> { owner, bestLevel, totalKills, bossMvps, duelWins, coins, updatedAt }
+
+const duelState = {
+  active: false,
+  timer: 0,
+  maxTimer: 18,
+  x: 1300,
+  y: 720,
+  radius: 270,
+  redUid: null,
+  blueUid: null,
+  redCheers: 0,
+  blueCheers: 0,
+  lastEndAt: -999,
+  sparks: [], // { x0, y0, x1, y1, color, life, maxLife }
+};
+world.duelState = duelState;
+
+// ----------------------------------------------------------------------------
+// 1. Persistent Storage (localStorage: Hall of Fame + Revive Graveyard)
+// ----------------------------------------------------------------------------
+function loadLivePersistence(graveyardMap) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const raw = localStorage.getItem(LIVE_STORE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (Array.isArray(data.hall)) {
+      hallOfFame.clear();
+      for (const row of data.hall) {
+        if (row && row.owner) hallOfFame.set(row.owner.toLowerCase(), row);
+      }
+    }
+    if (graveyardMap && Array.isArray(data.graveyard)) {
+      graveyardMap.clear();
+      for (const [k, v] of data.graveyard) {
+        if (k && v && v.speciesId) graveyardMap.set(k, v);
+      }
+    }
+  } catch (_) {}
+}
+
+let lastSaveTs = 0;
+function saveLivePersistence(graveyardMap, force = false) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const now = Date.now();
+    if (!force && now - lastSaveTs < 4000) return;
+    lastSaveTs = now;
+    const hallArr = [...hallOfFame.values()]
+      .sort((a, b) => (b.duelWins * 160 + b.bossMvps * 220 + b.totalKills * 80 + b.bestLevel * 90 + b.coins) - (a.duelWins * 160 + a.bossMvps * 220 + a.totalKills * 80 + a.bestLevel * 90 + a.coins))
+      .slice(0, 35);
+    const graveArr = graveyardMap ? [...graveyardMap.entries()].slice(-40) : [];
+    localStorage.setItem(LIVE_STORE_KEY, JSON.stringify({ v: 1, hall: hallArr, graveyard: graveArr, savedAt: now }));
+  } catch (_) {}
+}
+
+function recordHallOfFame(owner, delta = {}) {
+  if (!owner) return;
+  const key = owner.toLowerCase();
+  const cur = hallOfFame.get(key) || { owner, bestLevel: 1, totalKills: 0, bossMvps: 0, duelWins: 0, coins: 0, updatedAt: Date.now() };
+  cur.owner = owner;
+  if (delta.level && delta.level > cur.bestLevel) cur.bestLevel = delta.level;
+  if (delta.kills) cur.totalKills += delta.kills;
+  if (delta.bossMvps) cur.bossMvps += delta.bossMvps;
+  if (delta.duelWins) cur.duelWins += delta.duelWins;
+  if (delta.coins) cur.coins += delta.coins;
+  cur.updatedAt = Date.now();
+  hallOfFame.set(key, cur);
+  saveLivePersistence(window.liveState?.graveyard || null, false);
+}
+
+function getTopHallOfFame(limit = 3) {
+  return [...hallOfFame.values()]
+    .sort((a, b) => (b.duelWins * 160 + b.bossMvps * 220 + b.totalKills * 80 + b.bestLevel * 90 + b.coins) - (a.duelWins * 160 + a.bossMvps * 220 + a.totalKills * 80 + a.bestLevel * 90 + a.coins))
+    .slice(0, limit);
+}
+
+function clearLivePersistence() {
+  hallOfFame.clear();
+  window.liveState?.graveyard?.clear();
+  try { localStorage.removeItem(LIVE_STORE_KEY); } catch (_) {}
+  addLog('🗑️ Đã xoá Bảng Vàng lưu trữ và Nghĩa trang Hồi Sinh mùa cũ.', 'env');
+}
+
+// ----------------------------------------------------------------------------
+// 2. 1v1 PvP Colosseum Arena Duel
+// ----------------------------------------------------------------------------
+function pickDuelFighters(challengerOwner = null) {
+  const pool = world.fishes.filter(f => !f.onDryRock && !f.postSpawn && !isCrawler(f));
+  if (pool.length < 2) return null;
+
+  const rankScore = f => (f.ownerName ? 500 : 0) + (f.isBoss ? 250 : 0) + (f.level || 1) * 90 + f.kills * 70 + (f.p.group === 'predator' ? 140 : (f.p.group === 'fighter' ? 100 : 20));
+  const sorted = [...pool].sort((a, b) => rankScore(b) - rankScore(a));
+
+  let red = null;
+  if (challengerOwner) {
+    const key = challengerOwner.toLowerCase();
+    red = sorted.find(f => f.ownerName && f.ownerName.toLowerCase() === key) || null;
+  }
+  if (!red) red = sorted[0];
+
+  // Prefer an opponent with a different owner (or the 2nd strongest fish)
+  const blue = sorted.find(f => f.uid !== red.uid && (!red.ownerName || !f.ownerName || f.ownerName.toLowerCase() !== red.ownerName.toLowerCase()))
+    || sorted.find(f => f.uid !== red.uid);
+  if (!blue) return null;
+  return [red, blue];
+}
+
+function startArenaDuel(challengerOwner = null) {
+  if (duelState.active) return false;
+  if (window.isRaidEvent?.()) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Đang đánh Boss Raid, thử lại sau!', '#fbbf24');
+    return false;
+  }
+  const pair = pickDuelFighters(challengerOwner);
+  if (!pair) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Cần ít nhất 2 con cá để mở Kèo Solo 1v1!', '#fbbf24');
+    return false;
+  }
+  const [red, blue] = pair;
+  const cx = clamp(world.cam.x || world.w * 0.5, 420, world.w - 420);
+  const cy = clamp(world.h * 0.48, WATER_TOP + 260, world.h - SAND_H - 290);
+
+  duelState.active = true;
+  duelState.timer = duelState.maxTimer;
+  duelState.x = cx;
+  duelState.y = cy;
+  duelState.redUid = red.uid;
+  duelState.blueUid = blue.uid;
+  duelState.redCheers = 0;
+  duelState.blueCheers = 0;
+  duelState.sparks = [];
+
+  // Fair full-HP start + bring both fighters to opposite sides of the Colosseum Ring!
+  red.hp = red.maxHp; red.stamina = 100; red.exhausted = false; red.wounded = false; red.ichTimer = 0; red.venomTimer = 0;
+  blue.hp = blue.maxHp; blue.stamina = 100; blue.exhausted = false; blue.wounded = false; blue.ichTimer = 0; blue.venomTimer = 0;
+  const rp = nearestFree(cx - 145, cy, fishRadius(red));
+  const bp = nearestFree(cx + 145, cy, fishRadius(blue));
+  red.x = rp.x; red.y = rp.y; red.vx = 40; red.vy = 0; red.facing = 1;
+  blue.x = bp.x; blue.y = bp.y; blue.vx = -40; blue.vy = 0; blue.facing = -1;
+
+  world.shake = 7;
+  world.shockwaves.push({ x: cx, y: cy, r: 24, maxR: duelState.radius, life: 0.75, maxLife: 0.75, color: '#fbbf24' });
+  soundEffect('alert');
+
+  const rName = red.ownerName || red.p.vi;
+  const bName = blue.ownerName || blue.p.vi;
+  addPopup(cx, cy - 160, `⚔️ SOLO 1v1: ${rName} VS ${bName}!`, '#fde047');
+  addLog(`⚔️ <b>ĐẤU TRƯỜNG SOLO 1v1:</b> 🔴 <b>${rName}</b> (Lv.${red.level || 1}) vs 🔵 <b>${bName}</b> (Lv.${blue.level || 1})! Gõ <b>1</b> hoặc <b>2</b> cổ vũ!`, 'kill');
+  const mt = document.getElementById('moreTools');
+  if (mt && mt.open) mt.open = false;
+  window.onLiveDuelStart?.(red, blue);
+  return true;
+}
+
+function getDuelOpponent(f) {
+  if (!duelState.active || !f) return null;
+  if (f.uid === duelState.redUid) return world.fishes.find(o => o.uid === duelState.blueUid) || null;
+  if (f.uid === duelState.blueUid) return world.fishes.find(o => o.uid === duelState.redUid) || null;
+  return null;
+}
+
+function finishArenaDuel(winner, loser, reason = 'KO') {
+  if (!duelState.active) return;
+  duelState.active = false;
+  duelState.redUid = null;
+  duelState.blueUid = null;
+  duelState.lastEndAt = world.timeSec;
+
+  if (winner) {
+    winner.hp = winner.maxHp;
+    winner.kills++;
+    winner.duelWins = (winner.duelWins || 0) + 1;
+    window.grantFishExp?.(winner, 120);
+    if (winner.ownerName) recordHallOfFame(winner.ownerName, { duelWins: 1, kills: 1, level: winner.level || 1 });
+    world.shockwaves.push({ x: winner.x, y: winner.y, r: 16, maxR: 190, life: 0.75, maxLife: 0.75, color: '#fde047' });
+    addPopup(winner.x, winner.y - 44, `🏆 THẮNG SOLO! +120 EXP`, '#fde047');
+  }
+  if (loser) {
+    // Non-lethal KO so viewers don't permanently lose their champion in a friendly Arena Duel!
+    loser.hp = Math.max(loser.maxHp * 0.32, loser.hp);
+    loser.vx = (loser.x >= duelState.x ? 1 : -1) * 180;
+    addPopup(loser.x, loser.y - 34, '💫 K.O!', '#fda4af');
+  }
+  soundEffect('birth');
+  const wLbl = winner ? (winner.ownerName || winner.p.vi) : 'Hoà';
+  const lLbl = loser ? (loser.ownerName || loser.p.vi) : '';
+  addLog(`🏆 <b>KẾT QUẢ SOLO 1v1 (${reason}):</b> <b>${wLbl}</b> đánh bại <b>${lLbl}</b> (+120 EXP)!`, 'birth');
+  window.onLiveDuelEnd?.(winner, loser, reason);
+  saveLivePersistence(window.liveState?.graveyard || null, true);
+}
+
+// Called from ai.js combat bite when mode === 'duel'; returns true to intercept lethal damage cleanly
+function handleDuelHit(attacker, target, dmg) {
+  if (!duelState.active) return false;
+  const isPair = (attacker.uid === duelState.redUid && target.uid === duelState.blueUid) ||
+                 (attacker.uid === duelState.blueUid && target.uid === duelState.redUid);
+  if (!isPair) return false;
+
+  target.hp -= dmg;
+  addPopup(target.x, target.y - 22, `-${Math.round(dmg)}`, '#fde047');
+  if (target.hp <= target.maxHp * 0.16) {
+    finishArenaDuel(attacker, target, 'K.O');
+  }
+  return true;
+}
+
+function cheerDuelSide(side, owner = '@Viewer') {
+  if (!duelState.active) return false;
+  const uid = side === 'red' ? duelState.redUid : duelState.blueUid;
+  const f = world.fishes.find(x => x.uid === uid);
+  if (!f) return false;
+  if (side === 'red') duelState.redCheers++;
+  else duelState.blueCheers++;
+
+  f.hp = Math.min(f.maxHp, f.hp + Math.max(6, f.maxHp * 0.06));
+  f.buffTimer = Math.max(f.buffTimer || 0, 3.5);
+  const col = side === 'red' ? '#f43f5e' : '#38bdf8';
+  const x0 = clamp(duelState.x + (side === 'red' ? -360 : 360), 60, world.w - 60);
+  const y0 = world.h - 24;
+  duelState.sparks.push({ x0, y0, x1: f.x, y1: f.y, color: col, life: 0.42, maxLife: 0.42 });
+  addPopup(f.x, f.y - 34, `${side === 'red' ? '🔴' : '🔵'} +6% HP (${owner})`, col);
+  return true;
+}
+
+function updateArenaDuel(dt) {
+  for (let i = duelState.sparks.length - 1; i >= 0; i--) {
+    duelState.sparks[i].life -= dt;
+    if (duelState.sparks[i].life <= 0) duelState.sparks.splice(i, 1);
+  }
+  if (!duelState.active) return;
+  if (window.isRaidEvent?.()) {
+    duelState.active = false;
+    duelState.redUid = duelState.blueUid = null;
+    return;
+  }
+  const red = world.fishes.find(f => f.uid === duelState.redUid);
+  const blue = world.fishes.find(f => f.uid === duelState.blueUid);
+  if (!red || !blue) {
+    finishArenaDuel(red || blue, null, 'Rời sân');
+    return;
+  }
+
+  duelState.timer -= dt;
+  // Keep both duelists softly inside the Arena Ring and push spectators gently outside!
+  for (const f of world.fishes) {
+    const dx = f.x - duelState.x, dy = f.y - duelState.y, d = Math.hypot(dx, dy) || 1;
+    if (f.uid === duelState.redUid || f.uid === duelState.blueUid) {
+      if (d > duelState.radius - 32) {
+        f.vx -= (dx / d) * 240 * dt;
+        f.vy -= (dy / d) * 240 * dt;
+      }
+    } else if (!f.onDryRock && d < duelState.radius + 35) {
+      f.vx += (dx / d) * 145 * dt;
+      f.vy += (dy / d) * 145 * dt;
+    }
+  }
+
+  if (duelState.timer <= 0) {
+    const rPct = red.hp / Math.max(1, red.maxHp);
+    const bPct = blue.hp / Math.max(1, blue.maxHp);
+    if (rPct >= bPct) finishArenaDuel(red, blue, 'Hết giờ');
+    else finishArenaDuel(blue, red, 'Hết giờ');
+  }
+}
+
+function renderArenaDuel(ctx) {
+  // Cheer sparks
+  for (const sp of duelState.sparks) {
+    const a = clamp(sp.life / sp.maxLife, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = sp.color;
+    ctx.lineWidth = 6 * a;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sp.x0, sp.y0); ctx.lineTo(sp.x1, sp.y1); ctx.stroke();
+    ctx.restore();
+  }
+  if (!duelState.active) return;
+
+  const red = world.fishes.find(f => f.uid === duelState.redUid);
+  const blue = world.fishes.find(f => f.uid === duelState.blueUid);
+  const cx = duelState.x, cy = duelState.y, r = duelState.radius;
+
+  // 1. Glowing Colosseum Duel Ring
+  ctx.save();
+  const rg = ctx.createRadialGradient(cx, cy, r * 0.55, cx, cy, r * 1.08);
+  rg.addColorStop(0, 'rgba(251, 191, 36, 0)');
+  rg.addColorStop(0.85, 'rgba(251, 191, 36, 0.14)');
+  rg.addColorStop(1, 'rgba(244, 63, 94, 0.28)');
+  ctx.fillStyle = rg;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+
+  ctx.setLineDash([14, 10]);
+  ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, r + 10, world.timeSec * 0.8, world.timeSec * 0.8 + Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Corner glow rings under Red & Blue fighters
+  if (red) {
+    ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(red.x, red.y, Math.max(26, fishSize(red) * 0.54), 0, Math.PI * 2); ctx.stroke();
+  }
+  if (blue) {
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(blue.x, blue.y, Math.max(26, fishSize(blue) * 0.54), 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // 2. Dual Versus HP Header above the Duel Ring
+  if (red && blue) {
+    const bw = 460, bh = 54, bx = cx - bw / 2, by = cy - r - 66;
+    ctx.fillStyle = 'rgba(6, 14, 28, 0.90)';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 12);
+    else ctx.rect(bx, by, bw, bh);
+    ctx.fill(); ctx.stroke();
+
+    const rPct = clamp(red.hp / Math.max(1, red.maxHp), 0, 1);
+    const bPct = clamp(blue.hp / Math.max(1, blue.maxHp), 0, 1);
+    const rName = (red.ownerName || red.p.vi).slice(0, 14);
+    const bName = (blue.ownerName || blue.p.vi).slice(0, 14);
+
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fda4af';
+    ctx.fillText(`🔴 [1] ${rName} Lv.${red.level || 1} (🔥${duelState.redCheers})`, bx + 12, by + 18);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#7dd3fc';
+    ctx.fillText(`(🔥${duelState.blueCheers}) Lv.${blue.level || 1} ${bName} [2] 🔵`, bx + bw - 12, by + 18);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
+    ctx.fillText(`⚔️ ${Math.ceil(duelState.timer)}s`, cx, by + 18);
+
+    const barW = 190, barH = 14, barY = by + 30;
+    // Left (Red) HP fills right-to-left from center
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(cx - 24 - barW, barY, barW, barH);
+    ctx.fillStyle = '#f43f5e'; ctx.fillRect(cx - 24 - barW * rPct, barY, barW * rPct, barH);
+    // Right (Blue) HP fills left-to-right from center
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(cx + 24, barY, barW, barH);
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(cx + 24, barY, barW * bPct, barH);
+
+    ctx.font = 'bold 11px system-ui, sans-serif'; ctx.fillStyle = '#fde047';
+    ctx.fillText('VS', cx, barY + 11);
+  }
+  ctx.restore();
+}
+
+window.loadLivePersistence = loadLivePersistence;
+window.saveLivePersistence = saveLivePersistence;
+window.recordHallOfFame = recordHallOfFame;
+window.getTopHallOfFame = getTopHallOfFame;
+window.clearLivePersistence = clearLivePersistence;
+window.startArenaDuel = startArenaDuel;
+window.getDuelOpponent = getDuelOpponent;
+window.handleDuelHit = handleDuelHit;
+window.cheerDuelSide = cheerDuelSide;
+window.updateArenaDuel = updateArenaDuel;
+window.renderArenaDuel = renderArenaDuel;

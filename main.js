@@ -79,9 +79,16 @@
   function minCamZoom() {
     return Math.max(0.25, Math.min(world.vw / world.w, world.vh / world.h));
   }
+  function coverCamZoom() {
+    return Math.max(0.25, Math.max(world.vw / world.w, world.vh / world.h));
+  }
+  function maxCamZoom() {
+    return Math.max(2.1, coverCamZoom() * 1.9);
+  }
   function clampCamera() {
     const cam = world.cam;
-    cam.zoom = clamp(cam.zoom, minCamZoom(), 1.85);
+    const minZ = world.live?.active ? coverCamZoom() : minCamZoom();
+    cam.zoom = clamp(cam.zoom, minZ, maxCamZoom());
     const halfW = (world.vw * 0.5) / cam.zoom;
     const halfH = (world.vh * 0.5) / cam.zoom;
     cam.x = halfW * 2 >= world.w ? world.w * 0.5 : clamp(cam.x, halfW, world.w - halfW);
@@ -96,14 +103,15 @@
   }
   function resetCameraView() {
     world.cam.followUid = null;
-    world.cam.zoom = clamp(Math.max(0.68, world.vw / 1550), minCamZoom(), 1.05);
+    world.cam.zoom = clamp(Math.max(coverCamZoom() * 1.03, 0.70), minCamZoom(), maxCamZoom());
     world.cam.x = world.w * 0.5;
-    world.cam.y = world.h * 0.56;
+    world.cam.y = world.h * 0.54;
     clampCamera();
   }
   window.zoomCamera = (factor, sx = world.vw * 0.5, sy = world.vh * 0.5) => {
     const before = screenToWorld(sx, sy);
-    world.cam.zoom = clamp(world.cam.zoom * factor, minCamZoom(), 1.85);
+    const minZ = world.live?.active ? coverCamZoom() : minCamZoom();
+    world.cam.zoom = clamp(world.cam.zoom * factor, minZ, maxCamZoom());
     const after = screenToWorld(sx, sy);
     world.cam.x += before.x - after.x;
     world.cam.y += before.y - after.y;
@@ -180,10 +188,12 @@
     const rect = stageWrap.getBoundingClientRect();
     const vw = Math.max(320, Math.floor(rect.width));
     const vh = Math.max(260, Math.floor(rect.height));
-    world.vw = vw; world.vh = vh;
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    world.vw = vw; world.vh = vh; world.dpr = dpr;
     stageWrap.style.setProperty('--stage-height', rect.height+'px');
+    const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr);
     for (const c of [bgCanvas, glCanvas, fxCanvas]) {
-      if (c.width !== vw || c.height !== vh) { c.width = vw; c.height = vh; }
+      if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
     }
     renderer.resize(spine.webgl.ResizeMode.Expand);
     if (!world.terrainMap) {

@@ -13,7 +13,8 @@ function renderBackground() {
   const daySin = Math.max(0, Math.sin((world.dayFloat - 0.25) * Math.PI * 2));
   const murky = world.nh3 / 100;
 
-  bg.setTransform(1, 0, 0, 1, 0, 0);
+  const dpr = world.dpr || 1;
+  bg.setTransform(dpr, 0, 0, dpr, 0, 0);
   bg.fillStyle = '#04101f';
   bg.fillRect(0, 0, world.vw, world.vh);
 
@@ -151,9 +152,10 @@ function renderBackground() {
 function renderSpineWebGL() {
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
+  const dpr = world.dpr || 1;
   renderer.camera.position.x = world.cam.x;
   renderer.camera.position.y = -world.cam.y;
-  renderer.camera.zoom = 1 / world.cam.zoom;
+  renderer.camera.zoom = 1 / (world.cam.zoom * dpr);
   renderer.begin();
   for (const f of world.fishes) {
     renderer.drawSkeleton(f.skel, false);
@@ -162,7 +164,8 @@ function renderSpineWebGL() {
 }
 
 function renderOverlayFX() {
-  fx.setTransform(1, 0, 0, 1, 0, 0);
+  const dpr = world.dpr || 1;
+  fx.setTransform(dpr, 0, 0, dpr, 0, 0);
   fx.clearRect(0, 0, world.vw, world.vh);
 
   // Subtle impact screen shake

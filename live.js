@@ -320,13 +320,14 @@ function spawnViewerFish(groupKey, owner, opts = {}) {
   return fish;
 }
 
-function setDirectorSpotlight(fish, sec = 5, priority = 3, zoom = 0.98) {
+function setDirectorSpotlight(fish, sec = 5, priority = 3, zoomMul = 1.18) {
   const d = liveState.dir;
   if (!fish || (d.holdLeft > 0 && d.priority > priority)) return;
+  const base = typeof coverCamZoom === 'function' ? coverCamZoom() : 1;
   d.targetUid = fish.uid;
   d.targetX = fish.x;
   d.targetY = fish.y;
-  d.targetZoom = zoom;
+  d.targetZoom = Math.max(base, base * (zoomMul > 1.5 ? 1.25 : Math.max(1.02, zoomMul)));
   d.priority = priority;
   d.holdLeft = sec;
 }
@@ -681,13 +682,14 @@ function updateLiveDirector(rawDt) {
     d.scanCd = 0.55;
     if (d.holdLeft <= 0 || d.priority < 2) {
       // Priority 2: Active dash / mob / spawning frenzy / bite drama
+      const baseZoom = typeof coverCamZoom === 'function' ? coverCamZoom() : 1;
       const dramatic = world.fishes.find(f =>
         f.intent === 'dash' || f.intent === 'mob' || f.isFrenzy || (f.hitFlash > 0 && f.p.group !== 'prey')
       );
       if (dramatic && (d.holdLeft <= 0 || d.priority < 2)) {
-        setDirectorSpotlight(dramatic, 5.2, 2, 0.96);
+        setDirectorSpotlight(dramatic, 5.2, 2, 1.20);
       } else if (d.holdLeft <= 0) {
-        // Priority 1 / 0: Alternate between Top King / Viewer fish, densest cluster, and wide ocean panorama!
+        // Priority 1 / 0: Alternate between Top King / Viewer fish, densest cluster, and full-height ocean panorama!
         d.scenicPhase = (d.scenicPhase + 1) % 4;
         if (d.scenicPhase === 0) {
           // Follow #1 Vua Bể (prefer viewer-owned fish or highest kills)
@@ -698,14 +700,14 @@ function updateLiveDirector(rawDt) {
           if (top) {
             d.targetUid = top.uid;
             d.targetX = top.x; d.targetY = top.y;
-            d.targetZoom = 0.88; d.priority = 1; d.holdLeft = 7.5;
+            d.targetZoom = baseZoom * 1.14; d.priority = 1; d.holdLeft = 7.5;
           }
         } else if (d.scenicPhase === 2) {
-          // Wide scenic establishing shot across reef
+          // Full-height scenic establishing shot across reef (ZERO black bars!)
           d.targetUid = null;
           d.targetX = world.w * (0.35 + Math.random() * 0.30);
-          d.targetY = world.h * 0.54;
-          d.targetZoom = Math.max(minCamZoom(), 0.56);
+          d.targetY = world.h * 0.52;
+          d.targetZoom = baseZoom;
           d.priority = 0; d.holdLeft = 5.5;
         } else {
           // Densest cluster of living fish
@@ -718,7 +720,7 @@ function updateLiveDirector(rawDt) {
           if (bestF) {
             d.targetUid = bestF.uid;
             d.targetX = bestF.x; d.targetY = bestF.y;
-            d.targetZoom = 0.80; d.priority = 0; d.holdLeft = 6.5;
+            d.targetZoom = baseZoom * 1.08; d.priority = 0; d.holdLeft = 6.5;
           }
         }
       }

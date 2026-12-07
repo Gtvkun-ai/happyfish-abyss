@@ -325,8 +325,8 @@
     while (box.children.length > 55) box.removeChild(box.lastChild);
   }
 
-  function spawnBiteVfx(attacker, victim, dmg, isKill) {
-    soundEffect('bite');
+  function spawnBiteVfx(attacker, victim, dmg, isKill, isNip = false) {
+    soundEffect(isKill?'kill':(isNip?'nip':'bite'),victim.x,victim.y,fishSize(attacker)/100);
     const ang = Math.atan2(victim.y - attacker.y, victim.x - attacker.x);
     const ix = attacker.x + Math.cos(ang) * 18 * attacker.growth;
     const iy = attacker.y + Math.sin(ang) * 18 * attacker.growth;
@@ -549,6 +549,8 @@
     fish.state.apply(fish.skel);
     fish.skel.updateWorldTransform();
     world.fishes.push(fish);
+    if(!parent && logSpawn) soundEffect('spawn',fish.x,fish.y,fishSize(fish)/100);
+    if(parent && genes.mutations.length) soundEffect('mutation',fish.x,fish.y);
     if (!world.lineages.has(fish.lineage)) world.lineages.set(fish.lineage, {name: fish.name, started: world.timeSec});
     else delete world.lineages.get(fish.lineage).ended;
     if (genes.mutations.length) {
@@ -595,6 +597,7 @@
       const line = world.lineages.get(victim.lineage); if (line) line.ended = world.timeSec;
     }
     world.totalDeaths++;
+    if(!killer) soundEffect('death',victim.x,victim.y,fishSize(victim)/100);
 
     for (const c of world.caves) {
       if (c.ownerUid === victim.uid) c.ownerUid = null;
@@ -642,6 +645,7 @@
     const def = DISASTER_DEFS[key];
     d.active = key;
     d.timer = def.dur;
+    soundEffect('alert');
     const others = DISASTER_KEYS.filter(k => k !== key);
     d.nextType = others[Math.floor(Math.random() * others.length)];
 
@@ -751,11 +755,13 @@
       hit.panicTimer = 2.0;
       hit.vx = (hit.x >= x ? 1 : -1) * 190;
       hit.vy = (Math.random() - 0.5) * 100;
+      soundEffect('splash',hit.x,hit.y,fishSize(hit)/100);
       addPopup(hit.x, hit.y - 20, '⚡ Giật mình!', '#fde047');
       return;
     }
 
     if (hit) {
+      if(world.selectedUid!==hit.uid) soundEffect('ui');
       world.selectedUid = hit.uid;
       updateSidebarUI();
       if (world.tool === 'inspect') return;
@@ -765,7 +771,7 @@
       const dropX = clamp(x, 20, world.w - 20);
       const dropY = clamp(y, WATER_TOP + 6, world.h - SAND_H - 12);
       const count = world.tool === 'meat' ? 2 : 5;
-      soundEffect('feed');
+      soundEffect(world.tool==='meat'?'meat':'feed',dropX,dropY);
       for (let k = 0; k < count; k++) {
         world.pellets.push({
           ...nearestFree(dropX + (Math.random() - 0.5) * 32, dropY + (Math.random() - 0.5) * 12, 3),
@@ -866,31 +872,13 @@
     minimapCanvas.addEventListener('pointercancel', () => { miniDragging = false; });
   }
 
-  // Procedural Web Audio, opt-in to respect browser autoplay restrictions.
-  let audioCtx=null, soundOn=false, lastSound={}, ambient=null, ambientKey='';
-  function updateAmbient(){if(!soundOn||!audioCtx)return;if(!ambient){const len=audioCtx.sampleRate*3,b=audioCtx.createBuffer(1,len,audioCtx.sampleRate),a=b.getChannelData(0);let v=0;for(let i=0;i<len;i++){v=(v+Math.random()*.10-.05)/1.08;a[i]=v*3;}const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();src.buffer=b;src.loop=true;filter.type="lowpass";filter.frequency.value=850;gain.gain.value=0;src.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);src.start();ambient={gain,filter};}const waterfall=world.bgId==="601120",rain=world.rainTimer>0,key=`${waterfall}-${rain}`;if(ambientKey===key)return;ambientKey=key;ambient.gain.gain.setTargetAtTime(waterfall?.12:rain?.07:.012,audioCtx.currentTime,.35);ambient.filter.frequency.setTargetAtTime(rain?1800:waterfall?1050:380,audioCtx.currentTime,.35);}
-  function soundEffect(kind){
-    if(!soundOn || !audioCtx || audioCtx.state!=='running')return;
-    const t=audioCtx.currentTime, gap=kind==='bite'?.09:kind==='bubble'?.24:.05;
-    if(t-(lastSound[kind]??-10)<gap)return;lastSound[kind]=t;
-    const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
-    const dur=kind==='bite'?.10:kind==='feed'?.16:.11;
-    osc.type=kind==='bite'?'triangle':'sine';
-    osc.frequency.setValueAtTime(kind==='bite'?210:kind==='feed'?520:320+Math.random()*130,t);
-    osc.frequency.exponentialRampToValueAtTime(kind==='bite'?62:kind==='feed'?145:710,t+dur);
-    gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(kind==='bite'?.045:kind==='feed'?.035:.012,t+.012);gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
-    osc.connect(gain);gain.connect(audioCtx.destination);osc.start(t);osc.stop(t+dur+.01);osc.onended=()=>{osc.disconnect();gain.disconnect();};
-  }
-  window.toggleSound=async()=>{
-    const btn=document.getElementById('btnSound');
-    if(soundOn){soundOn=false;ambientKey='';if(ambient)ambient.gain.gain.setTargetAtTime(0,audioCtx.currentTime,.06);btn.textContent='🔇 Âm thanh: TẮT';btn.classList.remove('active');btn.setAttribute('aria-pressed','false');return;}
-    try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio unavailable');audioCtx=audioCtx||new AC();await audioCtx.resume();soundOn=true;btn.textContent='🔊 Âm thanh: BẬT';btn.classList.add('active');btn.setAttribute('aria-pressed','true');soundEffect('bubble');updateAmbient();}catch(e){soundOn=false;btn.textContent='🔇 Không hỗ trợ âm thanh';}
-  };
+  // Audio is handled by audio.js (FishAudio + 78 embedded WAV assets in audio_bundle.js).
   window.toggleTerrain=()=>{world.terrainDebug=!world.terrainDebug;const b=document.getElementById('btnTerrain');b.classList.toggle('active',world.terrainDebug);b.textContent=`🗺️ Địa hình: ${world.terrainDebug?'BẬT':'TẮT'}`;};
   window.toggleIntent=()=>{world.showIntent=!world.showIntent;const b=document.getElementById('btnIntent');b.classList.toggle('active',world.showIntent);b.setAttribute('aria-pressed',String(world.showIntent));b.textContent=`🎯 Ý định: ${world.showIntent?'BẬT':'TẮT'}`;};
   window.toggleSidebar=()=>{const hidden=document.querySelector('.app').classList.toggle('sidebar-hidden');const b=document.getElementById('btnSidebar');b.textContent=hidden?'▶ Hiện bảng':'◀ Ẩn bảng';b.setAttribute('aria-expanded',String(!hidden));resizeCanvases();updateSidebarUI();};
   // Expose controls
   window.selectFish = (uid) => {
+    if(world.selectedUid!==uid) soundEffect('ui');
     world.selectedUid = uid;
     const f = world.fishes.find(x => x.uid === uid);
     if (f) {
@@ -901,10 +889,12 @@
     updateSidebarUI();
   };
   window.setSpeed = (s) => {
+    if(world.speed!==s) soundEffect('ui');
     world.speed = s;
     for (const v of [0, 1, 2, 5]) document.getElementById('spd' + v).classList.toggle('active', v === s);
   };
   window.setTool = (t) => {
+    if(world.tool!==t) soundEffect('ui');
     world.tool = t;
     const m=document.getElementById('moreTools');m.querySelector('summary').firstChild.textContent=t==='poke'?'Đang chọc cá ':'Công cụ ';if(t==='poke')m.open=false;
     for (const k of ['feed', 'meat', 'inspect', 'poke']) document.getElementById('tool-' + k).classList.toggle('active', k === t);
@@ -914,12 +904,13 @@
       addPopup(world.cam.x, WATER_TOP + 45, '🔧 Máy sục đang kẹt, chưa bật lại được!', '#fbbf24');
       return;
     }
-    world.bubbler = !world.bubbler;
+    world.bubbler = !world.bubbler; soundEffect('ui');
     const btn = document.getElementById('btnBubbler');
     btn.classList.toggle('active', world.bubbler);
     btn.textContent = world.bubbler ? '🫧 Sục Oxy: BẬT' : '🫧 Sục Oxy: TẮT';
   };
   window.treatIch = () => {
+    soundEffect('heal');
     let cured = 0;
     for (const f of world.fishes) {
       if (f.ichTimer > 0) {
@@ -936,6 +927,7 @@
     startDisaster();
   };
   window.waterChange = () => {
+    soundEffect('water');
     world.nh3 = Math.max(0, world.nh3 * 0.55);
     world.o2 = Math.min(100, world.o2 + 18);
     world.temp = Math.max(world.userTemp, world.temp - 2);
@@ -945,6 +937,7 @@
   };
   window.addKelp = () => {
     const kx = clamp(world.cam.x + (Math.random() - 0.5) * 380, 90, world.w - 90);
+    soundEffect('plant',kx,world.h-SAND_H);
     world.kelps.push({
       x: kx,
       blades: 3 + Math.floor(Math.random() * 3),
@@ -956,12 +949,12 @@
     addLog('Đã trồng thêm bụi rong (tăng O2 & chỗ trốn).', 'birth');
   };
   window.rainInsects = () => {
-    world.rainTimer = 6.0;
+    world.rainTimer = 6.0; soundEffect('splash');
     addLog('Trời đổ mưa côn trùng xuống mặt hồ!', 'env');
   };
   window.setBgTheme = (id) => {
     if(!MAPS[id] || world.bgId===id) return;
-    world.bgId = id;document.getElementById('bgSelect').value=id;
+    soundEffect('map'); world.bgId = id;document.getElementById('bgSelect').value=id;
     world.kelps=[]; buildEnvironmentGeometry();
     for(const e of world.eggs) Object.assign(e, nurserySpot(e.x));
     world.plankton=[]; world.hatchRipples=[];
@@ -971,6 +964,7 @@
     if (found) addLog(`🖼️ Đổi nền bể: <b>${found.name}</b>.`, 'env');
   };
   window.clearTank = () => {
+    soundEffect('ui');
     world.fishes = [];
     world.eggs = []; world.hatchRipples = [];
     world.pellets = [];

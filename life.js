@@ -18,7 +18,7 @@ function layEgg(parent,mate,growth,limit=38){
   const duration=(parent.p.group==='predator'?13:9)+Math.random()*4;
   const spot=nurserySpot((parent.x+mate.x)*.5+(Math.random()-.5)*48);
   const egg={...spot,id:parent.id,parent:inherit(parent),mate:inherit(mate),motherUid:mother.uid,generation:Math.max(parent.generation,mate.generation)+1,growth,duration,progress:0,health:100,phase:Math.random()*6.28};
-  world.eggs.push(egg);
+  world.eggs.push(egg);soundEffect('egg',egg.x,egg.y);
   return egg;
 }
 function updateNursery(dt){
@@ -40,6 +40,7 @@ function updateNursery(dt){
     if(mother && ['prey','fighter'].includes(baby.p.group) && !isCrawler(baby)){
       baby.motherUid=mother.uid;baby.nurseryUntil=world.timeSec+34;
     }
+    soundEffect('hatch',e.x,e.y);
     world.hatchRipples.push({x:e.x,y:e.y,life:1.3,phase:e.phase});
     addLog(`Trứng nở: <b>${baby.name} · F${baby.generation}</b>.`,'birth');
   }

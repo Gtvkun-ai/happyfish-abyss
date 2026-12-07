@@ -128,6 +128,7 @@ function spawnViewerFish(groupKey, owner, opts = {}) {
   }
 
   addPopup(fish.x, fish.y - 32, opts.isBoss ? `👑 BOSS ${owner}!` : `${opts.icon || '🐟'} ${owner}`, opts.isBoss ? '#fbbf24' : '#7dd3fc');
+  soundEffect(opts.isBoss ? 'mutation' : 'spawn', fish.x, fish.y, fishSize(fish) / 100);
   if (opts.spotlightSec && liveState.director) {
     setDirectorSpotlight(fish, opts.spotlightSec, opts.isBoss ? 4 : (opts.priority || 3), opts.zoom || 1.0);
   }
@@ -170,7 +171,7 @@ function pushLiveToast(icon, html, tone = 'info') {
 function dropFoodAtCamera(type, count) {
   const dropX = clamp(world.cam.x, 120, world.w - 120);
   const dropY = clamp(world.cam.y - 80, WATER_TOP + 12, world.h - SAND_H - 120);
-  soundEffect('feed');
+  soundEffect(type === 'meat' ? 'meat' : 'feed', dropX, dropY);
   for (let k = 0; k < count; k++) {
     world.pellets.push({
       ...nearestFree(dropX + (Math.random() - 0.5) * 180, dropY + (Math.random() - 0.5) * 40, 3),
@@ -182,6 +183,7 @@ function dropFoodAtCamera(type, count) {
 }
 
 function quickFilterBoost(owner) {
+  soundEffect('water', world.cam.x, world.cam.y);
   world.nh3 = Math.max(0, world.nh3 - 12);
   world.o2 = Math.min(100, world.o2 + 15);
   world.biofilter = Math.min(100, world.biofilter + 10);
@@ -199,6 +201,7 @@ function quickFilterBoost(owner) {
 }
 
 function grandTankRescue(owner) {
+  soundEffect('heal', world.cam.x, world.cam.y);
   world.nh3 = Math.max(0, world.nh3 * 0.4);
   world.o2 = 100;
   world.biofilter = 100;

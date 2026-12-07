@@ -197,6 +197,9 @@
   .menu-title {font-size:10px;font-weight:700;letter-spacing:.10em;text-transform:uppercase;color:#9ecac4;margin:11px 0 7px;}
   .menu-title:first-child{margin-top:0;}
   .menu-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+  .audio-mix {display:grid;gap:5px;margin:8px 0 2px;padding:8px;border:1px solid rgba(148,163,184,.18);border-radius:8px;}
+  .audio-mix label {display:grid;grid-template-columns:73px minmax(0,1fr) 34px;align-items:center;gap:7px;font-size:11px;color:#cbd5e1;}
+  .audio-mix input {width:100%;min-width:0;accent-color:#67c6bd;}
   .menu-grid button {white-space:normal;text-align:left;min-height:30px;}
   .menu-grid select,.menu-grid .temp-ctrl {grid-column:1/-1;width:100%;}
   .menu-grid .temp-ctrl input{flex:1;}
@@ -356,6 +359,7 @@
             <div class="menu-grid"><select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;font-weight:600;cursor:pointer;"></select><button onclick="loadBalancedPreset()" style="border-color:#10b981">🌿 Bể Cân Bằng</button><button onclick="loadChaosPreset()" style="border-color:#f43f5e">⚔️ Hỗn Chiến</button><button onclick="triggerNextDisaster()" style="border-color:#f59e0b" title="Kích hoạt ngay 1 thảm họa ngẫu nhiên">⚡ Thảm Họa</button><button onclick="clearTank()" class="danger">🧹 Xoá Bể</button></div>
             <div class="menu-title">Quan sát &amp; kiểm thử</div>
             <div class="menu-grid"><button onclick="setTool('poke')" id="tool-poke">👉 Chọc / Dọa</button><button onclick="toggleIntent()" id="btnIntent" aria-pressed="false" title="Hiện ý định AI trên đầu cá">🎯 Ý định: TẮT</button><button onclick="toggleSound()" id="btnSound" aria-pressed="false">🔇 Âm thanh: TẮT</button><button onclick="toggleSidebar()" id="btnSidebar" aria-expanded="true">◀ Ẩn bảng</button><button id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button><button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍-</button><button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍+</button><button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460">🖼️ Toàn cảnh</button><button id="btnAtmosphere" onclick="toggleAtmosphere()" class="active" aria-pressed="true">Hiệu ứng nước: BẬT</button><button onclick="toggleLiveHostPanel(true)" style="border-color:#38bdf8;color:#7dd3fc">🎛️ Bảng Host TikTok (H)</button></div>
+            <div class="audio-mix" aria-label="Bộ trộn âm thanh"><label>Tổng<input type="range" min="0" max="100" value="68" oninput="setFishAudioVolume('master',this.value)" aria-label="Tổng"><span id="audio-master-value">68%</span></label><label>Môi trường<input type="range" min="0" max="100" value="70" oninput="setFishAudioVolume('amb',this.value)" aria-label="Môi trường"><span id="audio-amb-value">70%</span></label><label>Sinh vật<input type="range" min="0" max="100" value="80" oninput="setFishAudioVolume('sfx',this.value)" aria-label="Sinh vật"><span id="audio-sfx-value">80%</span></label><label>Giao diện<input type="range" min="0" max="100" value="60" oninput="setFishAudioVolume('ui',this.value)" aria-label="Giao diện"><span id="audio-ui-value">60%</span></label></div>
           </div>
         </details>
       </div>
@@ -446,7 +450,8 @@
     <button id="btnLiveDirector" class="active" onclick="setLiveDirector(!world.live.director)">🎬 Đạo diễn Auto: BẬT</button>
     <button id="btnLiveLegend" class="active" onclick="setLiveLegend(!world.live.showLegend)">📋 Bảng Quà: HIỆN</button>
     <button id="btnLivePortrait" onclick="setLivePortrait(!world.live.portraitPreview)">📱 Khung 9:16: TẮT</button>
-    <button onclick="window.open(location.href.split('?')[0] + '?live=1', '_blank')">🪟 Mở Tab Live Sạch</button>
+    <button onclick="toggleSound()">🔊 Bật/Tắt Âm thanh</button>
+    <button onclick="window.open(location.href.split('?')[0] + '?live=1', '_blank')" style="grid-column:1/-1">🪟 Mở Tab Live Sạch</button>
   </div>
   <div class="menu-title">Giả lập quà TikTok (Test nhanh)</div>
   <div class="lhp-grid">
@@ -479,6 +484,8 @@
 <script src="ai.js"></script>
 <script src="render.js"></script>
 <script src="life.js"></script>
+<script src="audio_bundle.js"></script>
+<script src="audio.js"></script>
 <script src="live.js"></script>
 
 </body>

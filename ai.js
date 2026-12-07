@@ -111,8 +111,9 @@
 
     // Bubble emitters across wide tank (+ waterfall spray on 601120)
     if (world.bubbler && Math.random() < dt * 18) {
-      if (Math.random() < 0.08) soundEffect('bubble');
+      const bubbleSound = Math.random() < 0.08;
       const ax = Math.random() < 0.5 ? 120 : 1320;
+      if(bubbleSound) soundEffect('bubble',ax,world.h-SAND_H-50);
       world.bubbles.push({
         x: ax + (Math.random() - 0.5) * 20,
         y: world.h - SAND_H - 12,
@@ -617,7 +618,7 @@
       }else if(mode==='heal' && target){
         f.tx=target.x;f.ty=target.y;f.intent='heal';spd*=1.28;
         if(dTo(target)<(size+fishSize(target))*.32+18 && f.biteCd<=0){
-          f.biteCd=1.1;playEat(f);
+          f.biteCd=1.1;playEat(f);soundEffect('heal',target.x,target.y);
           const curedIch=target.ichTimer>0;
           if(curedIch)target.ichTimer=0;
           if(target.venomTimer>0)target.venomTimer*=.4;
@@ -634,7 +635,7 @@
           f.hp=Math.min(f.maxHp,f.hp+3.4*dt);f.hunger=Math.max(0,f.hunger-.38*dt);
         }
       }else if(mode==='flee' && target){
-        f.panicTimer=1.6; f.intent='flee';
+        f.panicTimer=1.6; f.intent='flee';if(oldIntent!=='flee')soundEffect('flee',f.x,f.y,fishSize(f)/100);
         const dx=f.x-target.x,dy=f.y-target.y,len=Math.hypot(dx,dy)||1;
         const esc=pickEscapePoint(f,target,refuge,floorY);
         f.tx=esc.x;f.ty=esc.y;
@@ -656,7 +657,7 @@
         if(f.huntTarget!==target.uid){f.huntTarget=target.uid;f.dashLeft=0;}
         f.dashLeft=Math.max(0,f.dashLeft-dt);
         const dashRange=hasTrait(f,'suctionStrike')?160:136;
-        if(!f.dashLeft && d<dashRange && f.stamina>=32 && f.biteCd<=.25 && mode!=='nip' && !isFedSnap) f.dashLeft=.74;
+        if(!f.dashLeft && d<dashRange && f.stamina>=32 && f.biteCd<=.25 && mode!=='nip' && !isFedSnap){ f.dashLeft=.74;soundEffect('dash',f.x,f.y,size/100);}
         const dashing=f.dashLeft>0 && f.stamina>10;
         f.intent=mode==='grudge'||mode==='mob'?mode:mode==='nip'?'nip':dashing?'dash':'stalk';
         const lead=dashing?clamp(d/(spd*2.25),.05,.45):0;
@@ -676,22 +677,22 @@
           if(hasTrait(target,'armored'))dmg*=.5;
           target.hp-=dmg;target.hitFlash=.28;target.panicTimer=1.5;
           target.memory.alarm={uid:f.uid,until:world.timeSec+2};
-          const dead=target.hp<=0;spawnBiteVfx(f,target,dmg,dead);addPopup(target.x,target.y-22,`-${Math.round(dmg)}`,dead?'#ff4d6d':'#fde047');
-          if(hasTrait(target,'venomThorns')){f.venomTimer=4.5;f.memory.poison.set(target.id,world.timeSec+45);f.huntTarget=null;addPopup(f.x,f.y-26,'☠️ Nhớ loài độc 45s','#bef264');}
+          const dead=target.hp<=0;spawnBiteVfx(f,target,dmg,dead,nip);addPopup(target.x,target.y-22,`-${Math.round(dmg)}`,dead?'#ff4d6d':'#fde047');
+          if(hasTrait(target,'venomThorns')){soundEffect('poison',f.x,f.y);f.venomTimer=4.5;f.memory.poison.set(target.id,world.timeSec+45);f.huntTarget=null;addPopup(f.x,f.y-26,'☠️ Nhớ loài độc 45s','#bef264');}
           if(dead){f.hunger=Math.min(100,f.hunger+(nip?5:44));growFish(f,.06);f.hp=Math.min(f.maxHp,f.hp+Math.min(28,f.maxHp*.18));killFish(target,'bị ăn thịt',f);}
           else f.hunger=Math.min(100,f.hunger+(nip?2:5));
         }
       }else if(mode==='graze' && target){
         f.tx=target.x;f.ty=target.y-kelpHeight(target)*.4;arrive=true;
         if(dist(f.x,f.y,f.tx,f.ty)<32 && lineClear(f.x,f.y,f.tx,f.ty,0) && f.biteCd<=0 && target.hp>4){
-          const eaten=Math.min(23,target.hp);target.hp-=eaten;f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
+          const eaten=Math.min(23,target.hp);target.hp-=eaten;f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
         }
       }else if(mode==='corpse' && target){
         f.tx=target.x;f.ty=target.y-6;arrive=true;
         if(dTo(target)<36 && lineClear(f.x,f.y,target.x,target.y,0) && f.biteCd<=0 && target.mass>0){
           const biteAmt=hasTrait(f,'sandSifter')?28:18;
           const eaten=Math.min(biteAmt,target.mass);
-          target.mass-=eaten;f.biteCd=.7;playEat(f);f.hunger=Math.min(100,f.hunger+eaten*1.4);
+          target.mass-=eaten;f.biteCd=.7;playEat(f);soundEffect('scavenge',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+eaten*1.4);
           world.nh3=Math.max(0,world.nh3-eaten*(hasTrait(f,'sandSifter')?.22:.15));
           addPopup(f.x,f.y-18,hasTrait(f,'sandSifter')?'🦀 Dọn cát':'♻️ Dọn xác','#38bdf8');
         }
@@ -699,7 +700,7 @@
         f.tx=target.x;f.ty=target.y+(mode==='steal'&&!target.onFloor?12:0);arrive=true;
         if(mode==='steal' && f.stamina>14){spd*=1.85;staminaRate=-22;}
         const idx=world.pellets.indexOf(target);
-        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);playEat(f);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
+        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
       }else{
         f.wanderTimer-=dt;
         if(f.wanderTimer<=0||dist(f.x,f.y,f.tx,f.ty)<34||oldIntent!=='wander'){

@@ -839,32 +839,55 @@ function updateLiveHud() {
 
 // ============================================================================
 // TikFinity WebSocket Client (ws://localhost:21213/)
+// Detaches old socket handlers before closing to prevent 4s reconnect loops!
 // ============================================================================
 window.connectTikFinity = (urlInput) => {
   const url = (urlInput || document.getElementById('liveWsInput')?.value || liveState.wsUrl).trim();
+  if (liveState.ws && (liveState.ws.readyState === 0 || liveState.ws.readyState === 1) && liveState.wsUrl === url) {
+    return;
+  }
   liveState.wsUrl = url;
   liveState.wsAutoReconnect = true;
   if (liveState.wsRetryTimer) { clearTimeout(liveState.wsRetryTimer); liveState.wsRetryTimer = null; }
-  if (liveState.ws) { try { liveState.ws.close(); } catch (_) {} liveState.ws = null; }
+  if (liveState.ws) {
+    const old = liveState.ws;
+    liveState.ws = null;
+    old.onopen = old.onmessage = old.onclose = old.onerror = null;
+    try { old.close(); } catch (_) {}
+  }
   try {
     const ws = new WebSocket(url);
     liveState.ws = ws;
     ws.onopen = () => {
+      if (liveState.ws !== ws) return;
       liveState.wsConnected = true;
       updateLiveHud();
-      pushLiveToast('📡', 'Đã kết nối <b>TikFinity Live</b>!', 'good');
+      if (!liveState.wsToastShown) {
+        liveState.wsToastShown = true;
+        pushLiveToast('📡', 'Đã kết nối <b>TikFinity Live</b>!', 'good');
+      }
     };
     ws.onmessage = (e) => {
+      if (liveState.ws !== ws) return;
       try { handleTikTokEvent(JSON.parse(e.data), false); } catch (_) {}
     };
     ws.onclose = () => {
+      if (liveState.ws !== ws) return;
+      liveState.ws = null;
       liveState.wsConnected = false;
       updateLiveHud();
-      if (liveState.wsAutoReconnect) {
-        liveState.wsRetryTimer = setTimeout(() => window.connectTikFinity(liveState.wsUrl), 4000);
+      if (liveState.wsAutoReconnect && !liveState.wsRetryTimer) {
+        liveState.wsRetryTimer = setTimeout(() => {
+          liveState.wsRetryTimer = null;
+          window.connectTikFinity(liveState.wsUrl);
+        }, 5000);
       }
     };
-    ws.onerror = () => { liveState.wsConnected = false; updateLiveHud(); };
+    ws.onerror = () => {
+      if (liveState.ws !== ws) return;
+      liveState.wsConnected = false;
+      updateLiveHud();
+    };
   } catch (_) {
     liveState.wsConnected = false;
     updateLiveHud();
@@ -873,8 +896,14 @@ window.connectTikFinity = (urlInput) => {
 
 window.disconnectTikFinity = () => {
   liveState.wsAutoReconnect = false;
+  liveState.wsToastShown = false;
   if (liveState.wsRetryTimer) { clearTimeout(liveState.wsRetryTimer); liveState.wsRetryTimer = null; }
-  if (liveState.ws) { try { liveState.ws.close(); } catch (_) {} liveState.ws = null; }
+  if (liveState.ws) {
+    const old = liveState.ws;
+    liveState.ws = null;
+    old.onopen = old.onmessage = old.onclose = old.onerror = null;
+    try { old.close(); } catch (_) {}
+  }
   liveState.wsConnected = false;
   updateLiveHud();
 };

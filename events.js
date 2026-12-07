@@ -664,6 +664,8 @@ function updateEvents(dt) {
     // Update Spine skeleton transform & color
     a.state.update(dt);
     a.state.apply(a.skel);
+    const crownSlot = a.skel.findSlot('a_crown');
+    if (crownSlot && a.kind !== 'boss') crownSlot.setAttachment(null);
     if (a.hitFlash > 0) a.skel.color.set(1.0, 0.45, 0.45, a.alpha);
     else a.skel.color.set(1, 1, 1, a.alpha);
     a.skel.x = a.x;

@@ -473,10 +473,21 @@
       if(f.stamina<12) f.exhausted=true; else if(f.stamina>=48) f.exhausted=false;
       const others=world.fishes.filter(o=>o!==f && !o.onDryRock);
       const dTo=o=>dist(f.x,f.y,o.x,o.y);
-      const threatList=others.filter(o=>hunter(o) && fishSize(o)>size*1.12 && canSee(f,o) && dTo(o)<Math.min(sight,(o.intent==='dash'||o.dashLeft>0)?220:hasTrait(f,'alarmLeader')?200:155));
+      const threatDistBase = hasTrait(f,'alarmLeader') ? 200 : 155;
+      const threatList=others.filter(o=>hunter(o) && fishSize(o)>size*1.12 && canSee(f,o) && dTo(o)<Math.min(sight,(o.intent==='dash'||o.dashLeft>0)?220:threatDistBase));
       const alarm=f.memory.alarm && others.find(o=>o.uid===f.memory.alarm.uid && dTo(o)<290 && (fishSize(o)>size*1.08 || f.p.group==='prey'));
       if(f.split && f.split.until<=world.timeSec) f.split=null;
       let threat=closest(threatList,dTo) || alarm || (f.split && others.find(o=>o.uid===f.split.uid));
+      // Flee hysteresis: commit to escaping until safely +80px beyond trigger range (prevents flee <-> roam 2-state loop!)
+      if (threat) {
+        f.fleeUid = threat.uid;
+        f.fleeUntil = world.timeSec + 1.6;
+        if (f.everyday) { f.everyday.goal = null; f.everyday.waitUntil = 0; }
+      } else if (f.fleeUntil > world.timeSec && f.fleeUid) {
+        const prevThreat = others.find(o => o.uid === f.fleeUid && dTo(o) < threatDistBase + 85);
+        if (prevThreat) threat = prevThreat;
+        else f.fleeUntil = 0;
+      }
       if(threat && hasTrait(f,'alarmLeader')) for(const ally of others) if(ally.p.group==='prey' && dTo(ally)<220) ally.memory.alarm={uid:threat.uid,until:world.timeSec+2.4};
       const poisonThreat=closest(others.filter(o=>knowsPoison(f,o) && dTo(o)<110),dTo);
       const refuge=shelter(f,floorY);
@@ -598,7 +609,7 @@
         });
         if(food) offer(thief?'steal':'feed',hungry?111:thief?91:55,food);
       }
-      everydayChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry});
+      everydayChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       const choice=choices.reduce((a,b)=>b.score>a.score?b:a);
       let mode=choice.mode, target=choice.target;
       let spd=f.p.spd*f.speedMul*(f.buffTimer>0?1.35:1)*(bloodMoon?1.35:1);
@@ -880,8 +891,8 @@
     for (let i = world.shockwaves.length - 1; i >= 0; i--) {
       const s = world.shockwaves[i];
       s.life -= dt;
-      const t = 1 - Math.max(0, s.life / s.maxLife);
-      s.r = 8 + (s.maxR - 8) * t;
+      const t = clamp(1 - s.life / Math.max(0.01, s.maxLife), 0, 1);
+      s.r = Math.max(1, 8 + (s.maxR - 8) * t);
       if (s.life <= 0) world.shockwaves.splice(i, 1);
     }
     for (let i = world.particles.length - 1; i >= 0; i--) {

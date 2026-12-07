@@ -465,7 +465,8 @@ function handleBossVictory(boss, isTreasureJackpot = false) {
   eventState.flashAlpha = 0.72;
   soundEffect('birth');
   for (let i = 0; i < 3; i++) {
-    world.shockwaves.push({ x: bx, y: by, r: 16, maxR: 260 + i * 95, life: 0.75 + i * 0.15, maxLife: 0.9, color: i === 0 ? '#fde047' : '#f43f5e' });
+    const dur = 0.75 + i * 0.15;
+    world.shockwaves.push({ x: bx, y: by, r: 16, maxR: 260 + i * 95, life: dur, maxLife: dur, color: i === 0 ? '#fde047' : '#f43f5e' });
   }
   for (let i = 0; i < 38; i++) {
     const a = Math.random() * Math.PI * 2, s = 80 + Math.random() * 240;
@@ -956,8 +957,11 @@ function updateEvents(dt) {
 
     a.state.update(dt);
     a.state.apply(a.skel);
-    const crownSlot = a.skel.findSlot('a_crown');
-    if (crownSlot && a.kind !== 'boss') crownSlot.setAttachment(null);
+    // Hide unused crowns on non-bosses & hide Screen-blend glow overlays (blow out to white under non-PMA WebGL)
+    for (const sl of a.skel.slots || []) {
+      if (sl.data.name === 'a_crown' && a.kind !== 'boss') sl.setAttachment(null);
+      if (sl.data.blendMode === spine.BlendMode.Screen || sl.data.name === 'a_lvjing') sl.setAttachment(null);
+    }
     if (a.hitFlash > 0) a.skel.color.set(1.0, 0.45, 0.45, a.alpha);
     else a.skel.color.set(1, 1, 1, a.alpha);
     a.skel.x = a.x;

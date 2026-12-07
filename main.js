@@ -1114,6 +1114,7 @@
   // Main Loop
   let lastTs = performance.now();
   function frame(ts) {
+    requestAnimationFrame(frame);
     const rawDt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
     lastTs = ts;
     const dt = rawDt * world.speed;
@@ -1133,7 +1134,6 @@
     renderBackground();
     renderSpineWebGL();
     renderOverlayFX();
-    requestAnimationFrame(frame);
   }
 
   window.addEventListener("DOMContentLoaded",()=>{

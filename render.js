@@ -191,7 +191,8 @@ function renderOverlayFX() {
 
   // Shockwaves
   for (const s of world.shockwaves) {
-    const alpha = Math.max(0, s.life / s.maxLife);
+    if (!Number.isFinite(s.r) || s.r <= 0) continue;
+    const alpha = clamp(s.life / Math.max(0.01, s.maxLife), 0, 1);
     fx.save();
     fx.globalAlpha = alpha;
     fx.strokeStyle = s.color;

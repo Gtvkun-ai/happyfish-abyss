@@ -208,7 +208,7 @@
   }
 
   const INTENT = {air:'💨',heal:'🩺',seekDoc:'🩺',cool:'❄️',o2:'🫧',court:'💕',ambush:'👁️',stalk:'🎯', dash:'⚡', flee:'❗', grudge:'💢', rest:'💤', mob:'💢', hide:'💤', steal:'⚡', nip:'🎯', graze:'🌿'};
-  const INTENT_LABEL = {air:'Tìm bờ thở',heal:'Trị bệnh',seekDoc:'Tìm Cá Bác Sĩ',cool:'Lặn tránh nóng',o2:'Tìm vùng Oxy',court:'Tìm bạn đời',ambush:'Phục kích',stalk:'Rình mồi',dash:'Lao đớp',flee:'Hoảng chạy',grudge:'Trả thù',rest:'Hồi sức',mob:'Hội đồng',hide:'Trốn sáng',steal:'Cướp cám',nip:'Rỉa vây',graze:'Gặm rong',feed:'Ăn mồi',wander:'Tuần tra'};
+  const INTENT_LABEL = {nursery:'Bơi theo mẹ',nest:'Quanh ổ trứng',air:'Tìm bờ thở',heal:'Trị bệnh',seekDoc:'Tìm Cá Bác Sĩ',cool:'Lặn tránh nóng',o2:'Tìm vùng Oxy',court:'Tìm bạn đời',ambush:'Phục kích',stalk:'Rình mồi',dash:'Lao đớp',flee:'Hoảng chạy',grudge:'Trả thù',rest:'Hồi sức',mob:'Hội đồng',hide:'Trốn sáng',steal:'Cướp cám',nip:'Rỉa vây',graze:'Gặm rong',feed:'Ăn mồi',wander:'Tuần tra'};
   const fishSize = f => f.p.bodyLength * f.growth * f.genes.sizeGene;
   const fishScale = f => f.p.scale * f.growth * f.genes.sizeGene;
   const isCrawler = f => hasTrait(f, 'snailGrazer') || hasTrait(f, 'sandSifter');
@@ -420,11 +420,11 @@
         } else if (f.isFrenzy) {
           const predCount = world.fishes.filter(x => x.p.group === 'predator' && !x.postSpawn).length;
           const mate = world.fishes.find(o => o !== f && o.id === f.id && o.gender !== f.gender && o.growth >= 0.85 && !o.postSpawn && !o.onDryRock && dist(f.x, f.y, o.x, o.y) < 160 && lineClear(f.x, f.y, o.x, o.y, 0));
-          if (mate && world.fishes.length < 44 && predCount < 6) {
-            const fryN = Math.min(2, 6 - predCount + 1);
+          if (mate && world.fishes.length + world.eggs.length < 44 && predCount + pendingPredators() < 6) {
+            const fryN = Math.min(2, 6 - predCount - pendingPredators());
             let born = 0;
             for (let k = 0; k < fryN; k++) {
-              if (spawnFish(f.id, f.x + (k ? 18 : -18), f.y + 10, 0.38, false, f, mate)) born++;
+              if (layEgg(f, mate, .38, 44)) born++;
             }
             for (const par of [f, mate]) {
               par.isFrenzy = false;
@@ -437,8 +437,8 @@
             }
             if (born > 0) {
               const gen = Math.max(f.generation, mate.generation) + 1;
-              addPopup(f.x, f.y - 44, `🥚 Đẻ ${born} cá hồi con!`, '#6ee7b7');
-              addLog(`🥚 Cặp <b>${f.p.vi}</b> đẻ <b>${born} cá con (F${gen})</b> rồi kiệt sức hậu sinh sản!`, 'birth');
+              addPopup(f.x, f.y - 44, `🥚 Đẻ ${born} trứng!`, '#6ee7b7');
+              addLog(`🥚 Cặp <b>${f.p.vi}</b> đẻ <b>${born} trứng (F${gen})</b> rồi kiệt sức hậu sinh sản!`, 'birth');
             }
           } else if (f.frenzyTimer > 14) {
             // No opposite-gender mate found: territorial frenzy ends without cloning!
@@ -474,6 +474,18 @@
       // Utility candidates. Survival outranks ordinary food; desperation shifts the trade-off.
       const choices=[{mode:'wander',score:5}];
       const offer=(mode,score,target=null)=>choices.push({mode,score,target});
+      // Juveniles loosely trail a living mother only when survival/food do not demand otherwise.
+      if(f.motherUid && world.timeSec < f.nurseryUntil && f.hunger>60 && !threat && !f.wounded && !f.exhausted){
+        const mother=others.find(o=>o.uid===f.motherUid && !o.postSpawn && !o.onDryRock && dTo(o)<750);
+        if(mother && !['dash','flee','grudge','mob'].includes(mother.intent)){
+          const gap=(fishSize(mother)+size)*.55+18, side=f.uid%2?1:-1;
+          offer('nursery',60,{x:mother.x-mother.facing*gap,y:mother.y+side*(12+f.uid%4*4),mother});
+        }
+      }
+      if(['prey','fighter'].includes(f.p.group) && !isCrawler(f) && f.hunger>70 && !threat && !f.wounded && !f.exhausted){
+        const egg=world.eggs.find(e=>e.motherUid===f.uid);
+        if(egg)offer('nest',58,{x:egg.x,y:egg.y-65});
+      }
       if(airTarget) offer('air',180,airTarget);
       if(hasTrait(f,'coldLover') && env.temp>=25.5){
         const coolSpot=findCoolRefuge(f);
@@ -525,7 +537,7 @@
       const isPredPair = f.p.group === 'predator' && !hasTrait(f, 'spawningFrenzy');
       const predCountNow = isPredPair ? world.fishes.filter(x => x.p.group === 'predator' && !x.postSpawn).length : 0;
       const breedThresh = isPredPair ? 85 : ((fastBreed ? 66 : (f.p.group === 'prey' ? 76 : 82)) + densityPad);
-      const canCourt = !f.postSpawn && f.breedCd <= 0 && f.growth >= (isPredPair ? .95 : .90) && f.hunger > breedThresh && hpRatio > (isPredPair ? .72 : .55) && world.nh3 < 58 && world.fishes.length < (isPredPair ? 40 : 38) && (!isPredPair || predCountNow < 5) && !hasTrait(f, 'spawningFrenzy');
+      const canCourt = !f.postSpawn && f.breedCd <= 0 && f.growth >= (isPredPair ? .95 : .90) && f.hunger > breedThresh && hpRatio > (isPredPair ? .72 : .55) && world.nh3 < 58 && (world.fishes.length + world.eggs.length) < (isPredPair ? 40 : 38) && (!isPredPair || predCountNow + pendingPredators() < 5) && !hasTrait(f, 'spawningFrenzy');
       if (canCourt) {
         const mateCand = closest(others.filter(o => o.id === f.id && !o.postSpawn && o.growth >= (isPredPair ? .95 : .90) && o.breedCd <= 0 && o.hunger > breedThresh - 8 && o.hp / o.maxHp > (isPredPair ? .70 : .55) && (o.gender !== f.gender || hasTrait(f, 'genderFlip')) && (!isCrawler(f) || Math.abs(o.y - f.y) < 70) && dTo(o) < (isCrawler(f) ? 380 : 760)), dTo);
         if (mateCand) offer('court', isPredPair ? 76 : 72, mateCand);
@@ -593,6 +605,8 @@
         f.tx=target.x;f.ty=target.y;f.intent=mode;spd*=1.15;arrive=true;
       }else if(mode==='seekDoc' && target){
         f.tx=target.x;f.ty=target.y;f.intent='seekDoc';spd*=0.95;arrive=true;
+      }else if((mode==='nursery'||mode==='nest') && target){
+        f.tx=target.x;f.ty=target.y;arrive=true;spd*=1.12;
       }else if(mode==='court' && target){
         f.tx=target.x;f.ty=target.y;f.intent='court';spd*=0.95;arrive=true;
       }else if(mode==='ambush' && target){
@@ -748,18 +762,18 @@
       const predBreed = f.p.group === 'predator' && !hasTrait(f, 'spawningFrenzy');
       const predPop = predBreed ? world.fishes.filter(x => x.p.group === 'predator' && !x.postSpawn).length : 0;
       const threshold = predBreed ? 85 : ((fast?66:(f.p.group==='prey'?76:82))+(world.fishes.length>28?6:0));
-      if(!f.postSpawn && !hasTrait(f,'spawningFrenzy') && f.breedCd<=0 && f.growth>=(predBreed?.95:.90) && f.hunger>threshold && f.hp/f.maxHp>(predBreed?.70:.5) && world.nh3<58 && world.fishes.length<(predBreed?40:38) && (!predBreed || predPop<5)){
+      if(!f.postSpawn && !hasTrait(f,'spawningFrenzy') && f.breedCd<=0 && f.growth>=(predBreed?.95:.90) && f.hunger>threshold && f.hp/f.maxHp>(predBreed?.70:.5) && world.nh3<58 && (world.fishes.length+world.eggs.length)<(predBreed?40:38) && (!predBreed || predPop+pendingPredators()<5)){
         const mates=others.filter(o=>o.id===f.id && !o.postSpawn && o.growth>=(predBreed?.95:.90) && o.breedCd<=0 && o.hunger>threshold-8 && o.hp/o.maxHp>(predBreed?.70:.5) && dTo(o)<155 && lineClear(f.x,f.y,o.x,o.y,0));
         let mate=mates.find(o=>o.gender!==f.gender);
         if(!mate && mates.length && hasTrait(f,'genderFlip')){f.gender=f.gender==='M'?'F':'M';mate=mates[0];addPopup(f.x,f.y-24,'⚧ Đổi giới!','#f472b6');}
         if(mate){
           const babyGrowth = predBreed ? .42 : .54;
-          const baby=spawnFish(f.id,f.x+15,f.y+6,babyGrowth,false,f,mate);
+          const baby=layEgg(f,mate,babyGrowth,predBreed?40:38);
           if(baby){
             f.breedCd=mate.breedCd=(predBreed?68:(fast?16:34))+Math.random()*(predBreed?20:(fast?6:14));
             f.hunger-=predBreed?32:(fast?19:26);
             mate.hunger-=predBreed?22:(fast?10:14);
-            addLog(`<b>${f.p.vi}</b> sinh <b>${baby.name} · F${baby.generation}</b>!`,'birth');
+            addLog(`<b>${f.p.vi}</b> đẻ trứng F${baby.generation}.`,'birth');
           }
         }
       }

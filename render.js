@@ -99,7 +99,10 @@ function renderBackground() {
   }
   bg.stroke();
 
+  renderSandShadows();
   renderTerrainBack();
+  renderPlankton(bg,false);
+  renderEggs();
 
   // Air stone nozzles (left & right-center on wide tank) + rising bubbles
   bg.fillStyle = 'rgba(100, 116, 139, 0.78)';
@@ -175,6 +178,7 @@ function renderOverlayFX() {
   applyCamera2D(fx);
 
   renderTerrainFront();
+  renderPlankton(fx,true);
 
   // Shockwaves
   for (const s of world.shockwaves) {
@@ -249,17 +253,18 @@ function renderOverlayFX() {
       }
     }
     const isSel = f.uid === world.selectedUid;
+    const quietUi = world.zenMode || world.live?.active;
     const headY = f.y - Math.max(20, f.sp.spineJson.skeleton.height * fishScale(f) * .53);
     // Reduce noisy '!' spam on schooling prey unless selected or alarmLeader
-    const showIcon = world.showIntent && INTENT[f.intent] && (f.intent !== 'flee' || isSel || hasTrait(f, 'alarmLeader'));
-    if (showIcon) {
+    const showIcon = !quietUi && world.showIntent && INTENT[f.intent] && (f.intent !== 'flee' || isSel || hasTrait(f, 'alarmLeader'));
+    if (showIcon && (isSel || (!f.hiddenInCave && !f.hiddenInKelp))) {
       const iy = Math.max(WATER_TOP + 12, headY - 16);
       fx.fillStyle = 'rgba(5,15,29,.72)';
       fx.beginPath(); fx.arc(f.x, iy, 10, 0, Math.PI * 2); fx.fill();
       fx.font = '12px system-ui, sans-serif'; fx.textAlign = 'center'; fx.textBaseline = 'middle';
       fx.fillStyle = '#fff'; fx.fillText(INTENT[f.intent], f.x, iy); fx.textBaseline = 'alphabetic';
     }
-    if (isSel || f.hp < f.maxHp * 0.7 || f.isFrenzy) {
+    if (!quietUi && (isSel || (world.showIntent && (f.hp < f.maxHp * 0.7 || f.isFrenzy)))) {
       const bw = 38;
       const bx = f.x - bw / 2;
       const by = Math.max(WATER_TOP + 18, headY);
@@ -268,7 +273,7 @@ function renderOverlayFX() {
       fx.fillStyle = f.hp / f.maxHp > 0.45 ? '#10b981' : '#f43f5e';
       fx.fillRect(bx, by, bw * Math.max(0, f.hp / f.maxHp), 5);
     }
-    if (isSel) {
+    if (isSel && !quietUi) {
       fx.strokeStyle = world.cam.followUid === f.uid ? '#fbbf24' : '#38bdf8';
       fx.lineWidth = 2;
       fx.setLineDash([5, 4]);
@@ -278,6 +283,8 @@ function renderOverlayFX() {
       fx.setLineDash([]);
     }
   }
+
+  window.renderLiveOverlay?.();
 
   // Floating popups with crisp dark outline
   fx.font = 'bold 13px system-ui, sans-serif';
@@ -401,4 +408,54 @@ function renderTerrainDebug() {
   }
   for (const c of world.caves) { fx.strokeStyle = '#a7f3d0'; fx.beginPath(); fx.arc(c.x, c.y, c.r, 0, Math.PI * 2); fx.stroke(); }
   fx.restore();
+}
+
+// Elegant visual layer, kept separate from Spine and ecological state.
+let softShadowSprite=null;
+function renderSandShadows(){
+  if(!world.showAtmosphere)return;
+  if(!softShadowSprite){
+    softShadowSprite=document.createElement('canvas');softShadowSprite.width=96;softShadowSprite.height=96;
+    const c=softShadowSprite.getContext('2d'), g=c.createRadialGradient(48,48,0,48,48,48);
+    g.addColorStop(0,'rgba(1,10,18,.65)');g.addColorStop(.45,'rgba(1,10,18,.36)');g.addColorStop(1,'rgba(1,10,18,0)');c.fillStyle=g;c.fillRect(0,0,96,96);
+  }
+  const floor=world.h-SAND_H-8;
+  bg.save();
+  for(const f of world.fishes){
+    if(f.onDryRock)continue;
+    const elevation=Math.max(0,floor-f.y), close=Math.exp(-elevation/245), size=fishSize(f);
+    if(close<.055)continue;
+    const w=size*(1.05+Math.min(1,elevation/450)*.5), h=Math.max(9,size*.19+elevation*.035);
+    bg.globalAlpha=(.12+.56*close)*close;bg.drawImage(softShadowSprite,f.x-w/2,floor-h*.5,w,h);
+  }
+  bg.restore();
+}
+function renderPlankton(ctx,front){
+  if(!world.showAtmosphere)return;
+  const cam=world.cam, halfW=world.vw/(2*cam.zoom),halfH=world.vh/(2*cam.zoom);
+  ctx.save();ctx.fillStyle=front?'#c8e9dd':'#a8e3e8';
+  for(const a of world.plankton){
+    if((a.depth>.78)!==front || Math.abs(a.x-cam.x)>halfW+5 || Math.abs(a.y-cam.y)>halfH+5)continue;
+    const twinkle=.72+.28*Math.sin(planktonClock*.9+a.phase);
+    ctx.globalAlpha=(front?.22:.15)*twinkle*(1-world.nh3*.004);ctx.beginPath();ctx.arc(a.x,a.y,a.r*(front?1.2:1),0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
+function renderEggs(){
+  bg.save();
+  for(const e of world.eggs){
+    const progress=clamp(e.progress/e.duration,0,1),r=6+progress*1.8;
+    const pulse=1+Math.sin(world.timeSec*(2+progress*4)+e.phase)*.07*progress;
+    bg.globalAlpha=.48+e.health*.0052;
+    const glow=bg.createRadialGradient(e.x-r*.32,e.y-r*.38,0,e.x,e.y,r*pulse);
+    glow.addColorStop(0,'#fff7d3');glow.addColorStop(.52,'#b9d8aa');glow.addColorStop(1,'#608d83');
+    bg.fillStyle=glow;bg.strokeStyle='rgba(230,255,220,.66)';bg.lineWidth=.8;
+    bg.beginPath();bg.ellipse(e.x,e.y,r*pulse,r*.85*pulse,0,0,Math.PI*2);bg.fill();bg.stroke();
+    if(progress>.30){bg.fillStyle='#42696a';bg.beginPath();bg.ellipse(e.x+1,e.y+1,r*.42,r*.24,-.6,0,Math.PI*2);bg.fill();}
+  }
+  for(const p of world.hatchRipples){
+    const t=1-p.life/1.3;bg.globalAlpha=(1-t)*.52;bg.strokeStyle='#d6f5dc';bg.lineWidth=1;bg.beginPath();bg.ellipse(p.x,p.y,6+t*24,3+t*11,0,0,Math.PI*2);bg.stroke();
+    for(let j=0;j<5;j++){const a=p.phase+j*Math.PI*2/5;bg.fillStyle='#f4f8dc';bg.beginPath();bg.arc(p.x+Math.cos(a)*t*23,p.y+Math.sin(a)*t*10-t*9,1.2*(1-t)+.25,0,Math.PI*2);bg.fill();}
+  }
+  bg.restore();
 }

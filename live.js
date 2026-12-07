@@ -1,0 +1,712 @@
+'use strict';
+
+// ============================================================================
+// HappyFish Abyss — TikTok LIVE Fullscreen Engine, Auto-Director & Gift Bridge
+// Clean viewer-only fullscreen mode (?live=1 or L key), hidden Host Panel (H),
+// TikFinity WebSocket (ws://localhost:21213/), and dual-window BroadcastChannel.
+// ============================================================================
+
+const LIVE_GROUPS = {
+  prey:     [1014613, 1014178, 1013852, 1014565, 1014278],         // 5 Cá đàn (1 xu Rose)
+  support:  [1013405, 1013895, 1013788, 1014343, 1013409, 1014540],// 6 Dọn bể & Cộng sinh (1 xu TikTok)
+  bottom:   [1013174, 1014112, 1014078, 1013617, 1013498],         // 5 Tầng đáy (5 xu Finger Heart)
+  fighter:  [1013546, 1014681, 1013427, 1013648, 1013877],         // 5 Chiến binh (10 xu Boxing/Rosa)
+  predator: [1013504, 1014144, 1014243, 1013375, 1014405],         // 5 Săn mồi đỉnh (20 xu Perfume)
+};
+
+const LIVE_MAP_ORDER = ['601051', '601120', '201014', '601001'];
+
+const liveState = {
+  active: false,
+  director: true,
+  showLegend: true,
+  portraitPreview: false,
+  wsUrl: 'ws://localhost:21213/',
+  ws: null,
+  wsConnected: false,
+  wsAutoReconnect: false,
+  wsRetryTimer: null,
+  likeBuffer: 0,
+  totalLikes: 0,
+  totalGifts: 0,
+  totalCoins: 0,
+  queue: [],
+  queueCd: 0,
+  giftStreaks: new Map(), // key -> last repeatCount handled
+  // Auto-Director camera state
+  dir: {
+    targetUid: null,
+    targetX: 1300,
+    targetY: 780,
+    targetZoom: 0.78,
+    priority: 0,      // 0=scenic, 1=action/king, 2=kill/frenzy, 3=VIP gift
+    holdLeft: 0,
+    pauseLeft: 0,     // pauses briefly if host drags camera manually
+    scenicPhase: 0,
+    scanCd: 0,
+  },
+  hudTick: 0,
+  rrIndex: { prey: 0, support: 0, bottom: 0, fighter: 0, predator: 0 },
+};
+
+// Expose cleanly on world so render.js / main.js can inspect live state
+if (typeof world !== 'undefined') world.live = liveState;
+
+// Dual-window sync: Host can open a second tab to trigger gifts/settings without touching the OBS Live tab!
+const liveChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('happyfish-live') : null;
+if (liveChannel) {
+  liveChannel.onmessage = (ev) => {
+    const msg = ev.data;
+    if (!msg || !msg.type) return;
+    if (msg.type === 'tiktokEvent' && liveState.active) handleTikTokEvent(msg.payload, false);
+    else if (msg.type === 'setOption' && liveState.active) {
+      if (msg.key === 'director') setLiveDirector(msg.val, false);
+      if (msg.key === 'legend') setLiveLegend(msg.val, false);
+      if (msg.key === 'portrait') setLivePortrait(msg.val, false);
+      if (msg.key === 'bgId') setBgTheme(msg.val);
+    }
+  };
+}
+
+function cleanUser(raw) {
+  const s = String(raw || 'Viewer').trim().replace(/^@+/, '');
+  return s ? '@' + s.slice(0, 16) : '@Viewer';
+}
+
+function pickNextSpecies(groupKey) {
+  const arr = LIVE_GROUPS[groupKey] || LIVE_GROUPS.prey;
+  const idx = (liveState.rrIndex[groupKey] || 0) % arr.length;
+  liveState.rrIndex[groupKey] = idx + 1;
+  return arr[idx];
+}
+
+function makeRoomForViewerFish() {
+  const totalSlots = world.fishes.length + (world.eggs ? world.eggs.length : 0);
+  if (totalSlots < 65) return true;
+  // Evict weakest/oldest unowned wild fish so paid viewer gifts NEVER get dropped!
+  const wild = world.fishes
+    .filter(f => !f.ownerName && !f.isBoss)
+    .sort((a, b) => (a.kills - b.kills) || (a.hp / a.maxHp - b.hp / b.maxHp) || (b.age - a.age));
+  if (!wild.length) return false;
+  const idx = world.fishes.indexOf(wild[0]);
+  if (idx >= 0) world.fishes.splice(idx, 1);
+  return true;
+}
+
+function spawnViewerFish(groupKey, owner, opts = {}) {
+  if (!makeRoomForViewerFish()) return null;
+  const spId = opts.speciesId || pickNextSpecies(groupKey);
+  const spanX = Math.min(460, (world.vw / Math.max(0.4, world.cam.zoom)) * 0.55);
+  const x = clamp(opts.x ?? (world.cam.x + (Math.random() - 0.5) * spanX), 130, world.w - 130);
+  const y = opts.y; // let spawnFish choose proper depth layer (crawlers on floor, surface on top, etc.)
+  const growth = opts.growth ?? (opts.isBoss ? 1.15 : 0.96);
+  const fish = spawnFish(spId, x, y, growth, false);
+  if (!fish) return null;
+
+  fish.ownerName = owner;
+  fish.name = `${owner} · ${fish.p.vi.split(' ').slice(0, 3).join(' ')}`;
+  if (opts.gender) fish.gender = opts.gender;
+
+  if (opts.isBoss) {
+    fish.isBoss = true;
+    fish.genes.sizeGene = 1.34;
+    fish.genes.speedGene = 1.28;
+    fish.genes.immuneGene = 1.75;
+    fish.genes.aggressionOffset = clamp(fish.genes.aggressionOffset + 25, 15, 65);
+    const palette = opts.tint || [[1.26, 1.12, 0.50], [1.26, 0.64, 0.70], [0.90, 0.72, 1.26]][Math.floor(Math.random() * 3)];
+    fish.genes.tint = [...palette];
+    fish.genes.colorLabel = 'Hoàng Kim Boss';
+    fish.genes.mutations = ['Boss Hoàng Kim'];
+    fish.maxHp = fish.p.hp * fish.growth * fish.genes.sizeGene * 1.25;
+    fish.hp = fish.maxHp;
+    fish.speedMul = fish.genes.speedGene;
+    fish.kills = Math.max(fish.kills, 2); // wears golden crown!
+    world.shockwaves.push({ x: fish.x, y: fish.y, r: 14, maxR: 120, life: 0.6, maxLife: 0.6, color: 'rgba(251, 191, 36, 0.95)' });
+    world.shake = Math.min(8, world.shake + 5);
+  } else {
+    world.shockwaves.push({ x: fish.x, y: fish.y, r: 10, maxR: 62, life: 0.42, maxLife: 0.42, color: 'rgba(56, 189, 248, 0.85)' });
+  }
+
+  addPopup(fish.x, fish.y - 32, opts.isBoss ? `👑 BOSS ${owner}!` : `${opts.icon || '🐟'} ${owner}`, opts.isBoss ? '#fbbf24' : '#7dd3fc');
+  if (opts.spotlightSec && liveState.director) {
+    setDirectorSpotlight(fish, opts.spotlightSec, opts.isBoss ? 4 : (opts.priority || 3), opts.zoom || 1.0);
+  }
+  return fish;
+}
+
+function setDirectorSpotlight(fish, sec = 5, priority = 3, zoom = 0.98) {
+  const d = liveState.dir;
+  if (!fish || (d.holdLeft > 0 && d.priority > priority)) return;
+  d.targetUid = fish.uid;
+  d.targetX = fish.x;
+  d.targetY = fish.y;
+  d.targetZoom = zoom;
+  d.priority = priority;
+  d.holdLeft = sec;
+}
+
+// Hook called from main.js killFish() so Auto-Director immediately catches dramatic kills!
+window.onLiveKill = (killer, victim) => {
+  if (!liveState.active || !liveState.director || !killer) return;
+  setDirectorSpotlight(killer, 5.2, 2, 1.02);
+  if (killer.ownerName || victim?.ownerName) {
+    const kLbl = killer.ownerName ? `${killer.ownerName} (${killer.p.vi})` : killer.p.vi;
+    const vLbl = victim?.ownerName ? `${victim.ownerName}` : (victim?.p.vi || 'con mồi');
+    pushLiveToast('⚔️', `<b>${kLbl}</b> vừa hạ <b>${vLbl}</b>!`, 'kill');
+  }
+};
+
+function pushLiveToast(icon, html, tone = 'info') {
+  const box = document.getElementById('liveToasts');
+  if (!box) return;
+  const el = document.createElement('div');
+  el.className = `live-toast toast-${tone}`;
+  el.innerHTML = `<span class="lt-ico">${icon}</span><span class="lt-txt">${html}</span>`;
+  box.prepend(el);
+  while (box.children.length > 3) box.removeChild(box.lastChild);
+  setTimeout(() => { el.classList.add('fade-out'); setTimeout(() => el.remove(), 320); }, 4200);
+}
+
+function dropFoodAtCamera(type, count) {
+  const dropX = clamp(world.cam.x, 120, world.w - 120);
+  const dropY = clamp(world.cam.y - 80, WATER_TOP + 12, world.h - SAND_H - 120);
+  soundEffect('feed');
+  for (let k = 0; k < count; k++) {
+    world.pellets.push({
+      ...nearestFree(dropX + (Math.random() - 0.5) * 180, dropY + (Math.random() - 0.5) * 40, 3),
+      type,
+      onFloor: false,
+      age: 0,
+    });
+  }
+}
+
+function quickFilterBoost(owner) {
+  world.nh3 = Math.max(0, world.nh3 - 12);
+  world.o2 = Math.min(100, world.o2 + 15);
+  world.biofilter = Math.min(100, world.biofilter + 10);
+  if (world.disaster.active === 'bubblerJam') world.disaster.timer = Math.max(1, world.disaster.timer - 6);
+  for (let i = 0; i < 16; i++) {
+    world.bubbles.push({
+      x: clamp(world.cam.x + (Math.random() - 0.5) * 380, 60, world.w - 60),
+      y: world.h - SAND_H - 14 - Math.random() * 140,
+      r: 2.5 + Math.random() * 4,
+      vy: -95 - Math.random() * 65,
+    });
+  }
+  addPopup(world.cam.x, world.cam.y - 40, `🫧 ${owner} Lọc nước!`, '#67e8f9');
+  pushLiveToast('🍦', `<b>${owner}</b> lọc nhanh hồ cá (-12% NH₃, +15% O₂)!`, 'good');
+}
+
+function grandTankRescue(owner) {
+  world.nh3 = Math.max(0, world.nh3 * 0.4);
+  world.o2 = 100;
+  world.biofilter = 100;
+  world.temp = world.userTemp;
+  world.bubbler = true;
+  if (world.disaster.active) world.disaster.timer = Math.min(world.disaster.timer, 1);
+  for (const f of world.fishes) {
+    f.ichTimer = 0;
+    f.venomTimer = 0;
+    f.hp = Math.min(f.maxHp, f.hp + f.maxHp * 0.35);
+  }
+  for (let i = 0; i < 3; i++) addKelp();
+  const doc = spawnViewerFish('support', owner, { speciesId: 1014343, icon: '🩺', spotlightSec: 4.5, priority: 3, zoom: 0.92 });
+  addPopup(world.cam.x, world.cam.y - 50, `💐 ${owner} ĐẠI TÁI TẠO BỂ!`, '#6ee7b7');
+  pushLiveToast('💐', `<b>${owner}</b> cứu sạch bể (+100% O₂, trị nấm, +3 rong, +1 Cá Bác Sĩ)!`, 'good');
+  return doc;
+}
+
+// ============================================================================
+// Full 26-Species + Water-Care + Disaster TikTok Gift Router
+// ============================================================================
+function resolveGiftAction(giftNameRaw, coins) {
+  const name = String(giftNameRaw || '').toLowerCase();
+  // Exact / popular TikTok gift names first
+  if (name.includes('rose') || name.includes('hoa hồng') || name.includes('hoa hong')) return 'rose_1';
+  if (name.includes('tiktok')) return 'tiktok_1';
+  if (name.includes('ice cream') || name.includes('kem') || name === 'gg') return 'filter_1';
+  if (name.includes('heart me') || name.includes('yêu tôi')) return 'insects_1';
+  if (name.includes('finger heart') || name.includes('bắn tim') || name.includes('ban tim')) return 'bottom_5';
+  if (name.includes('panda') || name.includes('gấu trúc') || name.includes('speaker')) return 'clean_5';
+  if (name.includes('boxing') || name.includes('găng') || name.includes('rosa') || name.includes('dolphin') || name.includes('necklace')) return 'fighter_10';
+  if (name.includes('perfume') || name.includes('nước hoa') || name.includes('nuoc hoa')) return 'predator_20';
+  if (name.includes('doughnut') || name.includes('donut') || name.includes('bánh')) return 'disaster_30';
+  if (name.includes('bouquet') || name.includes('bó hoa') || name.includes('bo hoa')) return 'rescue_30';
+  if (name.includes('sunglass') || name.includes('kính râm') || name.includes('love you')) return 'world_199';
+  if (name.includes('cap') || name.includes('hat') || name.includes('mũ') || name.includes('crane') || name.includes('hạc') || name.includes('hand heart') || name.includes('confetti')) return 'boss_99';
+
+  // Fallback by coin tier so NO TikTok gift is ever missed!
+  const c = Number(coins) || 1;
+  if (c >= 199) return 'world_199';
+  if (c >= 99)  return 'boss_99';
+  if (c >= 30)  return 'disaster_30';
+  if (c >= 20)  return 'predator_20';
+  if (c >= 10)  return 'fighter_10';
+  if (c >= 5)   return 'bottom_5';
+  return Math.random() < 0.55 ? 'rose_1' : 'tiktok_1';
+}
+
+function executeGiftAction(item) {
+  const { action, owner, giftLabel } = item;
+  switch (action) {
+    case 'rose_1': {
+      const f = spawnViewerFish('prey', owner, { icon: '🌹', spotlightSec: 3.5, priority: 1, zoom: 0.90 });
+      if (f) pushLiveToast('🌹', `<b>${owner}</b> thả <b>${f.p.vi}</b> (Cá đàn)!`, 'info');
+      break;
+    }
+    case 'tiktok_1': {
+      const f = spawnViewerFish('support', owner, { icon: '🎵', spotlightSec: 3.5, priority: 1, zoom: 0.90 });
+      if (f) pushLiveToast('🎵', `<b>${owner}</b> thả <b>${f.p.vi}</b> (Đội dọn bể)!`, 'good');
+      break;
+    }
+    case 'filter_1':
+      quickFilterBoost(owner);
+      break;
+    case 'insects_1':
+      world.rainTimer = Math.max(world.rainTimer, 4.5);
+      addPopup(world.cam.x, WATER_TOP + 45, `🌧️ ${owner} gọi Mưa Bọ!`, '#bef264');
+      pushLiveToast('🤍', `<b>${owner}</b> gọi <b>Mưa Côn Trùng</b> xuống mặt hồ!`, 'info');
+      break;
+    case 'bottom_5': {
+      const f = spawnViewerFish('bottom', owner, { icon: '🫰', spotlightSec: 4.0, priority: 2, zoom: 0.92 });
+      if (f) pushLiveToast('🫰', `<b>${owner}</b> thả <b>${f.p.vi}</b> (Tầng đáy)!`, 'info');
+      break;
+    }
+    case 'clean_5':
+      waterChange();
+      treatIch();
+      addPopup(world.cam.x, world.cam.y - 45, `💧 ${owner} Thay nước + Trị nấm!`, '#6ee7b7');
+      pushLiveToast('🐼', `<b>${owner}</b> vừa <b>Thay 40% Nước + Trị Nấm</b> toàn bể!`, 'good');
+      break;
+    case 'fighter_10': {
+      const f = spawnViewerFish('fighter', owner, { icon: '🥊', spotlightSec: 4.5, priority: 3, zoom: 0.98 });
+      if (f) pushLiveToast('🥊', `<b>${owner}</b> thả Chiến Binh <b>${f.p.vi}</b>!`, 'warn');
+      break;
+    }
+    case 'predator_20': {
+      const f = spawnViewerFish('predator', owner, { icon: '🧴', spotlightSec: 5.5, priority: 3, zoom: 1.02 });
+      if (f) pushLiveToast('🧴', `<b>${owner}</b> thả Săn Mồi Đỉnh <b>${f.p.vi}</b>!`, 'kill');
+      break;
+    }
+    case 'disaster_30': {
+      startDisaster();
+      const title = DISASTER_DEFS[world.disaster.active]?.title || 'Thảm Họa';
+      pushLiveToast('🍩', `<b>${owner}</b> triệu hồi <b>${title}</b>! Mau cứu cá!`, 'kill');
+      break;
+    }
+    case 'rescue_30':
+      grandTankRescue(owner);
+      break;
+    case 'boss_99': {
+      const f = spawnViewerFish('predator', owner, { icon: '👑', isBoss: true, spotlightSec: 7.0, priority: 4, zoom: 1.06 });
+      if (f) pushLiveToast('🎩', `<b>👑 ${owner}</b> triệu hồi <b>BOSS ${f.p.vi} HOÀNG KIM</b>!`, 'boss');
+      break;
+    }
+    case 'world_199': {
+      const curIdx = LIVE_MAP_ORDER.indexOf(world.bgId);
+      const nextMap = LIVE_MAP_ORDER[(curIdx + 1) % LIVE_MAP_ORDER.length];
+      setBgTheme(nextMap);
+      const m = spawnViewerFish('predator', owner, { speciesId: 1014405, gender: 'M', isBoss: true, x: world.w * 0.48, spotlightSec: 7.5, priority: 4, zoom: 0.92 });
+      spawnViewerFish('predator', owner, { speciesId: 1014405, gender: 'F', isBoss: true, x: world.w * 0.52 });
+      pushLiveToast('🕶️', `<b>🌍 ${owner}</b> đổi sang <b>${MAPS[nextMap]?.name}</b> + thả cặp <b>Cá Hồi Hoàng Kim</b>!`, 'boss');
+      if (m) setDirectorSpotlight(m, 7.5, 4, 0.92);
+      break;
+    }
+    default: {
+      const f = spawnViewerFish('prey', owner, { icon: '🎁', spotlightSec: 3.5, priority: 1, zoom: 0.90 });
+      if (f) pushLiveToast('🎁', `<b>${owner}</b> (${giftLabel || 'Quà'}) thả <b>${f.p.vi}</b>!`, 'info');
+    }
+  }
+}
+
+function handleTikTokEvent(msg, allowBroadcast = false) {
+  if (!msg || !msg.event) return;
+  if (allowBroadcast && liveChannel && !liveState.active) {
+    // Host clicked simulator in Tab 2 while OBS Live runs in Tab 1 -> forward it!
+    liveChannel.postMessage({ type: 'tiktokEvent', payload: msg });
+  }
+  const ev = msg.event;
+  const d = msg.data || {};
+  const owner = cleanUser(d.nickname || d.uniqueId || 'Viewer');
+
+  if (ev === 'like') {
+    const inc = Math.max(1, Number(d.likeCount) || 1);
+    liveState.totalLikes += inc;
+    liveState.likeBuffer += inc;
+    while (liveState.likeBuffer >= 100) {
+      liveState.likeBuffer -= 100;
+      dropFoodAtCamera('pellet', 5);
+      addPopup(world.cam.x, WATER_TOP + 52, `❤️ 100 Tym! Rải Cám (${owner})`, '#fbbf24');
+      pushLiveToast('❤️', `Đủ <b>100 Tym</b>! Rải cám nuôi bể từ <b>${owner}</b>`, 'info');
+    }
+    return;
+  }
+
+  if (ev === 'follow') {
+    dropFoodAtCamera('meat', 3);
+    addPopup(world.cam.x, WATER_TOP + 52, `➕ ${owner} Follow → Thả Thịt!`, '#fb7185');
+    pushLiveToast('➕', `Cảm ơn <b>${owner}</b> vừa Follow → <b>Thả 1 nắm Thịt tươi</b>!`, 'warn');
+    return;
+  }
+
+  if (ev === 'share') {
+    addKelp();
+    world.o2 = Math.min(100, world.o2 + 8);
+    addPopup(world.cam.x, WATER_TOP + 52, `↗️ ${owner} Share → +Rong!`, '#6ee7b7');
+    pushLiveToast('↗️', `<b>${owner}</b> vừa Share Live → <b>+1 bụi Rong & +8% O₂</b>!`, 'good');
+    return;
+  }
+
+  if (ev === 'gift') {
+    // Handle TikFinity streak repeatCount cleanly (avoid duplicate triggers while streak is ongoing)
+    const repeat = Math.max(1, Number(d.repeatCount) || 1);
+    const key = `${d.userId || owner}:${d.giftId || d.giftName}`;
+    let delta = repeat;
+    if (d.giftType === 1 && d.repeatEnd === false) {
+      const prev = liveState.giftStreaks.get(key) || 0;
+      delta = Math.max(0, repeat - prev);
+      liveState.giftStreaks.set(key, repeat);
+    } else if (d.repeatEnd === true) {
+      const prev = liveState.giftStreaks.get(key) || 0;
+      delta = Math.max(0, repeat - prev);
+      liveState.giftStreaks.delete(key);
+    }
+    if (delta <= 0) return;
+
+    const coins = Number(d.diamondCount ?? d.coins ?? 1) || 1;
+    liveState.totalGifts += delta;
+    liveState.totalCoins += coins * delta;
+    const action = resolveGiftAction(d.giftName, coins);
+    // Cap burst queue per streak to 8 items to keep gift storms fluid and snappy
+    const queuedCount = Math.min(delta, 8);
+    for (let i = 0; i < queuedCount; i++) {
+      liveState.queue.push({ action, owner, coins, giftLabel: d.giftName });
+    }
+  }
+}
+
+// ============================================================================
+// AI Auto-Director Camera (Smooth, anti-whiplash, drama-driven)
+// ============================================================================
+function updateLiveDirector(rawDt) {
+  if (!liveState.active || !liveState.director) return;
+  const d = liveState.dir;
+  if (d.pauseLeft > 0) { d.pauseLeft = Math.max(0, d.pauseLeft - rawDt); return; }
+
+  d.holdLeft = Math.max(0, d.holdLeft - rawDt);
+  d.scanCd -= rawDt;
+
+  // Release dead tracked fish early
+  if (d.targetUid != null) {
+    const tf = world.fishes.find(f => f.uid === d.targetUid);
+    if (!tf) {
+      d.targetUid = null;
+      d.holdLeft = Math.min(d.holdLeft, 0.6);
+      d.priority = 0;
+    } else {
+      d.targetX = tf.x;
+      d.targetY = tf.y;
+    }
+  }
+
+  // Scan for new highlight when hold expires (or every 0.6s for higher-priority combat!)
+  if (d.scanCd <= 0) {
+    d.scanCd = 0.55;
+    if (d.holdLeft <= 0 || d.priority < 2) {
+      // Priority 2: Active dash / mob / spawning frenzy / bite drama
+      const dramatic = world.fishes.find(f =>
+        f.intent === 'dash' || f.intent === 'mob' || f.isFrenzy || (f.hitFlash > 0 && f.p.group !== 'prey')
+      );
+      if (dramatic && (d.holdLeft <= 0 || d.priority < 2)) {
+        setDirectorSpotlight(dramatic, 5.2, 2, 0.96);
+      } else if (d.holdLeft <= 0) {
+        // Priority 1 / 0: Alternate between Top King / Viewer fish, densest cluster, and wide ocean panorama!
+        d.scenicPhase = (d.scenicPhase + 1) % 4;
+        if (d.scenicPhase === 0) {
+          // Follow #1 Vua Bể (prefer viewer-owned fish or highest kills)
+          const top = [...world.fishes].sort((a, b) =>
+            ((b.isBoss ? 500 : 0) + b.kills * 120 + (b.ownerName ? 60 : 0) + b.age * 0.4) -
+            ((a.isBoss ? 500 : 0) + a.kills * 120 + (a.ownerName ? 60 : 0) + a.age * 0.4)
+          )[0];
+          if (top) {
+            d.targetUid = top.uid;
+            d.targetX = top.x; d.targetY = top.y;
+            d.targetZoom = 0.88; d.priority = 1; d.holdLeft = 7.5;
+          }
+        } else if (d.scenicPhase === 2) {
+          // Wide scenic establishing shot across reef
+          d.targetUid = null;
+          d.targetX = world.w * (0.35 + Math.random() * 0.30);
+          d.targetY = world.h * 0.54;
+          d.targetZoom = Math.max(minCamZoom(), 0.56);
+          d.priority = 0; d.holdLeft = 5.5;
+        } else {
+          // Densest cluster of living fish
+          let bestF = null, bestN = -1;
+          for (const f of world.fishes) {
+            let n = 0;
+            for (const o of world.fishes) if (Math.hypot(f.x - o.x, f.y - o.y) < 340) n++;
+            if (n > bestN) { bestN = n; bestF = f; }
+          }
+          if (bestF) {
+            d.targetUid = bestF.uid;
+            d.targetX = bestF.x; d.targetY = bestF.y;
+            d.targetZoom = 0.80; d.priority = 0; d.holdLeft = 6.5;
+          }
+        }
+      }
+    }
+  }
+
+  // Critically-damped silky camera motion (zero jitter!)
+  const panAlpha = 1 - Math.exp(-rawDt * 2.6);
+  const zoomAlpha = 1 - Math.exp(-rawDt * 1.9);
+  world.cam.followUid = null; // Director owns camera cleanly
+  world.cam.x += (d.targetX - world.cam.x) * panAlpha;
+  world.cam.y += (d.targetY - world.cam.y) * panAlpha;
+  world.cam.zoom += (d.targetZoom - world.cam.zoom) * zoomAlpha;
+  clampCamera();
+}
+
+// Called every animation frame from main.js
+window.updateLiveSystem = (rawDt) => {
+  // Drain gift queue smoothly (0.35s spacing prevents FPS spikes during gift storms)
+  if (liveState.queue.length) {
+    liveState.queueCd -= rawDt;
+    if (liveState.queueCd <= 0) {
+      liveState.queueCd = 0.35;
+      executeGiftAction(liveState.queue.shift());
+    }
+  }
+
+  updateLiveDirector(rawDt);
+
+  liveState.hudTick += rawDt;
+  if (liveState.hudTick >= 0.30) {
+    liveState.hudTick = 0;
+    updateLiveHud();
+  }
+};
+
+// Drawn inside renderOverlayFX (world-space) for viewer nameplates & Boss golden aura
+window.renderLiveOverlay = () => {
+  const showNames = liveState.active || world.fishes.some(f => f.ownerName);
+  if (!showNames) return;
+  fx.save();
+  fx.textAlign = 'center';
+  fx.textBaseline = 'middle';
+  for (const f of world.fishes) {
+    if (!f.ownerName) continue;
+    const headY = f.y - Math.max(24, f.sp.spineJson.skeleton.height * fishScale(f) * 0.56);
+    const isSpot = liveState.active && liveState.dir.targetUid === f.uid && liveState.dir.priority >= 3;
+    if (f.isBoss || isSpot) {
+      fx.strokeStyle = f.isBoss ? 'rgba(251, 191, 36, 0.82)' : 'rgba(56, 189, 248, 0.72)';
+      fx.lineWidth = f.isBoss ? 2.6 : 1.8;
+      fx.beginPath();
+      fx.arc(f.x, f.y, fishSize(f) * 0.52 + Math.sin(world.timeSec * 5) * 3, 0, Math.PI * 2);
+      fx.stroke();
+    }
+    const label = (f.isBoss ? '👑 ' : '') + f.ownerName;
+    fx.font = f.isBoss ? 'bold 13px system-ui, sans-serif' : '600 11px system-ui, sans-serif';
+    const tw = fx.measureText(label).width + 12;
+    const ny = Math.max(WATER_TOP + 16, headY - 12);
+    fx.fillStyle = f.isBoss ? 'rgba(66, 32, 6, 0.84)' : 'rgba(6, 20, 34, 0.76)';
+    fx.strokeStyle = f.isBoss ? 'rgba(251, 191, 36, 0.85)' : 'rgba(125, 211, 252, 0.50)';
+    fx.lineWidth = 1.1;
+    fx.beginPath();
+    if (fx.roundRect) fx.roundRect(f.x - tw / 2, ny - 9, tw, 18, 9);
+    else fx.rect(f.x - tw / 2, ny - 9, tw, 18);
+    fx.fill();
+    fx.stroke();
+    fx.fillStyle = f.isBoss ? '#fde047' : '#e0f2fe';
+    fx.fillText(label, f.x, ny);
+  }
+  fx.restore();
+};
+
+function updateLiveHud() {
+  if (!liveState.active) return;
+  const statsEl = document.getElementById('liveStatsPill');
+  if (statsEl) {
+    const dis = world.disaster.active ? ` · <span style="color:#fda4af">🚨 ${DISASTER_DEFS[world.disaster.active]?.title} (${Math.ceil(world.disaster.timer)}s)</span>` : '';
+    statsEl.innerHTML =
+      `<span>🫧 O₂ <b>${Math.round(world.o2)}%</b></span>` +
+      `<span>☠️ NH₃ <b style="color:${world.nh3 > 50 ? '#fb7185' : '#6ee7b7'}">${Math.round(world.nh3)}%</b></span>` +
+      `<span>🌡️ <b>${Math.round(world.temp)}°C</b></span>` +
+      `<span>🐟 <b>${world.fishes.length}</b></span>` +
+      `<span>❤️ <b>${liveState.likeBuffer}/100</b></span>` + dis;
+  }
+  const topEl = document.getElementById('liveTopKings');
+  if (topEl) {
+    const top3 = [...world.fishes]
+      .sort((a, b) => (b.kills * 120 + (b.isBoss ? 80 : 0) + b.age) - (a.kills * 120 + (a.isBoss ? 80 : 0) + a.age))
+      .slice(0, 3);
+    const medals = ['🥇', '🥈', '🥉'];
+    topEl.innerHTML = top3.map((f, i) =>
+      `<div class="live-king-row"><span>${medals[i]} <b>${f.ownerName || f.p.vi}</b></span><span>💀${f.kills} · ${Math.floor(f.age)}s</span></div>`
+    ).join('');
+  }
+  const st = document.getElementById('liveWsStatus');
+  if (st) {
+    st.textContent = liveState.wsConnected ? '🟢 Đã nối TikFinity (21213)' : '⚪ Chưa nối TikFinity';
+  }
+}
+
+// ============================================================================
+// TikFinity WebSocket Client (ws://localhost:21213/)
+// ============================================================================
+window.connectTikFinity = (urlInput) => {
+  const url = (urlInput || document.getElementById('liveWsInput')?.value || liveState.wsUrl).trim();
+  liveState.wsUrl = url;
+  liveState.wsAutoReconnect = true;
+  if (liveState.wsRetryTimer) { clearTimeout(liveState.wsRetryTimer); liveState.wsRetryTimer = null; }
+  if (liveState.ws) { try { liveState.ws.close(); } catch (_) {} liveState.ws = null; }
+  try {
+    const ws = new WebSocket(url);
+    liveState.ws = ws;
+    ws.onopen = () => {
+      liveState.wsConnected = true;
+      updateLiveHud();
+      pushLiveToast('📡', 'Đã kết nối <b>TikFinity Live</b>!', 'good');
+    };
+    ws.onmessage = (e) => {
+      try { handleTikTokEvent(JSON.parse(e.data), false); } catch (_) {}
+    };
+    ws.onclose = () => {
+      liveState.wsConnected = false;
+      updateLiveHud();
+      if (liveState.wsAutoReconnect) {
+        liveState.wsRetryTimer = setTimeout(() => window.connectTikFinity(liveState.wsUrl), 4000);
+      }
+    };
+    ws.onerror = () => { liveState.wsConnected = false; updateLiveHud(); };
+  } catch (_) {
+    liveState.wsConnected = false;
+    updateLiveHud();
+  }
+};
+
+window.disconnectTikFinity = () => {
+  liveState.wsAutoReconnect = false;
+  if (liveState.wsRetryTimer) { clearTimeout(liveState.wsRetryTimer); liveState.wsRetryTimer = null; }
+  if (liveState.ws) { try { liveState.ws.close(); } catch (_) {} liveState.ws = null; }
+  liveState.wsConnected = false;
+  updateLiveHud();
+};
+
+// ============================================================================
+// Mode Toggles (Pure Fullscreen Viewer Screen + Hidden Host Panel)
+// ============================================================================
+window.toggleLiveMode = (force) => {
+  const app = document.querySelector('.app');
+  const on = typeof force === 'boolean' ? force : !liveState.active;
+  liveState.active = on;
+  app.classList.toggle('live', on);
+  if (on) {
+    app.classList.remove('zen');
+    world.zenMode = false;
+    const m = document.getElementById('moreTools'); if (m) m.open = false;
+    document.getElementById('liveLegend')?.classList.toggle('hidden', !liveState.showLegend);
+    liveState.dir.holdLeft = 0;
+    liveState.dir.pauseLeft = 0;
+    updateLiveHud();
+  } else {
+    app.classList.remove('portrait-preview');
+    liveState.portraitPreview = false;
+  }
+  resizeCanvases();
+};
+
+window.toggleLiveHostPanel = (force) => {
+  const p = document.getElementById('liveHostPanel');
+  if (!p) return;
+  const open = typeof force === 'boolean' ? force : !p.classList.contains('open');
+  p.classList.toggle('open', open);
+};
+
+window.setLiveDirector = (on, broadcast = true) => {
+  liveState.director = !!on;
+  const b = document.getElementById('btnLiveDirector');
+  if (b) { b.classList.toggle('active', liveState.director); b.textContent = `🎬 Đạo diễn Auto: ${liveState.director ? 'BẬT' : 'TẮT'}`; }
+  if (broadcast && liveChannel) liveChannel.postMessage({ type: 'setOption', key: 'director', val: liveState.director });
+};
+
+window.setLiveLegend = (on, broadcast = true) => {
+  liveState.showLegend = !!on;
+  document.getElementById('liveLegend')?.classList.toggle('hidden', !liveState.showLegend);
+  const b = document.getElementById('btnLiveLegend');
+  if (b) { b.classList.toggle('active', liveState.showLegend); b.textContent = `📋 Bảng Quà: ${liveState.showLegend ? 'HIỆN' : 'ẨN'}`; }
+  if (broadcast && liveChannel) liveChannel.postMessage({ type: 'setOption', key: 'legend', val: liveState.showLegend });
+};
+
+window.setLivePortrait = (on, broadcast = true) => {
+  liveState.portraitPreview = !!on;
+  document.querySelector('.app')?.classList.toggle('portrait-preview', liveState.portraitPreview && liveState.active);
+  const b = document.getElementById('btnLivePortrait');
+  if (b) { b.classList.toggle('active', liveState.portraitPreview); b.textContent = `📱 Khung 9:16: ${liveState.portraitPreview ? 'BẬT' : 'TẮT'}`; }
+  resizeCanvases();
+  if (broadcast && liveChannel) liveChannel.postMessage({ type: 'setOption', key: 'portrait', val: liveState.portraitPreview });
+};
+
+window.toggleBrowserFullscreen = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  else document.exitFullscreen?.().catch(() => {});
+};
+
+// Host Simulator helper (works in-tab AND forwards via BroadcastChannel to a separate OBS ?live=1 window!)
+const DEMO_USERS = ['MinhKoi', 'LinhBoi', 'TuanCa', 'VySanHo', 'KhangTroll', 'NgocDaiGia', 'HaiBien'];
+window.simulateTikTok = (kind) => {
+  const user = DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)];
+  const map = {
+    like100:    { event: 'like',   data: { nickname: user, likeCount: 100 } },
+    follow:     { event: 'follow', data: { nickname: user } },
+    share:      { event: 'share',  data: { nickname: user } },
+    rose:       { event: 'gift',   data: { nickname: user, giftName: 'Rose', diamondCount: 1, repeatCount: 1, repeatEnd: true } },
+    tiktok:     { event: 'gift',   data: { nickname: user, giftName: 'TikTok', diamondCount: 1, repeatCount: 1, repeatEnd: true } },
+    icecream:   { event: 'gift',   data: { nickname: user, giftName: 'Ice Cream Cone', diamondCount: 1, repeatCount: 1, repeatEnd: true } },
+    heartme:    { event: 'gift',   data: { nickname: user, giftName: 'Heart Me', diamondCount: 1, repeatCount: 1, repeatEnd: true } },
+    finger:     { event: 'gift',   data: { nickname: user, giftName: 'Finger Heart', diamondCount: 5, repeatCount: 1, repeatEnd: true } },
+    panda:      { event: 'gift',   data: { nickname: user, giftName: 'Panda', diamondCount: 5, repeatCount: 1, repeatEnd: true } },
+    boxing:     { event: 'gift',   data: { nickname: user, giftName: 'Gold Boxing Gloves', diamondCount: 10, repeatCount: 1, repeatEnd: true } },
+    perfume:    { event: 'gift',   data: { nickname: user, giftName: 'Perfume', diamondCount: 20, repeatCount: 1, repeatEnd: true } },
+    donut:      { event: 'gift',   data: { nickname: user, giftName: 'Doughnut', diamondCount: 30, repeatCount: 1, repeatEnd: true } },
+    bouquet:    { event: 'gift',   data: { nickname: user, giftName: 'Bouquet Flower', diamondCount: 30, repeatCount: 1, repeatEnd: true } },
+    boss:       { event: 'gift',   data: { nickname: user, giftName: 'Cap', diamondCount: 99, repeatCount: 1, repeatEnd: true } },
+    world:      { event: 'gift',   data: { nickname: user, giftName: 'Sunglasses', diamondCount: 199, repeatCount: 1, repeatEnd: true } },
+  };
+  const payload = map[kind];
+  if (payload) handleTikTokEvent(payload, true);
+};
+
+// Hidden keyboard shortcuts for Host (never clutters Viewer screen!)
+document.addEventListener('keydown', (e) => {
+  if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === 'l') {
+    toggleLiveMode();
+  } else if (k === 'h') {
+    toggleLiveHostPanel();
+  } else if (k === 'f' && liveState.active) {
+    toggleBrowserFullscreen();
+  } else if (e.key === 'Escape' && liveState.active) {
+    const hp = document.getElementById('liveHostPanel');
+    if (hp && hp.classList.contains('open')) hp.classList.remove('open');
+    else toggleLiveMode(false);
+  }
+});
+
+// Pause Auto-Director briefly when host manually drags in Live Mode
+stageWrap?.addEventListener('pointerdown', () => {
+  if (liveState.active && liveState.director) liveState.dir.pauseLeft = 6.0;
+});
+
+// Support clean OBS Browser Source launch via ?live=1 (auto-fullscreen + auto-connect TikFinity!)
+window.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search || '');
+  if (params.get('live') === '1') {
+    if (params.get('legend') === '0') liveState.showLegend = false;
+    toggleLiveMode(true);
+    connectTikFinity(params.get('ws') || liveState.wsUrl);
+  }
+});

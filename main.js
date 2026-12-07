@@ -41,7 +41,8 @@
     rainTimer: 0,
     nextFishUid: 1,
     selectedUid: null,
-    showIntent: true,
+    showIntent: false,
+    showAtmosphere: true, zenMode: false, eggs: [], plankton: [], hatchRipples: [],
     lineages: new Map(),
     totalDeaths: 0,
     fishes: [],
@@ -180,6 +181,7 @@
     const vw = Math.max(320, Math.floor(rect.width));
     const vh = Math.max(260, Math.floor(rect.height));
     world.vw = vw; world.vh = vh;
+    stageWrap.style.setProperty('--stage-height', rect.height+'px');
     for (const c of [bgCanvas, glCanvas, fxCanvas]) {
       if (c.width !== vw || c.height !== vh) { c.width = vw; c.height = vh; }
     }
@@ -452,7 +454,7 @@
   function spawnFish(speciesId, x, y, growth = 1.0, logSpawn = false, parent = null, mate = null) {
     const sp = SPECIES[speciesId];
     if (!sp) return null;
-    if (world.fishes.length >= 65) {
+    if (world.fishes.length + world.eggs.length >= 65) {
       addPopup(world.cam.x, WATER_TOP + 40, 'Bể quá chật (tối đa 65 con)!', '#fbbf24');
       return null;
     }
@@ -506,6 +508,7 @@
       nipRetreat: 0, nipVictim: null, split: null, wounded: false,
       generation: parent ? Math.max(parent.generation, mate?.generation ?? 0) + 1 : 0,
       lineage: parent ? parent.lineage : uid,
+      motherUid: null, nurseryUntil: 0,
       name: `${['Lam','Mây','Sương','Ngọc','Sao','Hổ','Bạc','Lưu','Chớp','Đá','San','Vân'][Math.floor(Math.random()*12)]}${['',' Vảy',' Đốm',' Sóng',' Mắt',' Lửa'][Math.floor(Math.random()*6)]} #${uid}`,
       age: 0,
       kills: 0,
@@ -547,6 +550,7 @@
     fish.skel.updateWorldTransform();
     world.fishes.push(fish);
     if (!world.lineages.has(fish.lineage)) world.lineages.set(fish.lineage, {name: fish.name, started: world.timeSec});
+    else delete world.lineages.get(fish.lineage).ended;
     if (genes.mutations.length) {
       addPopup(fish.x, fish.y - 24, `🧬 ${genes.mutations.join(', ')}!`, '#e879f9');
       addLog(`🧬 Cá con <b>${fish.name} · F${fish.generation} · ${p.vi}</b> đột biến: <b>${genes.mutations.join(', ')}</b> (${describeTemperament(genes.aggressionOffset)})!`, 'birth');
@@ -587,7 +591,7 @@
     const idx = world.fishes.indexOf(victim);
     if (idx < 0) return;
     world.fishes.splice(idx, 1);
-    if (!world.fishes.some(o => o.lineage === victim.lineage)) {
+    if (!world.fishes.some(o => o.lineage === victim.lineage) && !world.eggs.some(e => e.parent.lineage === victim.lineage)) {
       const line = world.lineages.get(victim.lineage); if (line) line.ended = world.timeSec;
     }
     world.totalDeaths++;
@@ -618,6 +622,7 @@
       killer.kills++;
       addLog(`<b>${killer.p.vi}</b> đã hạ <b>${victim.p.vi}</b>${killer.kills === 2 ? ' 👑 (Lên Vua Bể!)' : ''}`, 'kill');
       if (killer.kills === 2) addPopup(killer.x, killer.y - 34, '👑 VUA BỂ!', '#fbbf24');
+      window.onLiveKill?.(killer, victim);
     } else {
       addLog(`<b>${victim.p.vi}</b> chết do <i>${reason}</i>.`, 'env');
     }
@@ -672,6 +677,7 @@
     const livingLines=[...world.lineages.entries()].filter(([id,line])=>line.ended===undefined).sort((a,b)=>a[1].started-b[1].started);
     const best=livingLines[0];
     const descendants=best?world.fishes.filter(f=>f.lineage===best[0]):[];
+    document.getElementById("eggCount").textContent=world.eggs.length;
     const deepest=world.fishes.reduce((m,f)=>Math.max(m,f.generation),0);
     document.getElementById('lineageLabel').textContent=best?`Dòng sống lâu: ${best[1].name} · ${Math.floor(world.timeSec-best[1].started)}s · ${descendants.length} cá · F${Math.max(0,...descendants.map(f=>f.generation))} | Bể: F${deepest}`:'Chưa có dòng giống';
     // Inspector
@@ -687,6 +693,7 @@
     const [rTxt, rCls] = ROLE_LABELS[f.p.group];
     const stateTags = [
       f.kills >= 2 ? '👑 Vua Bể' : null,
+      f.motherUid && world.timeSec < f.nurseryUntil && world.fishes.some(o=>o.uid===f.motherUid) ? `Cá con · mẹ #${f.motherUid}` : null,
       f.ichTimer > 0 ? '🍄 Nhiễm nấm trắng' : null,
       f.hiddenInCave ? '🪨 Nấp hang' : null,
       f.hunger<20 ? '⚠️ Liều mạng' : null,
@@ -736,6 +743,7 @@
   }
 
   function handleTankClick(sx, sy) {
+    if (world.live?.active) return;
     const { x, y } = screenToWorld(sx, sy);
     const hit = findFishAtWorld(x, y);
 
@@ -822,7 +830,7 @@
   });
 
   stageWrap.addEventListener('wheel', (e) => {
-    if (e.target.closest('.floating-tools')) return;
+    if (e.target.closest('.floating-tools') || e.target.closest('.minimap-wrap')) return;
     e.preventDefault();
     const rect = stageWrap.getBoundingClientRect();
     const sx = e.clientX - rect.left;
@@ -898,6 +906,7 @@
   };
   window.setTool = (t) => {
     world.tool = t;
+    const m=document.getElementById('moreTools');m.querySelector('summary').firstChild.textContent=t==='poke'?'Đang chọc cá ':'Công cụ ';if(t==='poke')m.open=false;
     for (const k of ['feed', 'meat', 'inspect', 'poke']) document.getElementById('tool-' + k).classList.toggle('active', k === t);
   };
   window.toggleBubbler = () => {
@@ -954,6 +963,8 @@
     if(!MAPS[id] || world.bgId===id) return;
     world.bgId = id;document.getElementById('bgSelect').value=id;
     world.kelps=[]; buildEnvironmentGeometry();
+    for(const e of world.eggs) Object.assign(e, nurserySpot(e.x));
+    world.plankton=[]; world.hatchRipples=[];
     for(const f of world.fishes){f.onDryRock=false;f.nav=null;relocateFish(f);f.tx=f.x;f.ty=f.y;f.skel.x=f.x;f.skel.y=-f.y;f.skel.updateWorldTransform();}
     for(const p of [...world.pellets,...world.corpses]){const q=nearestFree(p.x,p.y,3);p.x=q.x;p.y=q.y;p.onFloor=false;}
     const found = (window.BG_BUNDLE || []).find(b => b.id === id);
@@ -961,6 +972,7 @@
   };
   window.clearTank = () => {
     world.fishes = [];
+    world.eggs = []; world.hatchRipples = [];
     world.pellets = [];
     world.corpses = [];
     world.biteEffects = [];
@@ -978,6 +990,8 @@
     world.biofilter = 78;
     world.temp = world.userTemp;
     world.bubbler = true;
+    document.getElementById('btnBubbler').classList.add('active');
+    document.getElementById('btnBubbler').textContent='🫧 Sục Oxy: BẬT';
     world.disaster.active = null;
     world.disaster.timer = 0;
     world.disaster.cooldown = 45;
@@ -1003,6 +1017,7 @@
     cohort.forEach(id => spawnFish(id));
     resetCameraView();
     addLog('🌿 Khởi tạo <b>Hệ Sinh Thái 5 Tầng Đầy Đủ (24 sinh vật)</b> trên bể rộng sâu 2600×1460!', 'birth');
+    updateSidebarUI();
   };
   window.loadChaosPreset = () => {
     clearTank();
@@ -1014,6 +1029,7 @@
     hunters.forEach(id => spawnFish(id));
     resetCameraView();
     addLog('⚔️ Khởi tạo <b>Đấu Trường Hỗn Chiến</b> — Cá dữ tràn bể!', 'kill');
+    updateSidebarUI();
   };
 
   document.getElementById('tempSlider').addEventListener('input', (e) => {
@@ -1025,19 +1041,21 @@
   // Main Loop
   let lastTs = performance.now();
   function frame(ts) {
-    const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
+    const rawDt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
     lastTs = ts;
     const dt = rawDt * world.speed;
 
     if (dt > 0) {
       // Substeps keep interception, bite cooldown and boids stable at 5x.
       const steps=Math.ceil(dt/.033), step=dt/steps;
-      for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);updateFishAI(step);}
+      for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);updateFishAI(step);updateNursery(step);}
       uiTick += rawDt;
       if (uiTick > 0.25) { uiTick = 0; updateSidebarUI(); }
     }
 
+    window.updateLiveSystem?.(rawDt);
     updateCamera(rawDt);
+    updatePlankton(Math.max(0,rawDt));
     updateAmbient();
     renderBackground();
     renderSpineWebGL();
@@ -1049,3 +1067,11 @@
     resizeCanvases();
     initBundle(()=>{buildDock();loadBalancedPreset();requestAnimationFrame(frame);});
   });
+
+// Compact controls: menus use native details, with keyboard and outside-click dismissal.
+window.toggleAtmosphere=()=>{world.showAtmosphere=!world.showAtmosphere;const b=document.getElementById('btnAtmosphere');b.setAttribute('aria-pressed',String(world.showAtmosphere));b.classList.toggle('active',world.showAtmosphere);b.textContent='Hiệu ứng nước: '+(world.showAtmosphere?'BẬT':'TẮT');};
+let previousTool='feed';
+window.toggleZen=()=>{const app=document.querySelector('.app'), on=app.classList.toggle('zen');world.zenMode=on;const b=document.getElementById('btnZen');b.textContent=on?'Thoát ngắm · Esc':'Ngắm bể';b.setAttribute('aria-pressed',String(on));if(on){previousTool=world.tool;setTool('inspect');}else setTool(previousTool);document.getElementById('moreTools').open=false;resizeCanvases();};
+window.toggleDock=()=>{const on=document.querySelector('.app').classList.toggle('dock-hidden');const b=document.getElementById('btnDock');b.textContent=on?'Thả cá ▴':'Thả cá ▾';b.setAttribute('aria-expanded',String(!on));resizeCanvases();};
+document.addEventListener('pointerdown',e=>{const m=document.getElementById('moreTools');if(m.open&&!m.contains(e.target))m.open=false;});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.getElementById('moreTools');if(m.open){m.open=false;m.querySelector('summary').focus();}else if(document.querySelector('.app').classList.contains('zen'))toggleZen();}});

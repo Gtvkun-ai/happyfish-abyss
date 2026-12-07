@@ -7,23 +7,26 @@ const WORLD_H = 1460;
 const MAPS = {
  '601051': {
    name: 'Hang sâu cổ đại',
-   caves: [[.15, 310], [.47, 210], [.84, 330]],
-   ledges: [[.27, .38, 250], [.62, .34, 240], [.14, .66, 220], [.48, .62, 260], [.78, .64, 240], [.32, .92, 250], [.67, .88, 230]],
-   kelps: [.06, .22, .35, .54, .62, .74, .92],
+   // 3 caves well-spaced on the seabed (middle = small-fish crevice)
+   caves: [[.16, 310], [.50, 215], [.84, 330]],
+   // Grounded reef rock steps + cliffside wall overhangs (no floating mid-air slabs!)
+   ledges: [[.05, .44, 240], [.95, .46, 250], [.33, .97, 250], [.67, .97, 240]],
+   // Kelp clusters planted cleanly in open sand gaps between caves & reef rocks
+   kelps: [.05, .26, .41, .59, .74, .95],
    bank: .11, bankSide: 'left',
    zones: [
      ['Tầng mặt nắng', .26, .16, .28, .20, 2, 8, 1.0, 8, 0],
      ['Rạn san hô giữa', .54, .46, .28, .24, 0, 4, .75, 16, 0],
-     ['Hang lạnh trái', .15, .84, .16, .24, -3, -4, .26, 0, 0],
+     ['Hang lạnh trái', .16, .84, .16, .24, -3, -4, .26, 0, 0],
      ['Vực sâu cổ đại', .84, .82, .20, .28, -4, -6, .20, 0, 0],
    ]
  },
  '601120': {
    name: 'Bờ suối thác',
-   caves: [[.44, 260], [.72, 200], [.88, 280]],
-   ledges: [[.08, .34, 270], [.36, .42, 230], [.66, .38, 220], [.22, .68, 240], [.54, .66, 220], [.30, .92, 240], [.62, .91, 210]],
-   kelps: [.18, .36, .54, .66, .79, .93],
-   bank: .17, bankSide: 'right',
+   caves: [[.36, 270], [.64, 210], [.88, 280]],
+   ledges: [[.05, .36, 270], [.07, .68, 230], [.22, .97, 240], [.50, .97, 220]],
+   kelps: [.14, .29, .44, .56, .74, .96],
+   bank: .16, bankSide: 'right',
    zones: [
      ['Thác đổ mạnh', .12, .26, .16, .34, -2, 28, .96, 72, 34],
      ['Dòng chảy tầng trung', .46, .48, .32, .24, 0, 14, .88, 46, 0],
@@ -32,22 +35,22 @@ const MAPS = {
  },
  '201014': {
    name: 'Rừng rong xanh',
-   caves: [[.12, 280], [.50, 205], [.88, 270]],
-   ledges: [[.24, .42, 220], [.76, .42, 220], [.50, .58, 260], [.28, .92, 230], [.72, .92, 230]],
-   kelps: [.05, .14, .22, .30, .36, .63, .70, .78, .85, .94],
+   caves: [[.16, 280], [.50, 210], [.84, 275]],
+   ledges: [[.05, .48, 220], [.95, .48, 220], [.33, .97, 230], [.67, .97, 230]],
+   kelps: [.05, .25, .41, .44, .56, .59, .75, .95],
    bank: .10, bankSide: 'left',
    zones: [
      ['Tán rong sáng', .50, .18, .38, .22, 1, 10, 1.0, 10, 0],
-     ['Rừng rong trái', .21, .74, .22, .34, -1, 14, .58, 0, 0],
-     ['Rừng rong phải', .79, .74, .22, .34, -1, 14, .58, 0, 0],
+     ['Rừng rong trái', .24, .74, .22, .34, -1, 14, .58, 0, 0],
+     ['Rừng rong phải', .76, .74, .22, .34, -1, 14, .58, 0, 0],
    ]
  },
  '601001': {
    name: 'Vũng đầm lợ',
-   caves: [[.22, 280], [.54, 205], [.82, 270]],
-   ledges: [[.32, .38, 230], [.70, .36, 230], [.48, .64, 250], [.88, .62, 210], [.38, .92, 240], [.68, .88, 220]],
-   kelps: [.08, .31, .46, .62, .75, .91],
-   bank: .16, bankSide: 'left',
+   caves: [[.20, 280], [.52, 210], [.82, 275]],
+   ledges: [[.05, .52, 220], [.95, .48, 230], [.36, .97, 240], [.67, .97, 230]],
+   kelps: [.08, .29, .44, .60, .74, .93],
+   bank: .15, bankSide: 'left',
    zones: [
      ['Bờ đá cạn ấm', .14, .18, .18, .20, 2, 5, .96, 0, 0],
      ['Tầng giữa đầm lợ', .54, .48, .34, .24, 2, -4, .70, 0, 0],
@@ -84,7 +87,7 @@ function buildEnvironmentGeometry() {
   }
 
   m.caves.forEach(([nx, width], i) => {
-    const x = w * nx, cw = width * s, ch = cw * .49, y = floor - 5 - ch;
+    const x = w * nx, cw = width * s, ch = cw * .49, y = floor + 14 - ch;
     const isSmallCrevice = (i === 1);
     const limit = isSmallCrevice ? 22 * s : Infinity;
     sprite('cave', x - cw / 2, y, cw, ch, true);
@@ -98,7 +101,10 @@ function buildEnvironmentGeometry() {
   m.ledges.forEach(([nx, ny, width]) => {
     const lw = width * s, lh = lw * .36;
     const x = clamp(w * nx - lw / 2, 0, w - lw);
-    const y = clamp(WATER_TOP + waterH * ny - lh * .5, WATER_TOP + 54, floor - lh * .45);
+    // Low reef rocks (ny >= 0.90) sit firmly grounded on the sand seabed!
+    const y = ny >= 0.90
+      ? (floor + 14 - lh * 0.88)
+      : clamp(WATER_TOP + waterH * ny - lh * .5, WATER_TOP + 64, floor - lh * 1.15);
     sprite('ledge', x, y, lw, lh, true);
     addSolid(x + lw * .08, y + lh * .42, lw * .84, lh * .52, 'Ghềnh đá');
   });
@@ -114,13 +120,13 @@ function buildEnvironmentGeometry() {
   world.kelps = m.kelps.map((nx, i) => {
     const key = 'map-' + i, old = previous.get(key);
     return {
-      key, nx, x: w * nx, y: floor + 13, blades: 4,
-      height: (world.bgId === '201014' ? 310 : 210) * s + (i % 3) * 44 * s,
-      width: (world.bgId === '201014' ? 165 : 124) * s,
+      key, nx, x: w * nx, y: floor + 20, blades: 4,
+      height: (world.bgId === '201014' ? 300 : 210) * s + (i % 3) * 42 * s,
+      width: (world.bgId === '201014' ? 160 : 122) * s,
       hp: old?.hp ?? 100, phase: i * 1.7
     };
   });
-  for (const k of previous.values()) if (k.key?.startsWith('extra-')) { k.x = k.nx * w; k.y = floor + 13; world.kelps.push(k); }
+  for (const k of previous.values()) if (k.key?.startsWith('extra-')) { k.x = k.nx * w; k.y = floor + 20; world.kelps.push(k); }
   for (const [name, nx, ny, rx, ry, temp, o2, light, flowX, flowY] of m.zones) {
     world.zones.push({ name, x: nx * w, y: WATER_TOP + ny * waterH, rx: rx * w, ry: ry * waterH, temp, o2, light, flowX, flowY });
   }

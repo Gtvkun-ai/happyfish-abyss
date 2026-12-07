@@ -948,16 +948,23 @@
     addLog('Đã thay 40% nước sạch mát, hạ NH3!', 'env');
   };
   window.addKelp = () => {
-    const kx = clamp(world.cam.x + (Math.random() - 0.5) * 380, 90, world.w - 90);
+    // Pick an open sand spot near camera without planting inside a cave or low reef rock
+    let kx = clamp(world.cam.x + (Math.random() - 0.5) * 420, 90, world.w - 90);
+    const floor = world.h - SAND_H - 18;
+    for (let tries = 0; tries < 14; tries++) {
+      const cand = clamp(world.cam.x + (Math.random() - 0.5) * 620, 90, world.w - 90);
+      const hitsRock = world.terrain.some(o => (o.type === 'cave' || (o.type === 'ledge' && o.y > floor - 240)) && cand > o.x - 16 && cand < o.x + o.w + 16);
+      if (!hitsRock) { kx = cand; break; }
+    }
     soundEffect('plant',kx,world.h-SAND_H);
     world.kelps.push({
       x: kx,
       blades: 3 + Math.floor(Math.random() * 3),
-      height: 115 + Math.random() * 60,
+      height: 190 + Math.random() * 80,
       hp: 100,
       phase: Math.random() * 6
     });
-    const k=world.kelps.at(-1); k.key=`extra-${world.timeSec}-${Math.random()}`;k.nx=k.x/world.w; k.y=world.h-SAND_H-18; k.width=100;
+    const k=world.kelps.at(-1); k.key=`extra-${world.timeSec}-${Math.random()}`;k.nx=k.x/world.w; k.y=floor+20; k.width=120;
     addLog('Đã trồng thêm bụi rong (tăng O2 & chỗ trốn).', 'birth');
   };
   window.rainInsects = () => {

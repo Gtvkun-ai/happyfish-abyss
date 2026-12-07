@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>HappyFish Abyss — Bảng Quà TikTok LIVE</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 486px;
+    background: transparent;
+    overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .board {
+    width: 1044px;
+    margin: 14px auto 0;
+    padding: 14px 16px 16px;
+    border-radius: 24px;
+    background: linear-gradient(165deg, rgba(6, 22, 38, 0.90) 0%, rgba(4, 14, 26, 0.94) 100%);
+    border: 2px solid rgba(103, 232, 249, 0.38);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(186, 230, 253, 0.25);
+    color: #f0f9ff;
+  }
+
+  /* Header + Free Interactions Bar (strictly single-line!) */
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(125, 211, 252, 0.20);
+  }
+  .title-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: 0.3px;
+    color: #e0f2fe;
+    text-transform: uppercase;
+    white-space: nowrap;
+    text-shadow: 0 2px 10px rgba(56, 189, 248, 0.55);
+  }
+  .title-badge .tag {
+    background: linear-gradient(135deg, #06b6d4, #2563eb);
+    color: #fff;
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .free-pills {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .free-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    background: rgba(15, 38, 58, 0.92);
+    border: 1.5px solid rgba(125, 211, 252, 0.35);
+    color: #f8fafc;
+  }
+  .free-pill.like { border-color: rgba(251, 113, 133, 0.65); }
+  .free-pill.follow { border-color: rgba(251, 191, 36, 0.65); }
+  .free-pill.share { border-color: rgba(52, 211, 153, 0.65); }
+  .free-pill b { color: #fde047; }
+
+  /* 5x2 Pro Gift Cards Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 8px 9px;
+    height: 178px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(16, 40, 62, 0.88) 0%, rgba(8, 22, 36, 0.94) 100%);
+    border: 1.8px solid rgba(148, 163, 184, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  .card.c-prey     { border-color: rgba(52, 211, 153, 0.62); }
+  .card.c-support  { border-color: rgba(167, 139, 250, 0.65); }
+  .card.c-filter   { border-color: rgba(56, 189, 248, 0.65); }
+  .card.c-bottom   { border-color: rgba(96, 165, 250, 0.65); }
+  .card.c-clean    { border-color: rgba(45, 212, 191, 0.72); }
+  .card.c-fighter  { border-color: rgba(251, 191, 36, 0.72); }
+  .card.c-pred     { border-color: rgba(244, 63, 94, 0.78); background: linear-gradient(180deg, rgba(54, 16, 30, 0.88) 0%, rgba(18, 10, 22, 0.95) 100%); }
+  .card.c-disaster { border-color: rgba(249, 115, 22, 0.85); background: linear-gradient(180deg, rgba(64, 24, 12, 0.90) 0%, rgba(24, 10, 10, 0.95) 100%); }
+  .card.c-rescue   { border-color: rgba(16, 185, 129, 0.82); background: linear-gradient(180deg, rgba(10, 52, 44, 0.90) 0%, rgba(6, 22, 24, 0.95) 100%); }
+  .card.c-boss {
+    border: 2.2px solid #fbbf24;
+    background: linear-gradient(160deg, rgba(84, 48, 8, 0.95) 0%, rgba(30, 18, 10, 0.96) 55%, rgba(56, 24, 12, 0.95) 100%);
+    box-shadow: 0 0 22px rgba(251, 191, 36, 0.42), inset 0 1px 0 rgba(254, 240, 138, 0.45);
+  }
+
+  /* Coin price ribbon */
+  .coin-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 900;
+    color: #fef08a;
+    background: rgba(2, 8, 18, 0.82);
+    border: 1.2px solid rgba(250, 204, 21, 0.55);
+  }
+  .c-boss .coin-pill {
+    background: linear-gradient(135deg, #f59e0b, #eab308);
+    color: #1c1002;
+    border-color: #fef08a;
+  }
+
+  /* Visual center: TikTok Gift SVG + Arrow + Real Fish Sprite */
+  .visual {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    height: 78px;
+  }
+  .gift-ico {
+    width: 50px;
+    height: 50px;
+    flex: 0 0 auto;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.55));
+  }
+  .arrow {
+    font-size: 16px;
+    font-weight: 900;
+    color: rgba(186, 230, 253, 0.72);
+  }
+  .fish-pair {
+    position: relative;
+    width: 82px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .fish-pair img {
+    max-width: 78px;
+    max-height: 58px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.65));
+  }
+  .fish-pair.dual img.f1 {
+    position: absolute;
+    left: 0; top: 2px;
+    width: 56px; height: 42px;
+    z-index: 2;
+  }
+  .fish-pair.dual img.f2 {
+    position: absolute;
+    right: -2px; bottom: 0;
+    width: 56px; height: 42px;
+    z-index: 1;
+    opacity: 0.94;
+  }
+  .c-boss .fish-pair img {
+    filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.95)) saturate(1.3) brightness(1.12);
+  }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 900;
+    color: #ffffff;
+    text-align: center;
+    line-height: 1.15;
+    white-space: nowrap;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.7);
+  }
+  .c-boss .card-title { color: #fde047; }
+  .card-sub {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #bae6fd;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .c-disaster .card-sub { color: #fed7aa; }
+  .c-boss .card-sub { color: #fef3c7; }
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="top-row">
+    <div class="title-badge">
+      <span>BỂ CÁ TƯƠNG TÁC</span>
+      <span class="tag">GẮN @TÊN LÊN CÁ</span>
+    </div>
+    <div class="free-pills">
+      <div class="free-pill like">
+        <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#fb7185" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        <b>100 TYM</b> = RẢI CÁM
+      </div>
+      <div class="free-pill follow">
+        <svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fbbf24"/><path fill="#1e1b08" d="M11 7h2v4h4v2h-4v4h-2v-4H7v-2h4z"/></svg>
+        <b>FOLLOW</b> = THẢ THỊT
+      </div>
+      <div class="free-pill share">
+        <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#34d399" d="M14 5v4C7 10 4 15 3 20c2.5-3.5 6-5.1 11-5.1V19l7-7-7-7z"/></svg>
+        <b>SHARE</b> = +RONG &amp; O₂
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 1. Rose 1 xu -> Prey -->
+    <div class="card c-prey">
+      <div class="coin-pill">1 XU · HOA HỒNG</div>
+      <div class="visual">
+        <svg class="gift-ico" viewBox="0 0 64 64">
+          <path d="M32 34 C32 48 30 56 28 60" stroke="#22c55e" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path d="M31 44 C22 41 18 46 21 51 C25 53 30 49 31 44Z" fill="#16a34a"/>
+          <path d="M32 48 C41 44 46 49 42 54 C38 56 33 52 32 48Z" fill="#22c55e"/>
+          <circle cx="32" cy="24" r="15" fill="#e11d48"/>
+          <path d="M22 20 C24 11 40 11 42 20 C44 29 36 35 32 35 C28 35 20 29 22 20Z" fill="#f43f5e"/>
+          <path d="M27 21 C29 15 37 16 37 22 C37 27 30 29 27 25" stroke="#fecdd3" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        </svg>
+        <span class="arrow">➜</span>
+        <div class="fish-pair dual">
+          <img class="f1" src="icons/1014613.png" alt="">
+          <img class="f2" src="icons/1014565.png" alt="">
+        </div>
+      </div>
+      <div class="card-title">CÁ ĐÀN (5 LOÀI)</div>
+      <div class="card-sub">Bơi đàn · Nấp rong</div>
+    </div>
+
+    <!-- 2. TikTok 1 xu -> Support Cleaners -->
+    <div class="card c-support">
+      <div class="coin-pill">1 XU · TIKTOK</div>
+      <div class="visual">
+        <svg class="gift-ico" viewBox="0 0 64 64">
+          <rect x="8" y="8" width="48" height="48" rx="14" fill="#090d16" stroke="#334155" stroke-width="2"/>
+          <path d="M37 18v20a9 9 0 1 1-6-8.5v5.3a4 4 0 1 0 2.5 3.7V16h5c.8 4.4 4 7.4 8.5 7.8v5c-3.4-.2-6.4-1.5-8.5-3.6" fill="none" stroke="#22d3ee" stroke-width="4" transform="translate(-1.8,-1.5)"/>
+          <path d="M37 18v20a9 9 0 1 1-6-8.5v5.3a4 4 0 1 0 2.5 3.7V16h5c.8 4.4 4 7.4 8.5 7.8v5c-3.4-.2-6.4-1.5-8.5-3.6" fill="none" stroke="#fb7185" stroke-width="4" transform="translate(1.8,1.5)"/>
+          <path d="M37 18v20a9 9 0 1 1-6-8.5v5.3a4 4 0 1 0 2.5 3.7V16h5c.8 4.4 4 7.4 8.5 7.8v5c-3.4-.2-6.4-1.5-8.5-3.6" fill="none" stroke="#ffffff" stroke-width="3.6"/>
+        </svg>
+        <span class="arrow">➜</span>
+        <div class="fish-pair dual">
+          <img class="f1" src="icons/1013409.png" alt="">
+          <img class="f2" src="icons/1014343.png" alt="">
+        </div>
+      </div>
+      <div class="card-title">ĐỘI DỌN BỂ (6 LOÀI)</div>
+      <div class="card-sub">Ốc · Tép · Cua · Bác Sĩ</div>
+    </div>
+
+    <!-- 3. Ice Cream / GG 1 xu -> Quick Filter -->
+    <div class="card c-filter">
+      <div class="coin-pill">1 XU · KEM / GG</div>
+      <div class="visual">
+        <svg class="gift-ico" viewBox="0 0 64 64">
+          <polygon points="22,34 42,34 32,60" fill="#f59e0b"/>
+          <polygon points="24,34 40,34 32,57" fill="#fbbf24"/>
+          <circle cx="26" cy="28" r="10" fill="#fbcfe8"/>
+          <circle cx="38" cy="28" r="10" fill="#f9a8d4"/>
+          <circle cx="32" cy="19" r="11" fill="#fdf2f8"/>
+          <circle cx="32" cy="10" r="3.5" fill="#f43f5e"/>
+        </svg>
+        <span class="arrow">➜</span>
+        <svg class="gift-ico" style="width:62px;height:62px" viewBox="0 0 64 64">
+          <path d="M32 8 C32 8 14 28 14 41 a18 18 0 0 0 36 0 C50 28 32 8 32 8Z" fill="url(#gWater)"/>
+          <circle cx="25" cy="36" r="4" fill="rgba(255,255,255,0.65)"/>
+          <circle cx="38" cy="44" r="3" fill="rgba(255,255,255,0.55)"/>
+          <text x="32" y="45" text-anchor="middle" fill="#082f49" font-size="14" font-weight="900">O₂</text>
+          <defs><linearGradient id="gWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#67e8f9"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs>
+        </svg>
+      </div>
+      <div class="card-title">LỌC NƯỚC NHANH</div>
+      <div class="card-sub">-12% NH₃ · +15% Oxy</div>
+    </div>
+
+    <!-- 4. Finger Heart 5 xu -> Bottom -->
+    <div class="card c-bottom">
+      <div class="coin-pill">5 XU · BẮN TIM</div>
+      <div class="visual">
+        <svg class="gift-ico" viewBox="0 0 64 64">
+          <path d="M36 10 C32 5 24 8 24 15 C24 22 36 29 36 29 C36 29 48 22 48 15 C48 8 40 5 36 10Z" fill="#f43f5e"/>
+          <path d="M22 34 C22 29 28 28 30 33 L32 25 C34 22 39 24 38 29 L36 37 L44 37 C48 37 49 43 44 45 L39 54 C37 58 26 58 23 53 L19 42 C18 38 20 34 22 34Z" fill="#fed7aa" stroke="#ea580c" stroke-width="2"/>
+        </svg>
+        <span class="arrow">➜</span>
+        <div class="fish-pair dual">
+          <img class="f1" src="icons/1013617.png" alt="">
+          <img class="f2" src="icons/1013498.png" alt="">
+        </div>
+      </div>
+      <div class="card-title">TẦNG ĐÁY (5 LOÀI)</div>
+      <div class="card-sub">Thòi Lòi · Trê · Cá Mù</div>
+    </div>
+
+    <!-- 5. Panda 5 xu -> Water Change + Treat Ich -->
+    <div class="card c-clean">
+      <div class="coin-pill">5 XU · GẤU TRÚC</div>
+      <div class="visual">
+        <svg class="gift-ico" viewBox="0 0 64 64">
+          <circle cx="18" cy="18" r="8" fill="#1e293b"/>
+          <circle cx="46" cy="18" r="8" fill="#1e293b"/>
+          <circle cx="32" cy="34" r="20" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+          <ellipse cx="24" cy="32" rx="5.5" ry="7" transform="rotate(-15 24 32)" fill="#0f172a"/>
+          <ellipse cx="40" cy="32" rx="5.5" ry="7" transform="rotate(15 40 32)" fill="#0f172a"/>
+          <circle cx="24" cy="31" r="2" fill="#fff"/>
+          <circle cx="40" cy="31" r="2" fill="#fff"/>
+          <ellipse cx="32" cy="40" rx="4" ry="2.8" fill="#0f172a"/>
+        </svg>
+        <span class="arrow">➜</span>
+        <svg class="gift-ico" style="width:62px;height:62px" viewBox="0 0 64 64">
+          <rect x="8" y="8" width="48" height="48" rx="14" fill="rgba(16,185,129,0.22)" stroke="#34d399" stroke-width="2.5"/>
+          <path d="M27 18h10v9h9v10h-9v9H27v-9h-9V27h9z" fill="#6ee7b7"/>
+        </svg>
+      </div>
+      <div class="card-title">THAY NƯỚC · TRỊ NẤM</div>
+      <div class="card-sub">Thay 40% · Cứu cả bể</div>
+    </div>
+
+    <!-- 6. Boxing 10 xu -> Fighter -->
+    <div class="card c-fighter">
+      <div class="coin-pill">10 XU · GĂNG VÀNG</div>
+      <div class="visual">
+        <svg class="gift-ico" viewBox="0 0 64 64">
+          <path d="M18 26 C16 14 28 10 38 12 C48 14 52 24 48 36 C46 42 42 46 38 46 L22 46 C16 46 14 36 18 26Z" fill="url(#gGold)" stroke="#fef08a" stroke-width="2"/>
+          <rect x="20" y="45" width="22" height="10" rx="3" fill="#b45309" stroke="#fde047" stroke-width="1.5"/>
+          <defs><linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs>
+        </svg>
+        <span class="arrow">➜</span>
+        <div class="fish-pair dual">
+          <img class="f1" src="icons/1014681.png" alt="">
+          <img class="f2" src="icons/1013427.png" alt="">
+        </div>
+      </div>
+      <div class="card-title">CHIẾN BINH (5 LOÀI)</div>
+      <div class="card-sub">Hội đồng · Tranh Top</div>
+    </div>
+
+    <!-- 7. Perfume 20 xu -> Apex Predator -->
+    <div class="card c-pred">
+      <div class="coin-pill">20 XU · NƯỚC HOA</div>
+      <div class="visual">
+        <svg class="gift-ico" viewBox="0 0 64 64">
+          <rect x="25" y="10" width="14" height="9" rx="2" fill="#fde047"/>
+          <rect x="28" y="19" width="8" height="5" fill="#94a3b8"/>
+          <rect x="16" y="24" width="32" height="32" rx="9" fill="url(#gPerf)" stroke="#fda4af" stroke-width="2"/>
+          <rect x="22" y="34" width="20" height="12" rx="3" fill="rgba(255,255,255,0.85)"/>
+          <defs><linearGradient id="gPerf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="100%" stop-color="#9f1239"/></linearGradient></defs>
+        </svg>
+        <span class="arrow">➜</span>
+        <div class="fish-pair dual">
+          <img class="f1" src="icons/1014405.png" alt="">
+          <img class="f2" src="icons/1014243.png" alt="">
+        </div>
+      </div>
+      <div class="card-title">SĂN MỒI (5 LOÀI)</div>
+      <div class="card-sub">Cá Hồi · Lươn · Camera Zoom</div>
+    </div>
+
+    <!-- 8. Doughnut 30 xu -> Disaster -->
+    <div class="card c-disaster">
+      <div class="coin-pill">30 XU · DONUT</div>
+      <div class="visual">
+        <svg class="gift-ico" viewBox="0 0 64 64">
+          <circle cx="32" cy="32" r="22" fill="#d97706"/>
+          <path d="M12 30 C14 14 50 14 52 30 C50 38 44 33 40 37 C36 41 28 40 24 36 C20 32 14 38 12 30Z" fill="#f472b6"/>
+          <circle cx="32" cy="32" r="8" fill="#1c0d0a"/>
+          <rect x="22" y="18" width="5" height="2.5" rx="1" fill="#fef08a" transform="rotate(25 22 18)"/>
+          <rect x="38" y="19" width="5" height="2.5" rx="1" fill="#38bdf8" transform="rotate(-20 38 19)"/>
+          <rect x="30" y="14" width="5" height="2.5" rx="1" fill="#4ade80"/>
+        </svg>
+        <span class="arrow">➜</span>
+        <svg class="gift-ico" style="width:62px;height:62px" viewBox="0 0 64 64">
+          <polygon points="36,6 14,36 30,36 26,58 50,28 34,28" fill="url(#gBolt)" stroke="#fef08a" stroke-width="2"/>
+          <defs><linearGradient id="gBolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#ef4444"/></linearGradient></defs>
+        </svg>
+      </div>
+      <div class="card-title">GỌI THẢM HỌA!</div>
+      <div class="card-sub">Nắng 31°C · Dịch Nấm · Tảo</div>
+    </div>
+
+    <!-- 9. Bouquet 30 xu -> Grand Rescue -->
+    <div class="card c-rescue">
+      <div class="coin-pill">30 XU · BÓ HOA</div>
+      <div class="visual">
+        <svg class="gift-ico" viewBox="0 0 64 64">
+          <polygon points="18,30 46,30 32,60" fill="#fde68a" stroke="#f59e0b" stroke-width="2"/>
+          <circle cx="24" cy="24" r="9" fill="#f43f5e"/>
+          <circle cx="40" cy="24" r="9" fill="#fb7185"/>
+          <circle cx="32" cy="17" r="10" fill="#e11d48"/>
+          <circle cx="32" cy="27" r="7" fill="#fbbf24"/>
+        </svg>
+        <span class="arrow">➜</span>
+        <div class="fish-pair">
+          <img src="icons/1014343.png" alt="">
+        </div>
+      </div>
+      <div class="card-title">ĐẠI CỨU BỂ</div>
+      <div class="card-sub">100% O₂ · Trị Nấm · +3 Rong</div>
+    </div>
+
+    <!-- 10. Cap / 99 xu -> Golden Mutant Boss -->
+    <div class="card c-boss">
+      <div class="coin-pill">99 XU · MŨ / HẠC</div>
+      <div class="visual">
+        <svg class="gift-ico" viewBox="0 0 64 64">
+          <polygon points="8,44 14,18 26,30 32,12 38,30 50,18 56,44" fill="url(#gCrown)" stroke="#fef9c3" stroke-width="2.5" stroke-linejoin="round"/>
+          <rect x="10" y="44" width="44" height="9" rx="3" fill="#b45309" stroke="#fef08a" stroke-width="2"/>
+          <circle cx="32" cy="12" r="3.5" fill="#fff"/>
+          <circle cx="14" cy="18" r="3" fill="#fff"/>
+          <circle cx="50" cy="18" r="3" fill="#fff"/>
+          <defs><linearGradient id="gCrown" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs>
+        </svg>
+        <span class="arrow" style="color:#fde047">➜</span>
+        <div class="fish-pair">
+          <img src="icons/1014405.png" alt="">
+        </div>
+      </div>
+      <div class="card-title">👑 BOSS HOÀNG KIM</div>
+      <div class="card-sub">Khổng Lồ 1.34× · Spotlight 7s</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

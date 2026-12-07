@@ -328,8 +328,13 @@
       f.hunger = Math.max(0, f.hunger - hungerDrain * dt);
       if (f.hunger <= 0) {
         f.hp -= 5.2 * dt;
-      } else if (f.hunger > 72 && f.hp < f.maxHp) {
+      } else if (!f.postSpawn && f.hunger > 72 && f.hp < f.maxHp) {
         f.hp = Math.min(f.maxHp, f.hp + 2.5 * dt);
+      }
+      // Post-spawning senescence (real Pacific Salmon semelparity: fades naturally after spawning to nourish the reef)
+      if (f.postSpawn) {
+        f.hp -= Math.max(4.0, f.maxHp * 0.048) * dt;
+        f.stamina = Math.max(0, f.stamina - 18 * dt);
       }
 
       // Venom DoT
@@ -367,7 +372,7 @@
       }
 
       if (f.hp <= 0) {
-        const cause = f.venomTimer > 0 ? 'trúng độc Cá Lá' : (f.ichTimer > 0 ? 'bệnh nấm trắng' : (env.o2 < 25 ? 'ngạt Oxy' : (world.nh3 > 55 ? 'ngộ độc NH3' : (hasTrait(f, 'coldLover') && env.temp >= 27 ? 'sốc nhiệt nóng' : 'đói kiệt sức'))));
+        const cause = f.postSpawn ? 'kiệt sức sau mùa sinh sản' : (f.venomTimer > 0 ? 'trúng độc Cá Lá' : (f.ichTimer > 0 ? 'bệnh nấm trắng' : (env.o2 < 25 ? 'ngạt Oxy' : (world.nh3 > 55 ? 'ngộ độc NH3' : (hasTrait(f, 'coldLover') && env.temp >= 27 ? 'sốc nhiệt nóng' : 'đói kiệt sức')))));
         killFish(f, cause, null);
         continue;
       }
@@ -405,21 +410,42 @@
         }
       }
 
-      // Salmon Spawning Frenzy cycle (less spammy, respects predator population cap)
-      if (hasTrait(f, 'spawningFrenzy')) {
+      // True-to-lore Salmon Spawning Run (needs an opposite-gender adult mate; parents spawn fry then enter post-spawning senescence!)
+      if (hasTrait(f, 'spawningFrenzy') && !f.postSpawn && f.growth >= 0.90 && f.age >= 45) {
         f.frenzyTimer += dt;
-        if (!f.isFrenzy && f.frenzyTimer > 56 && f.hunger > 55) {
+        if (!f.isFrenzy && f.frenzyTimer > 54 && f.hunger > 55) {
           f.isFrenzy = true;
           f.frenzyTimer = 0;
-          addPopup(f.x, f.y - 26, '🔥 Hồi sinh sản!', '#fb7185');
-        } else if (f.isFrenzy && f.frenzyTimer > 10) {
-          f.isFrenzy = false;
-          f.frenzyTimer = 0;
-          const predCount = world.fishes.filter(x => x.p.group === 'predator').length;
-          if (world.fishes.length < 56 && predCount < 6 && f.hunger > 50) {
-            spawnFish(f.id, f.x + 12, f.y + 8, 0.52, false, f, null);
-            f.hunger -= 26;
-            addLog(`<b>${f.p.vi}</b> đẻ con sau mùa sinh sản!`, 'birth');
+          addPopup(f.x, f.y - 26, '🔥 Mùa hồi sinh sản!', '#fb7185');
+        } else if (f.isFrenzy) {
+          const predCount = world.fishes.filter(x => x.p.group === 'predator' && !x.postSpawn).length;
+          const mate = world.fishes.find(o => o !== f && o.id === f.id && o.gender !== f.gender && o.growth >= 0.85 && !o.postSpawn && !o.onDryRock && dist(f.x, f.y, o.x, o.y) < 160 && lineClear(f.x, f.y, o.x, o.y, 0));
+          if (mate && world.fishes.length < 44 && predCount < 6) {
+            const fryN = Math.min(2, 6 - predCount + 1);
+            let born = 0;
+            for (let k = 0; k < fryN; k++) {
+              if (spawnFish(f.id, f.x + (k ? 18 : -18), f.y + 10, 0.38, false, f, mate)) born++;
+            }
+            for (const par of [f, mate]) {
+              par.isFrenzy = false;
+              par.frenzyTimer = 0;
+              par.postSpawn = true;
+              par.hp = Math.min(par.hp, par.maxHp * 0.45);
+              par.stamina = 0;
+              par.hunger = Math.min(par.hunger, 18);
+              addPopup(par.x, par.y - 26, '🥀 Kiệt sức hậu sinh sản', '#cbd5e1');
+            }
+            if (born > 0) {
+              const gen = Math.max(f.generation, mate.generation) + 1;
+              addPopup(f.x, f.y - 44, `🥚 Đẻ ${born} cá hồi con!`, '#6ee7b7');
+              addLog(`🥚 Cặp <b>${f.p.vi}</b> đẻ <b>${born} cá con (F${gen})</b> rồi kiệt sức hậu sinh sản!`, 'birth');
+            }
+          } else if (f.frenzyTimer > 14) {
+            // No opposite-gender mate found: territorial frenzy ends without cloning!
+            f.isFrenzy = false;
+            f.frenzyTimer = 0;
+            f.stamina *= 0.45;
+            f.hunger = Math.max(20, f.hunger - 14);
           }
         }
       }
@@ -490,12 +516,19 @@
         }
         if (perch) offer('ambush', 46, perch);
       }
-      // Active courtship / mate-seeking with natural ecological carrying capacity (38 fish)
+      // Active courtship: Salmon in frenzy actively seek an opposite-gender mate; non-salmon species + rare paired predators court cleanly!
+      if (hasTrait(f, 'spawningFrenzy') && f.isFrenzy && !f.postSpawn) {
+        const salmonMate = closest(others.filter(o => o.id === f.id && o.gender !== f.gender && o.growth >= 0.85 && !o.postSpawn && dTo(o) < 900), dTo);
+        if (salmonMate) offer('court', 110, salmonMate);
+      }
       const fastBreed = hasTrait(f, 'fastBreed'), densityPad = world.fishes.length > 28 ? 6 : 0;
-      const breedThresh = (fastBreed ? 66 : (f.p.group === 'prey' ? 76 : 82)) + densityPad;
-      if (f.breedCd <= 0 && f.growth >= .90 && f.hunger > breedThresh && hpRatio > .55 && world.nh3 < 58 && world.fishes.length < 38 && f.p.group !== 'predator') {
-        const mateCand = closest(others.filter(o => o.id === f.id && o.growth >= .90 && o.breedCd <= 0 && o.hunger > breedThresh - 8 && o.hp / o.maxHp > .55 && (o.gender !== f.gender || hasTrait(f, 'genderFlip')) && (!isCrawler(f) || Math.abs(o.y - f.y) < 70) && dTo(o) < (isCrawler(f) ? 380 : 720)), dTo);
-        if (mateCand) offer('court', 72, mateCand);
+      const isPredPair = f.p.group === 'predator' && !hasTrait(f, 'spawningFrenzy');
+      const predCountNow = isPredPair ? world.fishes.filter(x => x.p.group === 'predator' && !x.postSpawn).length : 0;
+      const breedThresh = isPredPair ? 85 : ((fastBreed ? 66 : (f.p.group === 'prey' ? 76 : 82)) + densityPad);
+      const canCourt = !f.postSpawn && f.breedCd <= 0 && f.growth >= (isPredPair ? .95 : .90) && f.hunger > breedThresh && hpRatio > (isPredPair ? .72 : .55) && world.nh3 < 58 && world.fishes.length < (isPredPair ? 40 : 38) && (!isPredPair || predCountNow < 5) && !hasTrait(f, 'spawningFrenzy');
+      if (canCourt) {
+        const mateCand = closest(others.filter(o => o.id === f.id && !o.postSpawn && o.growth >= (isPredPair ? .95 : .90) && o.breedCd <= 0 && o.hunger > breedThresh - 8 && o.hp / o.maxHp > (isPredPair ? .70 : .55) && (o.gender !== f.gender || hasTrait(f, 'genderFlip')) && (!isCrawler(f) || Math.abs(o.y - f.y) < 70) && dTo(o) < (isCrawler(f) ? 380 : 760)), dTo);
+        if (mateCand) offer('court', isPredPair ? 76 : 72, mateCand);
       }
       const aggr=f.genes.aggressionOffset;
       // Predators & aggressive fish still snap when annoyed even if fed, but with a natural cooldown (no endless full-belly dashing).
@@ -548,7 +581,8 @@
       if(hasTrait(f,'coldLover')) spd*=env.temp<=20?1.38:env.temp>=27?.72:1;
       else spd*=metabolism(f);
       if(isNight && (hasTrait(f,'nocturnal')||hasTrait(f,'blindSonar'))) spd*=1.25;
-      if(f.isFrenzy)spd*=1.28;
+      if(f.isFrenzy)spd*=1.24;
+      if(f.postSpawn)spd*=.58;
       if(f.ichTimer>0)spd*=.72;
       f.intent=mode;
       let staminaRate=9, arrive=false;
@@ -709,13 +743,25 @@
       }
       if(f.exhausted){spd*=.65;staminaRate=Math.max(10,staminaRate);f.dashLeft=0;}
       f.stamina=clamp(f.stamina+staminaRate*dt,0,100);
-      // Pair cooldowns and minimum maturity with natural carrying capacity.
-      const fast=hasTrait(f,'fastBreed'), threshold=(fast?66:(f.p.group==='prey'?76:82))+(world.fishes.length>28?6:0);
-      if(f.breedCd<=0 && f.growth>=.90 && f.hunger>threshold && f.hp/f.maxHp>.5 && world.nh3<58 && world.fishes.length<38 && f.p.group!=='predator'){
-        const mates=others.filter(o=>o.id===f.id && o.growth>=.90 && o.breedCd<=0 && o.hunger>threshold-8 && o.hp/o.maxHp>.5 && dTo(o)<150 && lineClear(f.x,f.y,o.x,o.y,0));
+      // Pair cooldowns and minimum maturity with natural carrying capacity (now includes rare paired breeding for non-salmon predators!).
+      const fast=hasTrait(f,'fastBreed');
+      const predBreed = f.p.group === 'predator' && !hasTrait(f, 'spawningFrenzy');
+      const predPop = predBreed ? world.fishes.filter(x => x.p.group === 'predator' && !x.postSpawn).length : 0;
+      const threshold = predBreed ? 85 : ((fast?66:(f.p.group==='prey'?76:82))+(world.fishes.length>28?6:0));
+      if(!f.postSpawn && !hasTrait(f,'spawningFrenzy') && f.breedCd<=0 && f.growth>=(predBreed?.95:.90) && f.hunger>threshold && f.hp/f.maxHp>(predBreed?.70:.5) && world.nh3<58 && world.fishes.length<(predBreed?40:38) && (!predBreed || predPop<5)){
+        const mates=others.filter(o=>o.id===f.id && !o.postSpawn && o.growth>=(predBreed?.95:.90) && o.breedCd<=0 && o.hunger>threshold-8 && o.hp/o.maxHp>(predBreed?.70:.5) && dTo(o)<155 && lineClear(f.x,f.y,o.x,o.y,0));
         let mate=mates.find(o=>o.gender!==f.gender);
         if(!mate && mates.length && hasTrait(f,'genderFlip')){f.gender=f.gender==='M'?'F':'M';mate=mates[0];addPopup(f.x,f.y-24,'⚧ Đổi giới!','#f472b6');}
-        if(mate){const baby=spawnFish(f.id,f.x+15,f.y+6,.54,false,f,mate);if(baby){f.breedCd=mate.breedCd=(fast?16:34)+Math.random()*(fast?6:14);f.hunger-=fast?19:26;mate.hunger-=fast?10:14;addLog(`<b>${f.p.vi}</b> sinh <b>${baby.name} · F${baby.generation}</b>!`,'birth');}}
+        if(mate){
+          const babyGrowth = predBreed ? .42 : .54;
+          const baby=spawnFish(f.id,f.x+15,f.y+6,babyGrowth,false,f,mate);
+          if(baby){
+            f.breedCd=mate.breedCd=(predBreed?68:(fast?16:34))+Math.random()*(predBreed?20:(fast?6:14));
+            f.hunger-=predBreed?32:(fast?19:26);
+            mate.hunger-=predBreed?22:(fast?10:14);
+            addLog(`<b>${f.p.vi}</b> sinh <b>${baby.name} · F${baby.generation}</b>!`,'birth');
+          }
+        }
       }
 
       // Growth over time
@@ -772,6 +818,8 @@
       const [tr, tg, tb] = f.genes.tint;
       if (f.hitFlash > 0) {
         f.skel.color.set(1, 0.45, 0.45, 1);
+      } else if (f.postSpawn) {
+        f.skel.color.set(tr * 0.72, tg * 0.74, tb * 0.78, 0.88);
       } else if (f.isFrenzy) {
         f.skel.color.set(Math.min(1.3, tr), tg * 0.72, tb * 0.72, 1);
       } else if (f.hiddenInKelp || f.hiddenInCave) {

@@ -106,6 +106,7 @@ function renderBackground() {
   renderTerrainBack();
   window.renderEventsBack?.(bg);
   renderPlankton(bg,false);
+  renderDailyFood(bg);
   renderEggs();
 
   // Air stone nozzles (left & right-center on wide tank) + rising bubbles

@@ -165,8 +165,8 @@
   .sidebar-mobile-close { display: none; }
 
 </style>
-<link rel="stylesheet" href="aquarium-ui.css?v=20261208w">
-<link rel="stylesheet" href="abyssdex.css?v=20261208w">
+<link rel="stylesheet" href="aquarium-ui.css?v=20261208x">
+<link rel="stylesheet" href="abyssdex.css?v=20261208x">
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
@@ -226,8 +226,8 @@
         <details id="moreTools" class="more-tools">
           <summary title="Công cụ nâng cao">Công cụ <span aria-hidden="true">▾</span></summary>
           <div class="tool-menu">
-            <div class="menu-title">Môi trường</div>
-            <div class="menu-grid"><button onclick="toggleBubbler()" id="btnBubbler" class="good active">🫧 Sục Oxy: BẬT</button><button onclick="waterChange()">💧 Thay 40% Nước <span class="eco-only eco-cost">25 xu</span></button><button onclick="treatIch()" title="Rải thuốc trị nấm trắng cho cá trong bể">💊 Trị Nấm <span class="eco-only eco-cost">35 xu</span></button><button onclick="addKelp()">🌱 +Rong <span class="eco-only eco-cost">65 xu</span></button><button onclick="rainInsects()">🌧️ Mưa Bọ <span class="eco-only eco-cost">20 xu</span></button>      <div class="temp-ctrl" title="Nhiệt độ nước (°C). Dưới 19°C cá nhiệt đới chậm và giảm trao đổi chất; cá Nam Cực được buff lạnh; nóng giảm O2.">
+            <div class="menu-title">Môi trường &amp; tương tác</div>
+            <div class="menu-grid"><button onclick="toggleBubbler()" id="btnBubbler" class="good active">🫧 Sục Oxy: BẬT</button><button onclick="waterChange()">💧 Thay 40% Nước <span class="eco-only eco-cost">25 xu</span></button><button onclick="treatIch()" title="Rải thuốc trị nấm trắng cho cá trong bể">💊 Trị Nấm <span class="eco-only eco-cost">35 xu</span></button><button onclick="addKelp()">🌱 +Rong <span class="eco-only eco-cost">65 xu</span></button><button onclick="rainInsects()">🌧️ Mưa Bọ <span class="eco-only eco-cost">20 xu</span></button><button onclick="setTool('poke')" id="tool-poke">👉 Chọc / Dọa</button>      <div class="temp-ctrl" title="Nhiệt độ nước (°C). Dưới 19°C cá nhiệt đới chậm và giảm trao đổi chất; cá Nam Cực được buff lạnh; nóng giảm O2.">
         <span>🌡️</span>
         <input type="range" id="tempSlider" min="16" max="32" value="23" step="1">
         <b id="tempVal">23°C</b>
@@ -239,12 +239,12 @@
         <b id="bioVal">78%</b>
       </div>
       <div class="meter"><span>💀 Tử: <b id="killVal">0</b></span></div>
-      <div class="meter" id="disasterPill" title="Sự kiện thảm họa tự nhiên xoay vòng" style="border-color:rgba(245,158,11,.35);background:rgba(30,22,12,.9)">
-        <span id="disasterLabel">🌪️ Biến cố sau: <b>45s</b></span>
+      <div class="meter" id="disasterPill" title="Sự kiện tự nhiên xoay vòng" style="border-color:rgba(245,158,11,.35);background:rgba(30,22,12,.9)">
+        <span id="disasterLabel">🌊 Biển ổn định</span>
       </div>
 </div>
-            <div class="menu-title">Bể &amp; kịch bản</div>
-            <div class="menu-grid"><select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;font-weight:600;cursor:pointer;"></select><button data-sandbox="1" onclick="loadBalancedPreset()" style="border-color:#10b981">🌿 Bể Cân Bằng</button><button data-sandbox="1" onclick="loadChaosPreset()" style="border-color:#f43f5e">⚔️ Hỗn Chiến</button><button data-sandbox="1" onclick="triggerNextDisaster()" style="border-color:#f59e0b" title="Kích hoạt ngay 1 sự kiện ngẫu nhiên">⚡ Event Ngẫu Nhiên</button><button data-sandbox="1" onclick="FishEconomy.openSoulAltar()" style="border-color:#c084fc;color:#e9d5ff" title="Mở Đền Hồi Sinh cá ưa thích (Sandbox miễn phí)">🔮 Đền Hồi Sinh</button><button data-sandbox="1" onclick="clearTank()" class="danger">🧹 Xoá Bể</button><button class="eco-only danger" onclick="FishEconomy.resetGame()" title="Xóa save sinh tồn và chơi lại từ Ngày 1">🔄 Reset Sinh Tồn</button></div>
+            <div class="menu-title">Bản đồ &amp; bể cá</div>
+            <div class="menu-grid"><select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;font-weight:600;cursor:pointer;"></select><button data-sandbox="1" onclick="loadBalancedPreset()" style="border-color:#10b981">🌿 Bể Cân Bằng</button><button data-sandbox="1" onclick="loadChaosPreset()" style="border-color:#f43f5e">⚔️ Hỗn Chiến</button><button data-sandbox="1" onclick="triggerNextDisaster()" style="border-color:#f59e0b" title="Kích hoạt ngay 1 sự kiện ngẫu nhiên">⚡ Event Ngẫu Nhiên</button><button onclick="FishEconomy.openSoulAltar()" style="border-color:#c084fc;color:#e9d5ff" title="Mở Đền Hồi Sinh cá ưa thích">🔮 Đền Hồi Sinh</button><button data-sandbox="1" onclick="clearTank()" class="danger">🧹 Xoá Bể</button><button class="eco-only danger" onclick="FishEconomy.resetGame()" title="Xóa save sinh tồn và chơi lại từ Ngày 1">🔄 Reset Sinh Tồn</button></div>
             <div class="menu-title sandbox-only">🌟 Sự kiện &amp; Đại hoạ (18 Event)</div>
             <div class="menu-grid sandbox-only">
               <button onclick="triggerEvent('boss_kraken')" style="border-color:#f43f5e;color:#fda4af">🐙 Boss Kraken</button>
@@ -268,8 +268,8 @@
               <button onclick="startArenaDuel()" style="border-color:#fbbf24;color:#fde047">⚔️ Solo 1v1</button>
               <button onclick="stopActiveEvent()" class="danger">⏹️ Dừng Event</button>
             </div>
-            <div class="menu-title">Quan sát &amp; kiểm thử</div>
-            <div class="menu-grid"><button onclick="setTool('poke')" id="tool-poke">👉 Chọc / Dọa</button><button onclick="toggleIntent()" id="btnIntent" class="active" aria-pressed="true" title="Hiện ý định AI trên đầu cá">🎯 Ý định: BẬT</button><button onclick="toggleSound()" id="btnSound" class="active" aria-pressed="true">🔊 Âm thanh: BẬT</button><button onclick="toggleMusic()" id="btnMusic" class="active" aria-pressed="true">🎵 Nhạc: BẬT</button><button data-sandbox="1" id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button><button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍-</button><button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍+</button><button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460">🖼️ Toàn cảnh</button><button id="btnAtmosphere" onclick="toggleAtmosphere()" class="active" aria-pressed="true">Hiệu ứng nước: BẬT</button><button data-sandbox="1" id="btnEveryday" onclick="toggleEveryday()" class="active" aria-pressed="true">🐟 Đời sống cá: BẬT</button><button data-sandbox="1" onclick="toggleLiveHostPanel(true)" style="border-color:#38bdf8;color:#7dd3fc">🎛️ Bảng Host TikTok (H)</button></div>
+            <div class="menu-title">Hiển thị &amp; âm thanh</div>
+            <div class="menu-grid"><button onclick="toggleIntent()" id="btnIntent" class="active" aria-pressed="true" title="Hiện ý định AI trên đầu cá">🎯 Ý định: BẬT</button><button id="btnAtmosphere" onclick="toggleAtmosphere()" class="active" aria-pressed="true">✨ Nước: BẬT</button><button onclick="toggleSound()" id="btnSound" class="active" aria-pressed="true">🔊 Âm thanh: BẬT</button><button onclick="toggleMusic()" id="btnMusic" class="active" aria-pressed="true">🎵 Nhạc: BẬT</button><button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍 Thu nhỏ</button><button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍 Phóng to</button><button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460" style="grid-column:1/-1">🖼️ Xem toàn cảnh bể</button><button data-sandbox="1" id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button><button data-sandbox="1" id="btnEveryday" onclick="toggleEveryday()" class="active" aria-pressed="true">🐟 Đời sống cá: BẬT</button><button data-sandbox="1" onclick="toggleLiveHostPanel(true)" style="border-color:#38bdf8;color:#7dd3fc;grid-column:1/-1">🎛️ Bảng Host TikTok (H)</button></div>
             <div class="audio-mix" aria-label="Bộ trộn âm thanh"><label>Tổng<input type="range" min="0" max="100" value="72" oninput="setFishAudioVolume('master',this.value)" aria-label="Tổng"><span id="audio-master-value">72%</span></label><label>Nhạc nền<input type="range" min="0" max="100" value="42" oninput="setFishAudioVolume('music',this.value)" aria-label="Nhạc nền"><span id="audio-music-value">42%</span></label><label>Dòng nước<input type="range" min="0" max="100" value="68" oninput="setFishAudioVolume('amb',this.value)" aria-label="Dòng nước"><span id="audio-amb-value">68%</span></label><label>Sinh vật<input type="range" min="0" max="100" value="82" oninput="setFishAudioVolume('sfx',this.value)" aria-label="Sinh vật"><span id="audio-sfx-value">82%</span></label><label>Giao diện<input type="range" min="0" max="100" value="62" oninput="setFishAudioVolume('ui',this.value)" aria-label="Giao diện"><span id="audio-ui-value">62%</span></label></div>
           </div>
         </details>
@@ -452,33 +452,33 @@
 <dialog id="tideLoan" class="eco-panel tide-panel tide-noir hf-dialog" aria-labelledby="tideLoanTitle"><header><h2><img class="hf-title-ico" src="ui/hf/cash.png" alt=""><span id="tideLoanTitle">Noir · Chủ nợ vực sâu</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="tide-character"><img src="npc/noir.png" alt="Chân dung Noir"><div><b>Noir</b><small>Quỹ ngầm · Tiền xu trong game</small></div></div><div id="tideLoanBody"></div><p class="tide-warning">Lãi 25% gốc/ngày (không lãi kép), nợ tối đa 3 lần gốc. Hạn sau 2 ngày, thu nợ lúc quá hạn: giữ lại tối đa 100 xu cho bạn và tịch thu tối đa một cá/ngày nếu còn nợ. Không thu giữa Raid. Không có giao dịch tiền thật.</p></dialog>
 <dialog id="fishRenameModal" class="eco-panel hf-dialog hf-rename-dialog" aria-labelledby="renameTitle"><header><h2><span id="renameTitle">✏️ Đặt Tên Cho Cá</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><form class="rename-form" onsubmit="event.preventDefault();if(renameFish(Number(document.getElementById('fishRenameUid').value),document.getElementById('fishRenameInput').value))this.closest('dialog').close()"><input type="hidden" id="fishRenameUid"><p id="fishRenameSpecies" style="margin-top:0;font-weight:700"></p><input id="fishRenameInput" type="text" maxlength="24" autocomplete="off" placeholder="Nhập tên mới (tối đa 24 ký tự)" required><div class="eco-actions" style="justify-content:flex-end;margin-bottom:0"><button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="this.closest('dialog').close()">Hủy</button><button type="submit" class="hf-btn hf-btn-green hf-btn-sm">Lưu tên</button></div></form></dialog>
 <dialog id="soulAltarModal" class="eco-panel hf-dialog" aria-labelledby="soulAltarTitle"><header><h2><img class="hf-title-ico" src="ui/hf/soul_pearl.png" alt=""><span id="soulAltarTitle">Đền Hồi Sinh Cá Ưa Thích</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="soulAltarBody" class="eco-soul-altar"></div></dialog>
-<link rel="stylesheet" href="economy.css?v=20261208w">
-<link rel="stylesheet" href="living.css?v=20261208w">
-<link rel="stylesheet" href="tides.css?v=20261208w">
+<link rel="stylesheet" href="economy.css?v=20261208x">
+<link rel="stylesheet" href="living.css?v=20261208x">
+<link rel="stylesheet" href="tides.css?v=20261208x">
 <script src="vendor/spine-webgl.js"></script>
-<script src="fishes_bundle.js?v=20261208w"></script>
-<script src="event_bundle.js?v=20261208w"></script>
-<script src="food_bundle.js?v=20261208w"></script>
-<script src="main.js?v=20261208w"></script>
-<script src="maps.js?v=20261208w"></script>
-<script src="ai.js?v=20261208w"></script>
-<script src="behavior.js?v=20261208w"></script>
-<script src="species_ai.js?v=20261208w"></script>
-<script src="render.js?v=20261208w"></script>
-<script src="life.js?v=20261208w"></script>
-<script src="biome.js?v=20261208w"></script>
-<script src="events.js?v=20261208w"></script>
-<script src="arena.js?v=20261208w"></script>
-<script src="audio.js?v=20261208w"></script>
-<script src="live.js?v=20261208w"></script>
-<script src="abyssdex_data.js?v=20261208w"></script>
-<script src="abyssdex.js?v=20261208w"></script>
-<script src="economy.js?v=20261208w"></script>
-<script src="gems.js?v=20261208w"></script>
-<script src="cast.js?v=20261208w"></script>
-<script src="market.js?v=20261208w"></script>
-<script src="living.js?v=20261208w"></script>
-<script src="tides.js?v=20261208w"></script>
+<script src="fishes_bundle.js?v=20261208x"></script>
+<script src="event_bundle.js?v=20261208x"></script>
+<script src="food_bundle.js?v=20261208x"></script>
+<script src="main.js?v=20261208x"></script>
+<script src="maps.js?v=20261208x"></script>
+<script src="ai.js?v=20261208x"></script>
+<script src="behavior.js?v=20261208x"></script>
+<script src="species_ai.js?v=20261208x"></script>
+<script src="render.js?v=20261208x"></script>
+<script src="life.js?v=20261208x"></script>
+<script src="biome.js?v=20261208x"></script>
+<script src="events.js?v=20261208x"></script>
+<script src="arena.js?v=20261208x"></script>
+<script src="audio.js?v=20261208x"></script>
+<script src="live.js?v=20261208x"></script>
+<script src="abyssdex_data.js?v=20261208x"></script>
+<script src="abyssdex.js?v=20261208x"></script>
+<script src="economy.js?v=20261208x"></script>
+<script src="gems.js?v=20261208x"></script>
+<script src="cast.js?v=20261208x"></script>
+<script src="market.js?v=20261208x"></script>
+<script src="living.js?v=20261208x"></script>
+<script src="tides.js?v=20261208x"></script>
 
 </body>
 </html>

@@ -61,8 +61,11 @@
     } else {
       dPill.style.borderColor = 'rgba(245,158,11,.35)';
       dPill.style.background = 'rgba(30,22,12,.9)';
-      const nxt = DISASTER_DEFS[dis.nextType]?.title || 'Biến cố';
-      dLbl.innerHTML = `⏳ Sắp tới: <b>${nxt}</b> (${Math.ceil(dis.cooldown)}s)`;
+      const ecoNext = window.FishEconomy?.active() ? window.WORLD_EVENT_DEFS?.[FishEconomy.account()?.nextEvent]?.short : null;
+      const nxt = ecoNext || DISASTER_DEFS[dis.nextType]?.title || 'Biến cố';
+      dLbl.innerHTML = Math.ceil(dis.cooldown) > 35 && ecoNext
+        ? `🌊 Biển ổn định (~${Math.ceil(dis.cooldown)}s)`
+        : `⏳ Sắp tới: <b>${nxt}</b> (${Math.max(0, Math.ceil(dis.cooldown))}s)`;
     }
     const bubBtn = document.getElementById('btnBubbler');
     if (dis.active === 'bubblerJam') {

@@ -60,7 +60,7 @@ const MAPS = {
 };
 
 const TERRAIN_IMAGES = {};
-for (const key of ['ledge', 'bank']) {
+for (const key of ['bank']) {
   const img = new Image();
   img.src = 'terrain/' + key + '.png';
   TERRAIN_IMAGES[key] = img;
@@ -100,16 +100,7 @@ function buildEnvironmentGeometry() {
     world.caves.push({ x, y: cy, r, maxRadius: limit, label: isSmallCrevice ? 'Khe nhỏ' : (i === 0 ? 'Hang lớn' : 'Hang sâu'), ownerUid: owners[i] ?? null });
   });
 
-  m.ledges.forEach(([nx, ny, width]) => {
-    const lw = width * s, lh = lw * .36;
-    const x = clamp(w * nx - lw / 2, 0, w - lw);
-    // Low reef rocks (ny >= 0.90) sit firmly grounded at the bottom edge of the tank
-    const y = ny >= 0.90
-      ? (h - 2 - lh * 0.92)
-      : clamp(WATER_TOP + waterH * ny - lh * .5, WATER_TOP + 64, floor - lh * 1.15);
-    sprite('ledge', x, y, lw, lh, true);
-    addSolid(x + lw * .08, y + lh * .42, lw * .84, lh * .52, 'Ghềnh đá');
-  });
+  // Legacy preset ledges removed; seabed rocks & caves are managed exclusively by LivingTerrain.
 
   // Emergent shoreline bank sitting right at WATER_TOP
   const bw = (195 + (m.bank || .10) * 360) * s, bh = bw * .35;

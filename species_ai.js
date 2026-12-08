@@ -110,7 +110,14 @@ function speciesPlan(f,a,p,ctx){
       break;}
     case 'doctor':
       if(!a.home){const z=closest(world.zones.filter(z=>z.light>.45&&z.o2>=0),safeCost);a.home=z?point(z.x,z.y):point(world.w*.5,WATER_TOP+(floorY-WATER_TOP)*.45);}
-      set('station',a.home,12);break;
+      a.docStep=(a.docStep||0)+1;
+      if(a.docStep%2===0){
+        const pt=point(a.home.x+(Math.random()-.5)*260,a.home.y+(Math.random()-.5)*140);
+        set('patrol',pt,8);
+      } else {
+        set('station',a.home,10);
+      }
+      break;
     case 'shore':{
       const rock=closest(world.dryRocks,d);
       if(rock){
@@ -164,7 +171,12 @@ function executeSpecies(f,mode,target,spd,dt){
   const d=dist(f.x,f.y,target.x,target.y);f.tx=target.x;f.ty=target.y;let staminaRate=10,arrive=true;
   if(mode==='shell'){spd=0;staminaRate=20;f.vx*=Math.max(0,1-12*dt);f.vy*=Math.max(0,1-12*dt);}
   else if(mode==='sift'||mode==='browse'){spd*=.66;if(d<100&&f.hunger<83){const p=speciesProfile(f);if((mode==='sift'&&onCrawlerSurface(f,dailyFloor()))||(p.style==='bottom'&&f.y>dailyFloor()-85)||(mode==='browse'&&world.kelps.some(k=>k.hp>30&&Math.abs(k.x-f.x)<75&&f.y>k.y-kelpHeight(k)-20&&f.y<k.y+20)&&p.style!=='grazer')){f.hunger=Math.min(83,f.hunger+1.8*dt);if(f.biteCd<=0){f.biteCd=2.5;playEat(f);}}}}
-  else if(mode==='station'){spd*=d<50?.28:.76;staminaRate=16;}
+  else if(mode==='station'){
+    const ph=world.timeSec*.7+f.uid*1.3;
+    f.tx=clamp(target.x+Math.cos(ph)*96,80,world.w-80);
+    f.ty=clamp(target.y+Math.sin(ph*1.4)*42,WATER_TOP+55,world.h-SAND_H-65);
+    spd*=.68;staminaRate=16;arrive=false;
+  }
   else if(mode==='run'){spd*=1.13;staminaRate=5;}
   else if(mode==='learnAvoid'||mode==='yieldRank')spd*=1.04;
   else spd*=.8;

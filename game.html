@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#061322">
+<meta name="theme-color" content="#172e31">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -38,7 +38,7 @@
     display: grid;
     grid-template-rows: auto 1fr auto;
     grid-template-columns: 1fr 290px;
-    width: 100vw; height: 100vh; height: 100dvh;
+    width: 100vw; height: 100vh;
   }
   .topbar {
     grid-column: 1 / -1;
@@ -337,141 +337,70 @@
   .lhp-grid button { font-size: 11px; padding: 5px 7px; text-align: left; }
   .lhp-note { font-size: 10px; color: #94a3b8; line-height: 1.45; border-top: 1px solid rgba(148,163,184,.15); padding-top: 7px; }
 
-  /* Immediate Loading Overlay (visible on mobile 4G/Wi-Fi while ~30 MB bundles download) */
+  /* Immediate Loading Overlay & Portrait Mobile Hint */
   .loading-overlay {
     position: fixed; inset: 0; z-index: 9999;
     display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 50% 35%, #0e2d48 0%, #061322 72%, #030a14 100%);
+    background: radial-gradient(circle at 50% 35%, #1d4042 0%, #102427 72%, #081518 100%);
     transition: opacity .35s ease;
   }
   .loading-overlay.done { opacity: 0; pointer-events: none; }
   .loading-card {
     width: min(360px, calc(100vw - 32px));
-    padding: 22px 24px; border-radius: 16px; text-align: center;
-    background: rgba(8, 22, 34, 0.88);
-    border: 1px solid rgba(103, 232, 249, 0.28);
+    padding: 22px 24px; border-radius: 14px; text-align: center;
+    background: rgba(19, 41, 43, 0.92);
+    border: 1px solid rgba(213, 177, 122, 0.35);
     box-shadow: 0 20px 52px rgba(0, 0, 0, 0.6);
   }
   .loading-card img { width: 68px; height: 68px; object-fit: contain; margin-bottom: 8px; }
-  .loading-title { font-size: 18px; font-weight: 800; color: #f0f9ff; margin-bottom: 4px; }
-  .loading-sub { font-size: 12px; color: #94a3b8; margin-bottom: 14px; min-height: 18px; }
-  .loading-bar { width: 100%; height: 8px; background: #13263c; border-radius: 999px; overflow: hidden; border: 1px solid rgba(125,211,252,.2); }
+  .loading-title { font-family: Georgia, "Times New Roman", serif; font-size: 20px; font-weight: 700; color: #fff0ce; margin-bottom: 4px; }
+  .loading-sub { font-size: 12px; color: #b8c9ba; margin-bottom: 14px; min-height: 18px; }
+  .loading-bar { width: 100%; height: 8px; background: #0f2527; border-radius: 999px; overflow: hidden; border: 1px solid rgba(213, 177, 122, 0.25); }
   .loading-bar-fill {
     height: 100%; width: 18%; border-radius: 999px;
-    background: linear-gradient(90deg, #0284c7, #2dd4bf, #38bdf8);
+    background: linear-gradient(90deg, #b4925a, #e2c58f, #7dd3fc);
     background-size: 200% 100%;
     animation: loadShimmer 1.6s linear infinite;
     transition: width .22s ease;
   }
   @keyframes loadShimmer { from { background-position: 0% 0; } to { background-position: 200% 0; } }
 
-  /* Portrait Mobile Rotate Hint (never shown in TikTok ?live=1 broadcast mode!) */
   .rotate-hint {
     display: none; position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
     transform: translateX(-50%); z-index: 90;
     align-items: center; gap: 10px; max-width: calc(100vw - 24px);
-    padding: 9px 14px; border-radius: 999px;
-    background: rgba(7, 22, 36, 0.94); backdrop-filter: blur(10px);
-    border: 1px solid rgba(56, 189, 248, 0.48);
+    padding: 8px 14px; border-radius: 999px;
+    background: rgba(16, 36, 39, 0.94); backdrop-filter: blur(10px);
+    border: 1px solid rgba(213, 177, 122, 0.45);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
-    font-size: 12px; color: #e0f2fe;
+    font-size: 12px; color: #f4e9d0;
   }
   .rotate-hint button { padding: 4px 10px; font-size: 11px; border-radius: 999px; white-space: nowrap; }
   .rotate-hint.dismissed { display: none !important; }
   @media (pointer: coarse) and (orientation: portrait) {
     .app:not(.live) ~ .rotate-hint:not(.dismissed) { display: flex; }
   }
-
-  /* Mobile Landscape & Touch Compact Optimization */
   .sidebar-mobile-close { display: none; }
-  @media (pointer: coarse), (max-height: 540px) {
-    .topbar {
-      padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
-      gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-    }
-    .topbar::-webkit-scrollbar { display: none; }
-    .brand { font-size: 12.5px; gap: 6px; white-space: nowrap; }
-    .brand small { font-size: 10.5px; }
-    .meters { flex-wrap: nowrap; gap: 4px; }
-    .meter { padding: 2px 7px; font-size: 10.5px; white-space: nowrap; }
-    .meter .bar-wrap { display: none; }
-    .controls { flex-wrap: nowrap; padding: 2px; }
-    .controls button { padding: 3px 7px; font-size: 11px; }
-
-    .floating-tools {
-      top: max(6px, env(safe-area-inset-top));
-      left: max(8px, env(safe-area-inset-left));
-      right: max(8px, env(safe-area-inset-right));
-      gap: 4px;
-    }
-    .primary-tools, .view-tools { padding: 3px; gap: 3px; border-radius: 9px; }
-    .floating-tools button, .more-tools summary { padding: 5px 8px; font-size: 11px; min-height: 29px; }
-    .tool-menu { max-height: min(320px, calc(100dvh - 88px)); width: min(320px, calc(100vw - 24px)); }
-
-    .hint-pill { display: none; }
-    .minimap-wrap {
-      bottom: max(6px, env(safe-area-inset-bottom));
-      right: max(8px, env(safe-area-inset-right));
-    }
-    #minimapCanvas { width: 112px; height: 63px; }
-
-    .dock-wrap { padding-bottom: env(safe-area-inset-bottom); }
-    .dock-tabs {
-      padding: 4px max(8px, env(safe-area-inset-right)) 2px max(8px, env(safe-area-inset-left));
-      flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-      -webkit-overflow-scrolling: touch; touch-action: pan-x;
-    }
-    .dock-tabs::-webkit-scrollbar { display: none; }
-    .dock-tab-group { flex-wrap: nowrap; flex-shrink: 0; }
-    .dock {
-      padding: 4px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
-      gap: 6px; -webkit-overflow-scrolling: touch; touch-action: pan-x;
-    }
-    .fish-btn { width: 88px; padding: 4px; }
-    .fish-btn img { width: 54px; height: 30px; }
-    .fish-btn .fname { font-size: 9.5px; }
-    .fish-btn .frole { font-size: 8.5px; }
-  }
-
-  /* On low-height mobile landscape, render sidebar as a crisp slide-over drawer so the tank stays full-height! */
-  @media (max-height: 540px) {
-    .app:not(.zen):not(.live) {
-      grid-template-columns: minmax(0, 1fr) !important;
-      grid-template-rows: auto minmax(0, 1fr) auto !important;
-    }
-    .app.dock-hidden:not(.zen):not(.live) {
-      grid-template-rows: auto minmax(0, 1fr) 0 !important;
-    }
-    .app:not(.sidebar-hidden):not(.zen):not(.live) .sidebar {
-      position: fixed; top: 0; right: 0; bottom: 0; z-index: 45;
-      width: min(290px, 78vw);
-      padding-right: env(safe-area-inset-right);
-      border-left: 1px solid rgba(56, 189, 248, 0.35);
-      border-top: none;
-      box-shadow: -12px 0 36px rgba(0, 0, 0, 0.72);
-    }
-    .sidebar-mobile-close {
-      display: inline-block; padding: 2px 8px; font-size: 11px; margin-left: 6px;
-    }
-  }
 
 </style>
 <link rel="stylesheet" href="abyssdex.css">
+<link rel="stylesheet" href="aquarium-ui.css">
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
   <div class="loading-card">
     <img src="icons/pwa-192.png" alt="HappyFish Abyss">
-    <div class="loading-title">🐟 HappyFish Abyss</div>
+    <div class="loading-title">HappyFish Abyss</div>
     <div class="loading-sub" id="loadStatus">Đang tải hệ sinh thái đại dương...</div>
     <div class="loading-bar"><div class="loading-bar-fill" id="loadBarFill"></div></div>
   </div>
 </div>
-<div class="app">
+<div class="app sidebar-hidden dock-hidden">
   <header class="topbar">
     <div class="brand">
-      <span>🐟 HappyFish Abyss</span>
-      <small id="clockLabel">Ngày 1 · 08:00 ☀️</small>
+      <img class="brand-crest" src="ui/crest.svg" alt="">
+      <div class="brand-copy"><span>HappyFish <em>Abyss</em></span>
+      <small id="clockLabel">Ngày 1 · 08:00 ☀️</small></div>
     </div>
     <div class="meters">
       <div class="meter" title="Oxy hòa tan trong nước. Giảm khi đông cá/nước nóng; tăng nhờ rong ban ngày & máy sục.">
@@ -484,10 +413,10 @@
         <div class="bar-wrap"><div class="bar-fill" id="nh3Bar" style="width:10%;background:#10b981"></div></div>
         <b id="nh3Val">10%</b>
       </div>
-      <div class="meter"><span>🐟 <b id="popVal">0</b> cá · <b id="eggCount">0</b> trứng</span></div>
+      <div class="meter"><span><b id="popVal">0</b> cá · <b id="eggCount">0</b> trứng</span></div>
     </div>
     <div class="controls">
-      <button onclick="setSpeed(0)" id="spd0">⏸</button>
+      <button onclick="setSpeed(0)" id="spd0" title="Tạm dừng" aria-label="Tạm dừng"></button>
       <button onclick="setSpeed(1)" id="spd1" class="active">1x</button>
       <button onclick="setSpeed(2)" id="spd2">2x</button>
       <button onclick="setSpeed(5)" id="spd5">5x</button>
@@ -500,16 +429,17 @@
     <canvas id="fxCanvas"></canvas>
     <div class="floating-tools" aria-label="Công cụ bể cá">
       <div class="primary-tools">
-        <button onclick="setTool('feed')" id="tool-feed" class="active">🪱 Rải Cám</button>
-        <button onclick="setTool('meat')" id="tool-meat">🥩 Thả Thịt</button>
-        <button onclick="setTool('inspect')" id="tool-inspect">🔍 Soi Cá</button>
+        <button onclick="setTool('feed')" id="tool-feed" class="active">Rải cám</button>
+        <button onclick="setTool('meat')" id="tool-meat">Thả thịt</button>
+        <button onclick="setTool('inspect')" id="tool-inspect">Soi cá</button>
       </div>
       <div class="view-tools">
-        <button id="btnDock" onclick="toggleDock()" aria-expanded="true">Thả cá ▾</button>
-        <button id="btnAbyssDex" onclick="openAbyssDex()" title="Sổ nghiên cứu sinh vật">📖 Dex 0/26</button>
+        <button id="btnDock" onclick="toggleDock()" aria-controls="fishDock" aria-expanded="false">Thả cá</button>
+        <button id="btnAbyssDex" onclick="openAbyssDex()" title="Sổ nghiên cứu sinh vật">Dex 0/26</button>
+        <button onclick="toggleSidebar()" id="btnSidebar" aria-controls="inspectorBody" aria-expanded="false">Nhật ký</button>
         <button id="btnZen" onclick="toggleZen()" aria-pressed="false">Ngắm bể</button>
         <button id="btnFullscreen" onclick="toggleMobileFullscreen()" title="Toàn màn hình & xoay ngang">⛶</button>
-        <button id="btnLive" onclick="toggleLiveMode(true)" title="Chế độ xem toàn màn hình TikTok LIVE (phím L thoát, phím H mở bảng Host ẩn)">📡 Live</button>
+        <button id="btnLive" onclick="toggleLiveMode(true)" title="Chế độ xem toàn màn hình TikTok LIVE (phím L thoát, phím H mở bảng Host ẩn)">Live</button>
         <details id="moreTools" class="more-tools">
           <summary title="Công cụ nâng cao">Công cụ <span aria-hidden="true">▾</span></summary>
           <div class="tool-menu">
@@ -551,7 +481,7 @@
               <button onclick="stopActiveEvent()" class="danger">⏹️ Dừng Event</button>
             </div>
             <div class="menu-title">Quan sát &amp; kiểm thử</div>
-            <div class="menu-grid"><button onclick="setTool('poke')" id="tool-poke">👉 Chọc / Dọa</button><button onclick="toggleIntent()" id="btnIntent" aria-pressed="false" title="Hiện ý định AI trên đầu cá">🎯 Ý định: TẮT</button><button onclick="toggleSound()" id="btnSound" aria-pressed="false">🔇 Âm thanh: TẮT</button><button onclick="toggleSidebar()" id="btnSidebar" aria-expanded="true">◀ Ẩn bảng</button><button id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button><button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍-</button><button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍+</button><button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460">🖼️ Toàn cảnh</button><button id="btnAtmosphere" onclick="toggleAtmosphere()" class="active" aria-pressed="true">Hiệu ứng nước: BẬT</button><button id="btnEveryday" onclick="toggleEveryday()" class="active" aria-pressed="true">🐟 Đời sống cá: BẬT</button><button onclick="toggleLiveHostPanel(true)" style="border-color:#38bdf8;color:#7dd3fc">🎛️ Bảng Host TikTok (H)</button></div>
+            <div class="menu-grid"><button onclick="setTool('poke')" id="tool-poke">👉 Chọc / Dọa</button><button onclick="toggleIntent()" id="btnIntent" aria-pressed="false" title="Hiện ý định AI trên đầu cá">🎯 Ý định: TẮT</button><button onclick="toggleSound()" id="btnSound" aria-pressed="false">🔇 Âm thanh: TẮT</button><button id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button><button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍-</button><button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍+</button><button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460">🖼️ Toàn cảnh</button><button id="btnAtmosphere" onclick="toggleAtmosphere()" class="active" aria-pressed="true">Hiệu ứng nước: BẬT</button><button id="btnEveryday" onclick="toggleEveryday()" class="active" aria-pressed="true">🐟 Đời sống cá: BẬT</button><button onclick="toggleLiveHostPanel(true)" style="border-color:#38bdf8;color:#7dd3fc">🎛️ Bảng Host TikTok (H)</button></div>
             <div class="audio-mix" aria-label="Bộ trộn âm thanh"><label>Tổng<input type="range" min="0" max="100" value="68" oninput="setFishAudioVolume('master',this.value)" aria-label="Tổng"><span id="audio-master-value">68%</span></label><label>Môi trường<input type="range" min="0" max="100" value="70" oninput="setFishAudioVolume('amb',this.value)" aria-label="Môi trường"><span id="audio-amb-value">70%</span></label><label>Sinh vật<input type="range" min="0" max="100" value="80" oninput="setFishAudioVolume('sfx',this.value)" aria-label="Sinh vật"><span id="audio-sfx-value">80%</span></label><label>Giao diện<input type="range" min="0" max="100" value="60" oninput="setFishAudioVolume('ui',this.value)" aria-label="Giao diện"><span id="audio-ui-value">60%</span></label></div>
           </div>
         </details>
@@ -591,29 +521,30 @@
 
   <aside class="sidebar">
     <div class="side-sec">
-      <h3>Soi Cá Thể <span><span id="inspHint" style="color:var(--muted);font-weight:500"></span><button class="sidebar-mobile-close" onclick="toggleSidebar()" title="Đóng bảng">✕</button></span></h3>
+      <h3>Cá thể <span style="display:inline-flex;align-items:center;gap:6px"><span id="inspHint" style="color:var(--muted);font-weight:500"></span><button class="sidebar-mobile-close" onclick="toggleSidebar()" title="Đóng bảng">✕</button></span></h3>
       <div id="inspectorBody" class="inspector-empty">Click trực tiếp vào bất kỳ con cá nào trong bể để xem HP, độ đói, đặc tính sinh tồn và số mạng hạ gục.</div>
     </div>
     <div class="side-sec">
-      <h3>👑 Vua Bể (Top Săn & Sống Lâu)</h3>
+      <h3>Vua bể</h3>
       <div class="leader-list" id="leaderList"></div>
       <div id="lineageLabel" style="font-size:11px;color:#93c5fd;margin-top:6px"></div>
     </div>
     <div class="side-sec" style="border-bottom:none;padding-bottom:4px">
-      <h3>📜 Biên Niên Sử Sinh Tồn</h3>
+      <h3>Nhật ký sinh thái</h3>
     </div>
     <div class="log-box" id="logBox"></div>
   </aside>
 
   <section class="dock-wrap">
     <div class="dock-tabs">
+      <div class="dock-heading"><img src="ui/fish.svg" alt=""><strong>Giỏ sinh vật</strong><small>Chọn loài để thả vào bể</small></div>
       <div class="dock-tab-group" id="dockTabs">
         <button class="tab-btn active" data-g="all" onclick="setDockGroup('all')">Tất cả (26)</button>
-        <button class="tab-btn" data-g="predator" onclick="setDockGroup('predator')">🔴 Nhóm 1 · Săn mồi (5)</button>
-        <button class="tab-btn" data-g="fighter" onclick="setDockGroup('fighter')">🟠 Nhóm 2 · Chiến binh (5)</button>
-        <button class="tab-btn" data-g="prey" onclick="setDockGroup('prey')">🟢 Nhóm 3 · Cá đàn (5)</button>
-        <button class="tab-btn" data-g="bottom" onclick="setDockGroup('bottom')">🔵 Nhóm 4 · Tầng đáy (5)</button>
-        <button class="tab-btn" data-g="support" onclick="setDockGroup('support')">🟣 Nhóm 5 · Dọn bể & Cộng sinh (6)</button>
+        <button class="tab-btn" data-g="predator" onclick="setDockGroup('predator')">Săn mồi (5)</button>
+        <button class="tab-btn" data-g="fighter" onclick="setDockGroup('fighter')">Chiến binh (5)</button>
+        <button class="tab-btn" data-g="prey" onclick="setDockGroup('prey')">Cá đàn (5)</button>
+        <button class="tab-btn" data-g="bottom" onclick="setDockGroup('bottom')">Tầng đáy (5)</button>
+        <button class="tab-btn" data-g="support" onclick="setDockGroup('support')">Cộng sinh (6)</button>
       </div>
       <div class="dock-tab-group">
         <span style="font-size:11px;color:var(--muted)">Số lượng thả:</span>
@@ -711,7 +642,7 @@
 
 <dialog id="abyssDex" aria-labelledby="dexTitle">
   <div class="dex-shell">
-    <header class="dex-head"><div><div class="dex-kicker">HappyFish Abyss · Field research</div><h2 id="dexTitle">AbyssDex</h2><small>Bách khoa sinh vật sống</small></div><button class="dex-close" type="button" onclick="closeAbyssDex()" aria-label="Đóng sổ">×</button></header>
+    <header class="dex-head"><div><div class="dex-kicker">SỔ TAY NHÀ THÁM HIỂM</div><h2 id="dexTitle">AbyssDex</h2><small>Bách khoa sinh vật sống · Ấn bản thực địa</small></div><button class="dex-close" type="button" onclick="closeAbyssDex()" aria-label="Đóng sổ">×</button></header>
     <div class="dex-progress" id="dexProgress"></div>
     <div class="dex-layout"><aside class="dex-catalog"><div class="dex-filters"><input id="dexSearch" placeholder="Tìm tên / số hồ sơ" aria-label="Tìm loài"><select id="dexGroup" aria-label="Nhóm loài"><option value="all">Mọi nhóm</option><option value="predator">Săn mồi</option><option value="fighter">Chiến binh</option><option value="prey">Cá đàn</option><option value="bottom">Tầng đáy</option><option value="support">Dọn bể</option></select><select id="dexFilter" aria-label="Tiến trình"><option value="all">Tất cả</option><option value="seen">Đã gặp</option><option value="unknown">Chưa gặp</option><option value="complete">Đủ tập tính</option></select></div><div id="dexList"></div></aside><main id="dexDetail"></main></div>
     <footer class="dex-footer"><small id="dexStorage"></small><button type="button" id="dexExport">Xuất sổ</button><button type="button" id="dexImport">Nhập sổ</button><input id="dexFile" type="file" accept=".json,application/json" hidden style="display:none"></footer>
@@ -720,6 +651,7 @@
 <script src="vendor/spine-webgl.js"></script>
 <script src="fishes_bundle.js"></script>
 <script src="event_bundle.js"></script>
+<script src="food_bundle.js"></script>
 <script src="main.js"></script>
 <script src="maps.js"></script>
 <script src="ai.js"></script>

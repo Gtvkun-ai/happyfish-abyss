@@ -112,7 +112,8 @@
     const bioClean = (world.biofilter / 100) * 0.45;
     const crewClean = snailCount * 0.12 + shrimpCount * 0.08 + crabCount * 0.24 + gobyCount * 0.13 + algaeEaters * 0.08;
     const kelpClean = kelpTotal * 0.12 + bioClean + crewClean;
-    world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + rottingPellets * 0.10 - kelpClean) * dt));
+    const pelletRotLoad = Math.min(18, rottingPellets) * 0.065;
+    world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + pelletRotLoad - kelpClean) * dt));
 
     // Bubble emitters across wide tank (+ waterfall spray on 601120)
     if (world.bubbler && Math.random() < dt * 18) {
@@ -144,31 +145,178 @@
     // Rain insects event
     if (world.rainTimer > 0) {
       world.rainTimer -= dt;
-      if (Math.random() < dt * 7) {
-        world.pellets.push({
-          x: 60 + Math.random() * (world.w - 120),
-          y: WATER_TOP + 2,
-          vy: 14,
-          type: 'insect',
-          onFloor: false,
-          age: 0,
-        });
+      if (Math.random() < dt * 11) {
+        const ix = 60 + Math.random() * (world.w - 120);
+        if (window.spawnFoodPellet) {
+          window.spawnFoodPellet(ix, WATER_TOP + 4, 'insect', { vx: (Math.random() - 0.5) * 75, vy: 8 + Math.random() * 18 });
+        } else {
+          world.pellets.push({ x: ix, y: WATER_TOP + 4, vx: 0, vy: 14, r: 6.5, rot: 0, vr: 0, phase: Math.random() * 6, variant: 0, type: 'insect', onFloor: false, age: 0 });
+        }
       }
     }
 
-    // Pellets physics
-    const floorY = world.h - SAND_H - 6;
+    // Pellets physics: buoyancy/current flutter ("troi bay"), wake turbulence, and pile stacking ("chong len nhau")
+    const floorY = world.h - SAND_H - 4;
+    const fastFishes = world.fishes.filter(f => (f.vx * f.vx + f.vy * f.vy) > 7225);
+    const flowDamp = 1 - Math.exp(-3.6 * dt);
+    const sandFriction = Math.exp(-9 * dt);
     for (let i = world.pellets.length - 1; i >= 0; i--) {
       const p = world.pellets[i];
       p.age += dt;
-      if (!p.onFloor) {
-        const sink = p.type === 'insect' ? 8 : (p.type === 'meat' ? 46 : 30);
-        const e=sampleEnv(p.x,p.y);const nx=clamp(p.x+e.flowX*dt*.55,5,world.w-5),ny=p.y+(sink+e.flowY*.45)*dt;
-        if(!blocked(nx,p.y,3))p.x=nx;
-        if(!blocked(p.x,ny,3))p.y=ny;else p.onFloor=true;
-        if (p.y >= floorY) { p.y = floorY; p.onFloor = true; }
+      if (p.age > 32) { world.pellets.splice(i, 1); continue; }
+      if (p.r == null) p.r = p.type === 'meat' ? 9.5 : (p.type === 'insect' ? 6.5 : 5.5);
+      if (p.vx == null) p.vx = 0;
+      if (p.vy == null) p.vy = 0;
+      if (p.rot == null) p.rot = 0;
+      if (p.vr == null) p.vr = 0;
+      if (p.phase == null) p.phase = i * 1.13;
+      const baseFloor = floorY - p.r + 3;
+
+      // Bubbler stream & waterfall updrafts lift pellets dynamically
+      if (world.bubbler) {
+        for (const ax of [120, 1320]) {
+          if (Math.abs(p.x - ax) < 38 && p.y > WATER_TOP + 30) {
+            const lift = p.type === 'meat' ? 40 : 108;
+            p.vy -= lift * dt;
+            p.vx += Math.sin(world.timeSec * 6.5 + p.phase) * 70 * dt;
+            p.vr += (p.phase % 2 ? 4 : -4) * dt;
+            p.onFloor = false;
+          }
+        }
       }
-      if (p.age > 26) world.pellets.splice(i, 1);
+      if (world.bgId === '601120' && Math.abs(p.x - 240) < 95 && p.y < WATER_TOP + 220) {
+        p.vx += ((p.x >= 240 ? 1 : -1) * 35 + Math.sin(world.timeSec * 5 + p.phase) * 28) * dt;
+        p.vy += 45 * dt;
+        p.onFloor = false;
+      }
+
+      // Fast-swimming fishes stir settled or falling pellets in their wake
+      for (let k = 0; k < fastFishes.length; k++) {
+        const f = fastFishes[k];
+        if (Math.abs(p.x - f.x) < 48 && Math.abs(p.y - f.y) < 36) {
+          const fspd = Math.hypot(f.vx, f.vy);
+          const kick = Math.min(1, (fspd - 85) / 145);
+          p.vx += (f.vx * 0.45 + (p.x - f.x) * 1.6) * kick * dt * 5.5;
+          p.vy = Math.min(p.vy, -14 * kick) - (135 + Math.abs(f.vy) * 0.5) * kick * dt * 4.5;
+          p.vr += (f.vx >= 0 ? 5.5 : -5.5) * kick * dt * 4.5;
+          p.onFloor = false;
+        }
+      }
+
+      if (!p.onFloor) {
+        const e = sampleEnv(p.x, p.y);
+        const baseSink = p.type === 'insect' ? 11 : (p.type === 'meat' ? 56 : 31);
+        const flutter = (p.type === 'meat' ? 10 : (p.type === 'insect' ? 32 : 24)) * Math.sin(world.timeSec * (p.type === 'insect' ? 4.3 : 3.2) + p.phase);
+        const tvx = e.flowX * (p.type === 'meat' ? 0.45 : 0.85) + flutter;
+        const tvy = baseSink + e.flowY * (p.type === 'meat' ? 0.45 : 0.72);
+        p.vx += (tvx - p.vx) * flowDamp;
+        p.vy += (tvy - p.vy) * flowDamp;
+        p.vr += clamp(p.vx * 0.04, -3.5, 3.5) * dt;
+        p.vr *= Math.exp(-1.6 * dt);
+        p.rot += p.vr * dt;
+
+        const nx = clamp(p.x + p.vx * dt, p.r + 4, world.w - p.r - 4);
+        if (!blocked(nx, p.y, p.r * 0.68)) p.x = nx;
+        else p.vx = -p.vx * 0.35;
+
+        const ny = clamp(p.y + p.vy * dt, WATER_TOP + p.r, baseFloor);
+        if (ny >= baseFloor) {
+          p.y = baseFloor;
+          if (p.vy > 48) {
+            p.vy = -p.vy * 0.24;
+            p.vx *= 0.72;
+          } else {
+            p.vy = 0;
+            p.vx *= 0.55;
+            p.vr *= 0.35;
+            p.onFloor = true;
+          }
+        } else if (!blocked(p.x, ny, p.r * 0.68)) {
+          p.y = ny;
+        } else if (p.vy >= 0) {
+          if (p.vy > 46) {
+            p.vy = -p.vy * 0.22;
+            p.vx *= 0.72;
+          } else {
+            p.vy = 0;
+            p.vx *= 0.5;
+            p.vr *= 0.3;
+            p.onFloor = true;
+          }
+        } else {
+          p.vy = 0;
+        }
+      } else {
+        p.vx *= sandFriction;
+        p.vr *= sandFriction;
+        p.rot += p.vr * dt;
+        if (Math.abs(p.vx) > 2.2) {
+          const nx = clamp(p.x + p.vx * dt, p.r + 4, world.w - p.r - 4);
+          if (!blocked(nx, p.y, p.r * 0.68)) p.x = nx;
+          else p.vx = 0;
+        } else {
+          p.vx = 0;
+        }
+      }
+    }
+
+    // Granular stacking / pile relaxation so pellets mound up naturally instead of overlapping flat
+    if (world.pellets.length > 1) {
+      const sorted = [...world.pellets].sort((a, b) => a.x - b.x);
+      const nP = sorted.length;
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < nP; i++) {
+          const a = sorted[i];
+          for (let j = i + 1; j < nP; j++) {
+            const b = sorted[j];
+            const dx = b.x - a.x;
+            if (dx > 22) break;
+            const dy = b.y - a.y;
+            const minD = (a.r + b.r) * 0.90;
+            if (Math.abs(dy) >= minD) continue;
+            const d2 = dx * dx + dy * dy;
+            if (d2 >= minD * minD) continue;
+            const d = Math.sqrt(d2);
+            let nx, ny;
+            if (d < 0.01) {
+              nx = (i & 1) ? 0.6 : -0.6;
+              ny = -0.8;
+            } else {
+              nx = dx / d;
+              ny = dy / d;
+            }
+            const overlap = minD - d;
+            const aTop = a.y <= b.y;
+            const top = aTop ? a : b;
+            const bot = aTop ? b : a;
+            const tx = aTop ? -nx : nx; // unit vector pointing from bot -> top
+            const ty = aTop ? -ny : ny;
+
+            if (bot.onFloor && !top.onFloor) {
+              top.x = clamp(top.x + tx * overlap * 0.85, top.r + 4, world.w - top.r - 4);
+              top.y = clamp(top.y + ty * overlap * 0.85, WATER_TOP + top.r, floorY - top.r + 3);
+              if (pass === 1) {
+                if (Math.abs(dx) < minD * 0.50 && Math.abs(top.vy) < 45 && top.y < bot.y) {
+                  top.onFloor = true;
+                  top.vy = 0;
+                  top.vx *= 0.5;
+                  top.vr *= 0.4;
+                } else if (top.y < bot.y) {
+                  const roll = Math.sign(top.x - bot.x || (i & 1 ? 1 : -1));
+                  top.vx += roll * 48 * dt;
+                  top.vr += roll * 2.5 * dt;
+                }
+              }
+            } else {
+              const push = overlap * 0.46;
+              a.x = clamp(a.x - nx * push, a.r + 4, world.w - a.r - 4);
+              b.x = clamp(b.x + nx * push, b.r + 4, world.w - b.r - 4);
+              a.y = clamp(a.y - ny * push, WATER_TOP + a.r, floorY - a.r + 3);
+              b.y = clamp(b.y + ny * push, WATER_TOP + b.r, floorY - b.r + 3);
+            }
+          }
+        }
+      }
     }
 
     // Corpses physics & decay
@@ -825,7 +973,7 @@
         f.tx=target.x;f.ty=target.y+(mode==='steal'&&!target.onFloor?12:0);arrive=true;
         if(mode==='steal' && f.stamina>14){spd*=1.85;staminaRate=-22;}
         const idx=world.pellets.indexOf(target);
-        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);rememberSpeciesPlace(f,'food',f.x,f.y);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);grantFishExp(f,target.type==='meat'?16:10);if(mode==='steal'){window.dexEvent?.(f,'steal');}if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
+        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);window.wakeFoodNear?.(target.x,target.y,34);rememberSpeciesPlace(f,'food',f.x,f.y);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);grantFishExp(f,target.type==='meat'?16:10);if(mode==='steal'){window.dexEvent?.(f,'steal');}if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
       }else{
         f.wanderTimer-=dt;
         if(f.wanderTimer<=0||dist(f.x,f.y,f.tx,f.ty)<34||oldIntent!=='wander'){

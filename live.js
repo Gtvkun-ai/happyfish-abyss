@@ -473,12 +473,10 @@ function dropFoodAtCamera(type, count) {
   const dropY = clamp(world.cam.y - 80, WATER_TOP + 12, world.h - SAND_H - 120);
   soundEffect(type === 'meat' ? 'meat' : 'feed', dropX, dropY);
   for (let k = 0; k < count; k++) {
-    world.pellets.push({
-      ...nearestFree(dropX + (Math.random() - 0.5) * 180, dropY + (Math.random() - 0.5) * 40, 3),
-      type,
-      onFloor: false,
-      age: 0,
-    });
+    const px = dropX + (Math.random() - 0.5) * 180;
+    const py = dropY + (Math.random() - 0.5) * 40;
+    if (window.spawnFoodPellet) window.spawnFoodPellet(px, py, type);
+    else world.pellets.push({ ...nearestFree(px, py, 3), type, onFloor: false, age: 0 });
   }
 }
 

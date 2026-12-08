@@ -329,7 +329,8 @@
       .filter(e => dockGroup === 'all' || e.profile.group === dockGroup)
       .sort((a, b) => (GROUP_ORDER[a.profile.group] - GROUP_ORDER[b.profile.group]) || (b.version - a.version));
     for (const entry of items) {
-      const btn = document.createElement('div');
+      const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'fish-btn';
       btn.innerHTML = `
         <span class="role-dot d-${entry.profile.group}"></span>
@@ -860,6 +861,45 @@
     return hit;
   }
 
+  const MAX_PELLETS = 260;
+  window.spawnFoodPellet = (x, y, type = 'pellet', opts = {}) => {
+    const r = type === 'meat' ? 9.5 : (type === 'insect' ? 6.5 : 5.5);
+    const free = typeof nearestFree === 'function' ? nearestFree(x, y, r) : { x, y };
+    const varCounts = { pellet: 4, meat: 2, insect: 3 };
+    const p = {
+      x: clamp(free.x, 12, world.w - 12),
+      y: clamp(free.y, WATER_TOP + 4, world.h - SAND_H - r),
+      vx: opts.vx ?? (Math.random() - 0.5) * (type === 'meat' ? 56 : 80),
+      vy: opts.vy ?? (type === 'meat' ? 14 + Math.random() * 26 : -14 + Math.random() * 44),
+      r,
+      rot: opts.rot ?? (Math.random() * Math.PI * 2),
+      vr: opts.vr ?? ((Math.random() - 0.5) * 4.5),
+      phase: Math.random() * Math.PI * 2,
+      variant: opts.variant ?? Math.floor(Math.random() * (varCounts[type] || 1)),
+      type,
+      onFloor: false,
+      age: 0,
+    };
+    world.pellets.push(p);
+    while (world.pellets.length > MAX_PELLETS) {
+      const floorIdx = world.pellets.findIndex(q => q.onFloor);
+      world.pellets.splice(floorIdx >= 0 ? floorIdx : 0, 1);
+    }
+    return p;
+  };
+  window.wakeFoodNear = (wx, wy, rad = 36) => {
+    const r2 = rad * rad;
+    for (const p of world.pellets) {
+      if (!p.onFloor) continue;
+      const dx = p.x - wx, dy = p.y - wy;
+      if (dy <= 8 && (dx * dx + dy * dy) < r2) {
+        p.onFloor = false;
+        p.vy = -8 + Math.random() * 14;
+        p.vx += (Math.random() - 0.5) * 20;
+      }
+    }
+  };
+
   function handleTankClick(sx, sy) {
     if (world.live?.active) return;
     const { x, y } = screenToWorld(sx, sy);
@@ -879,25 +919,37 @@
       world.selectedUid = hit.uid;
       updateSidebarUI();
       if (world.tool === 'inspect') {
-        const appEl = document.querySelector('.app');
-        if (appEl && appEl.classList.contains('sidebar-hidden') && !appEl.classList.contains('zen')) {
-          window.toggleSidebar();
-        }
+        const app=document.querySelector('.app');
+        if(app.classList.contains('sidebar-hidden')&&!app.classList.contains('zen')&&!app.classList.contains('live')) toggleSidebar();
         return;
       }
     }
 
     if (world.tool === 'feed' || world.tool === 'meat') {
-      const dropX = clamp(x, 20, world.w - 20);
-      const dropY = clamp(y, WATER_TOP + 6, world.h - SAND_H - 12);
-      const count = world.tool === 'meat' ? 2 : 5;
-      soundEffect(world.tool==='meat'?'meat':'feed',dropX,dropY);
+      const isMeat = world.tool === 'meat';
+      const dropX = clamp(x, 24, world.w - 24);
+      const dropY = clamp(y, WATER_TOP + 8, world.h - SAND_H - 14);
+      const count = isMeat ? 6 : 14;
+      soundEffect(isMeat ? 'meat' : 'feed', dropX, dropY);
       for (let k = 0; k < count; k++) {
-        world.pellets.push({
-          ...nearestFree(dropX + (Math.random() - 0.5) * 32, dropY + (Math.random() - 0.5) * 12, 3),
-          type: world.tool === 'meat' ? 'meat' : 'pellet',
-          onFloor: false,
-          age: 0,
+        const spread = (k / Math.max(1, count - 1) - 0.5) * (isMeat ? 96 : 120) + (Math.random() - 0.5) * 26;
+        window.spawnFoodPellet(
+          dropX + spread * 0.45,
+          dropY + (Math.random() - 0.5) * 24,
+          isMeat ? 'meat' : 'pellet',
+          {
+            vx: spread * 0.85 + (Math.random() - 0.5) * 35,
+            vy: -18 + Math.random() * 48,
+          }
+        );
+      }
+      // Subtle splash bubbles & ripple on feed drop
+      for (let b = 0; b < (isMeat ? 4 : 3); b++) {
+        world.bubbles.push({
+          x: dropX + (Math.random() - 0.5) * 56,
+          y: dropY + (Math.random() - 0.5) * 16,
+          r: 1.8 + Math.random() * 2.8,
+          vy: -45 - Math.random() * 40,
         });
       }
     }
@@ -1064,7 +1116,7 @@
   // Audio is handled by audio.js (FishAudio + 78 embedded WAV assets in audio_bundle.js).
   window.toggleTerrain=()=>{world.terrainDebug=!world.terrainDebug;const b=document.getElementById('btnTerrain');b.classList.toggle('active',world.terrainDebug);b.textContent=`🗺️ Địa hình: ${world.terrainDebug?'BẬT':'TẮT'}`;};
   window.toggleIntent=()=>{world.showIntent=!world.showIntent;const b=document.getElementById('btnIntent');b.classList.toggle('active',world.showIntent);b.setAttribute('aria-pressed',String(world.showIntent));b.textContent=`🎯 Ý định: ${world.showIntent?'BẬT':'TẮT'}`;};
-  window.toggleSidebar=()=>{const hidden=document.querySelector('.app').classList.toggle('sidebar-hidden');const b=document.getElementById('btnSidebar');b.textContent=hidden?'▶ Hiện bảng':'◀ Ẩn bảng';b.setAttribute('aria-expanded',String(!hidden));resizeCanvases();updateSidebarUI();};
+  window.toggleSidebar=()=>{const hidden=document.querySelector('.app').classList.toggle('sidebar-hidden');const b=document.getElementById('btnSidebar');b.textContent=hidden?'Nhật ký':'Đóng nhật ký';b.setAttribute('aria-expanded',String(!hidden));resizeCanvases();updateSidebarUI();};
   // Expose controls
   window.selectFish = (uid) => {
     if(world.selectedUid!==uid) soundEffect('ui');
@@ -1292,9 +1344,9 @@
     if (!app) return;
     app.classList.add('sidebar-hidden', 'dock-hidden');
     const bs = document.getElementById('btnSidebar');
-    if (bs) { bs.textContent = '▶ Hiện bảng'; bs.setAttribute('aria-expanded', 'false'); }
+    if (bs) { bs.textContent = 'Nhật ký'; bs.setAttribute('aria-expanded', 'false'); }
     const bd = document.getElementById('btnDock');
-    if (bd) { bd.textContent = 'Thả cá ▴'; bd.setAttribute('aria-expanded', 'false'); }
+    if (bd) { bd.textContent = 'Thả cá'; bd.setAttribute('aria-expanded', 'false'); }
   }
 
   window.addEventListener("DOMContentLoaded",()=>{
@@ -1308,6 +1360,6 @@
 window.toggleAtmosphere=()=>{world.showAtmosphere=!world.showAtmosphere;const b=document.getElementById('btnAtmosphere');b.setAttribute('aria-pressed',String(world.showAtmosphere));b.classList.toggle('active',world.showAtmosphere);b.textContent='Hiệu ứng nước: '+(world.showAtmosphere?'BẬT':'TẮT');};
 let previousTool='feed';
 window.toggleZen=()=>{const app=document.querySelector('.app'), on=app.classList.toggle('zen');world.zenMode=on;const b=document.getElementById('btnZen');b.textContent=on?'Thoát ngắm · Esc':'Ngắm bể';b.setAttribute('aria-pressed',String(on));if(on){previousTool=world.tool;setTool('inspect');}else setTool(previousTool);document.getElementById('moreTools').open=false;resizeCanvases();};
-window.toggleDock=()=>{const on=document.querySelector('.app').classList.toggle('dock-hidden');const b=document.getElementById('btnDock');b.textContent=on?'Thả cá ▴':'Thả cá ▾';b.setAttribute('aria-expanded',String(!on));resizeCanvases();};
+window.toggleDock=()=>{const on=document.querySelector('.app').classList.toggle('dock-hidden');const b=document.getElementById('btnDock');b.textContent=on?'Thả cá':'Đóng giỏ';b.setAttribute('aria-expanded',String(!on));resizeCanvases();};
 document.addEventListener('pointerdown',e=>{const m=document.getElementById('moreTools');if(m.open&&!m.contains(e.target))m.open=false;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.getElementById('moreTools');if(m.open){m.open=false;m.querySelector('summary').focus();}else if(document.querySelector('.app').classList.contains('zen'))toggleZen();}});

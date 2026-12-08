@@ -1,5 +1,19 @@
 'use strict';
 
+let FOOD_IMGS = null;
+function getFoodSprite(type, variant) {
+  if (!FOOD_IMGS && typeof window !== 'undefined' && window.FOOD_BUNDLE && typeof Image === 'function') {
+    FOOD_IMGS = {};
+    for (const [k, urls] of Object.entries(window.FOOD_BUNDLE)) {
+      FOOD_IMGS[k] = urls.map(src => { const im = new Image(); im.src = src; return im; });
+    }
+  }
+  const list = FOOD_IMGS && FOOD_IMGS[type];
+  if (!list || !list.length) return null;
+  const img = list[(variant || 0) % list.length];
+  return (img && img.complete && img.naturalWidth > 0) ? img : null;
+}
+
 function applyCamera2D(ctx) {
   const cam = world.cam;
   ctx.translate(world.vw * 0.5, world.vh * 0.5);
@@ -138,12 +152,33 @@ function renderBackground() {
     bg.restore();
   }
 
-  // Food pellets
+  // Food pellets & meat chunks (authentic Happy Fish sprites with rotation & stack shadows)
   for (const p of world.pellets) {
-    bg.fillStyle = p.type === 'meat' ? '#fb7185' : (p.type === 'insect' ? '#bef264' : '#fbbf24');
-    bg.beginPath();
-    bg.arc(p.x, p.y, p.type === 'meat' ? 5 : 3.5, 0, Math.PI * 2);
-    bg.fill();
+    const fade = p.age > 29 ? clamp((32 - p.age) / 3, 0, 1) : 1;
+    const spr = getFoodSprite(p.type || 'pellet', p.variant || 0);
+    bg.save();
+    bg.globalAlpha = fade;
+    if (p.onFloor) {
+      bg.fillStyle = 'rgba(2, 10, 20, 0.28)';
+      bg.beginPath();
+      const sw = p.type === 'meat' ? 11 : 6.5;
+      bg.ellipse(p.x, p.y + (p.r || 6) * 0.72, sw, sw * 0.36, 0, 0, Math.PI * 2);
+      bg.fill();
+    }
+    if (spr) {
+      const sz = p.type === 'meat' ? 24 : (p.type === 'insect' ? 17 : 15);
+      const dw = sz;
+      const dh = sz * (spr.naturalHeight / Math.max(1, spr.naturalWidth));
+      bg.translate(p.x, p.y);
+      bg.rotate(p.rot || 0);
+      bg.drawImage(spr, -dw * 0.5, -dh * 0.5, dw, dh);
+    } else {
+      bg.fillStyle = p.type === 'meat' ? '#fb7185' : (p.type === 'insect' ? '#bef264' : '#fbbf24');
+      bg.beginPath();
+      bg.arc(p.x, p.y, p.type === 'meat' ? 7 : 4.5, 0, Math.PI * 2);
+      bg.fill();
+    }
+    bg.restore();
   }
 
   bg.restore(); // end world clip

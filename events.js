@@ -665,8 +665,13 @@ function updateEvents(dt) {
       if (d < wp.radius && d > 16) {
         const factor = 1 - d / wp.radius;
         p.onFloor = false;
-        p.x += ((dx / d) * 65 - (dy / d) * wp.dir * 195) * factor * dt;
-        p.y = clamp(p.y + ((dy / d) * 55 + (dx / d) * wp.dir * 145) * factor * dt, WATER_TOP + 12, floorY);
+        const sx = ((dx / d) * 65 - (dy / d) * wp.dir * 195) * factor;
+        const sy = ((dy / d) * 55 + (dx / d) * wp.dir * 145) * factor;
+        p.x += sx * dt;
+        p.y = clamp(p.y + sy * dt, WATER_TOP + 12, floorY);
+        p.vx = (p.vx || 0) * 0.6 + sx * 0.4;
+        p.vy = (p.vy || 0) * 0.6 + sy * 0.4;
+        p.vr = (p.vr || 0) + wp.dir * 6 * factor * dt;
       }
     }
   } else if (key === 'biolum_night') {
@@ -897,14 +902,12 @@ function updateEvents(dt) {
           a.skillCd = 2.6;
           world.shockwaves.push({ x: a.x, y: a.y, r: 18, maxR: 250, life: 0.7, maxLife: 0.7, color: '#fde047' });
           addPopup(a.x, a.y - 65, '🐉 MƯA VÀNG x3 EXP!', '#fde047');
-          for (let k = 0; k < 3; k++) {
-            world.pellets.push({
-              x: clamp(a.x + (Math.random() - 0.5) * 240, 40, world.w - 40),
-              y: clamp(a.y + 30, WATER_TOP + 20, floorY - 40),
-              vy: 20 + Math.random() * 18,
-              type: k === 0 ? 'meat' : 'pellet',
-              onFloor: false, age: 0,
-            });
+          for (let k = 0; k < 4; k++) {
+            const gx = clamp(a.x + (Math.random() - 0.5) * 240, 40, world.w - 40);
+            const gy = clamp(a.y + 30, WATER_TOP + 20, floorY - 40);
+            const gt = k === 0 ? 'meat' : 'pellet';
+            if (window.spawnFoodPellet) window.spawnFoodPellet(gx, gy, gt, { vy: 20 + Math.random() * 18 });
+            else world.pellets.push({ x: gx, y: gy, vy: 20 + Math.random() * 18, type: gt, onFloor: false, age: 0 });
           }
         } else if (key === 'blood_moon') {
           a.skillCd = 4.6;
@@ -943,12 +946,12 @@ function updateEvents(dt) {
       if (a.skillCd <= 0 && a.x > 120 && a.x < world.w - 120) {
         a.skillCd = 0.72;
         playActorAnim(a, 'eat', false);
-        for (let k = 0; k < 2; k++) {
-          world.pellets.push({
-            x: clamp(a.x - dir * 70 + (Math.random() - 0.5) * 90, 40, world.w - 40),
-            y: clamp(a.y + 30 + (Math.random() - 0.5) * 40, WATER_TOP + 20, floorY - 20),
-            vy: 16 + Math.random() * 20, type: k === 0 ? 'meat' : 'pellet', onFloor: false, age: 0,
-          });
+        for (let k = 0; k < 3; k++) {
+          const wx = clamp(a.x - dir * 70 + (Math.random() - 0.5) * 90, 40, world.w - 40);
+          const wy = clamp(a.y + 30 + (Math.random() - 0.5) * 40, WATER_TOP + 20, floorY - 20);
+          const wt = k === 0 ? 'meat' : 'pellet';
+          if (window.spawnFoodPellet) window.spawnFoodPellet(wx, wy, wt, { vx: -dir * 45 + (Math.random() - 0.5) * 40, vy: 16 + Math.random() * 20 });
+          else world.pellets.push({ x: wx, y: wy, vy: 16 + Math.random() * 20, type: wt, onFloor: false, age: 0 });
         }
         world.particles.push({ x: a.x - dir * 80, y: a.y + 10, vx: -dir * 30, vy: -20, life: 0.7, r: 5, kind: 'scale' });
       }

@@ -116,16 +116,17 @@
 .hf-chip.active{background:url(ui/hf/btn_blue.png) center/100% 100% no-repeat!important;border-color:transparent!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.45)}
 .hf-sell-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .hf-sell-actions select{background:#fff!important;color:#14364b!important;border:1.5px solid #6db4cd!important;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:600}
-.hf-sell-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:9px;max-height:48dvh;overflow-y:auto;padding-right:2px}
-.hf-sell-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:10px 11px;border-radius:12px;background:url(ui/hf/shop_card.png) center/100% 100% no-repeat;box-shadow:0 4px 10px rgba(10,45,70,.16);color:#12364d}
+.hf-sell-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:10px;max-height:48dvh;overflow-y:auto;overflow-x:hidden;padding-right:2px}
+.hf-sell-card{position:relative;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:url(ui/hf/shop_card.png) center/100% 100% no-repeat;box-shadow:0 4px 10px rgba(10,45,70,.16);color:#12364d}
 .hf-card-badge{position:absolute;right:8px;top:7px;padding:1px 7px;border-radius:999px;background:linear-gradient(180deg,#ff6a42,#d6281c);color:#fff;font-size:10px;font-weight:800;box-shadow:0 2px 4px rgba(0,0,0,.22)}
 .hf-sell-top{display:flex;align-items:center;gap:9px;min-width:0}
 .hf-sell-top img{width:52px;height:44px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
 .hf-sell-top>div{min-width:0;display:grid;gap:2px}
 .hf-sell-top b{font-size:12.5px;color:#0e334a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hf-sell-top small{font-size:10.5px;color:#356078}
-.hf-sell-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:4px;border-top:1px dashed rgba(45,112,148,.28)}
-.hf-sell-btns{display:flex;gap:4px}
+.hf-sell-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding-top:5px;border-top:1px dashed rgba(45,112,148,.28)}
+.hf-sell-btns{display:flex;align-items:center;gap:4px;flex-wrap:nowrap}
+.hf-sell-btns .hf-btn-sm{padding:4px 8px!important;min-height:26px}
 .hf-sell-empty{grid-column:1/-1;text-align:center;padding:24px;color:#356078;font-weight:600}
 
 .economy-mode.zen .eco-bar,.economy-mode.live .eco-bar{display:none!important}

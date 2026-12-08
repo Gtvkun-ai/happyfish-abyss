@@ -93,6 +93,7 @@ function renderBackground() {
 
   if(sky&&sky.tint!=='transparent'){bg.fillStyle=sky.tint;bg.fillRect(0,0,w,h);}
   if(sky?.name==='Đêm trăng sáng'&&daySin<.15){bg.fillStyle='rgba(102,132,219,.10)';bg.fillRect(0,0,w,h);}
+  window.LivingSurface?.drawSky(bg);
   // 4. Soft fading sunbeams penetrating from surface into midwater
   if (daySin > 0.15) {
     bg.save();
@@ -117,6 +118,7 @@ function renderBackground() {
   window.renderBiomeBack?.(bg);
 
   // 4. Animated water surface wave across wide world
+  if(window.LivingSurface)LivingSurface.drawWaterline(bg);else {
   bg.strokeStyle = 'rgba(186, 230, 253, 0.36)';
   bg.lineWidth = 2;
   bg.beginPath();
@@ -125,6 +127,7 @@ function renderBackground() {
     if (x === 0) bg.moveTo(x, y); else bg.lineTo(x, y);
   }
   bg.stroke();
+  }
 
   renderSandShadows();
   renderTerrainBack();
@@ -243,6 +246,7 @@ function renderOverlayFX() {
 
   renderTerrainFront();
   window.LivingTerrain?.overlay(fx);
+  window.LivingSurface?.drawFX(fx);
   window.renderBiomeFront?.(fx);
   renderPlankton(fx,true);
 
@@ -483,6 +487,7 @@ function renderMinimap() {
 
 // Terrain depth and debug overlay
 function drawTerrainSprite(ctx, o, alpha = 1) {
+  if(o.type==='bank'&&window.LivingSurface){LivingSurface.bankDraw(ctx,o);return;}
   if(o.livingId){window.LivingTerrain?.draw(ctx,o,alpha);return;}
   const img = TERRAIN_IMAGES[o.type];
   if (!img?.complete || !img.naturalWidth) return;

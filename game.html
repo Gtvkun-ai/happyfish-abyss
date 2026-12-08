@@ -165,8 +165,8 @@
   .sidebar-mobile-close { display: none; }
 
 </style>
-<link rel="stylesheet" href="aquarium-ui.css?v=20261208zp">
-<link rel="stylesheet" href="abyssdex.css?v=20261208zp">
+<link rel="stylesheet" href="aquarium-ui.css?v=20261209a">
+<link rel="stylesheet" href="abyssdex.css?v=20261209a">
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
@@ -271,7 +271,7 @@
               <button onclick="stopActiveEvent()" class="danger">⏹️ Dừng Event</button>
             </div>
             <div class="menu-title">Hiển thị &amp; âm thanh</div>
-            <div class="menu-grid"><button onclick="toggleIntent()" id="btnIntent" class="active" aria-pressed="true" title="Hiện ý định AI trên đầu cá">🎯 Ý định: BẬT</button><button id="btnAtmosphere" onclick="toggleAtmosphere()" class="active" aria-pressed="true">✨ Nước: BẬT</button><button onclick="toggleSound()" id="btnSound" class="active" aria-pressed="true">🔊 Âm thanh: BẬT</button><button onclick="toggleMusic()" id="btnMusic" class="active" aria-pressed="true">🎵 Nhạc: BẬT</button><button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍 Thu nhỏ</button><button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍 Phóng to</button><button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460" style="grid-column:1/-1">🖼️ Xem toàn cảnh bể</button><button data-sandbox="1" id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button><button data-sandbox="1" id="btnEveryday" onclick="toggleEveryday()" class="active" aria-pressed="true">🐟 Đời sống cá: BẬT</button><button data-sandbox="1" onclick="toggleLiveHostPanel(true)" style="border-color:#38bdf8;color:#7dd3fc;grid-column:1/-1">🎛️ Bảng Host TikTok (H)</button></div>
+            <div class="menu-grid"><button onclick="toggleIntent()" id="btnIntent" class="active" aria-pressed="true" title="Hiện ý định AI trên đầu cá">🎯 Ý định: BẬT</button><button id="btnAtmosphere" onclick="toggleAtmosphere()" class="active" aria-pressed="true">✨ Nước: BẬT</button><button onclick="toggleSound()" id="btnSound" class="active" aria-pressed="true">🔊 Âm thanh: BẬT</button><button onclick="toggleMusic()" id="btnMusic" class="active" aria-pressed="true">🎵 Nhạc: BẬT</button><button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍 Thu nhỏ</button><button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍 Phóng to</button><button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460" style="grid-column:1/-1">🖼️ Xem toàn cảnh bể</button><button onclick="viewSurface()" style="grid-column:1/-1" title="Đưa camera lên bờ và mặt nước">🌤️ Ngắm mặt nước</button><button data-sandbox="1" id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button><button data-sandbox="1" id="btnEveryday" onclick="toggleEveryday()" class="active" aria-pressed="true">🐟 Đời sống cá: BẬT</button><button data-sandbox="1" onclick="toggleLiveHostPanel(true)" style="border-color:#38bdf8;color:#7dd3fc;grid-column:1/-1">🎛️ Bảng Host TikTok (H)</button></div>
             <div class="audio-mix" aria-label="Bộ trộn âm thanh"><label>Tổng<input type="range" min="0" max="100" value="72" oninput="setFishAudioVolume('master',this.value)" aria-label="Tổng"><span id="audio-master-value">72%</span></label><label>Nhạc nền<input type="range" min="0" max="100" value="42" oninput="setFishAudioVolume('music',this.value)" aria-label="Nhạc nền"><span id="audio-music-value">42%</span></label><label>Dòng nước<input type="range" min="0" max="100" value="68" oninput="setFishAudioVolume('amb',this.value)" aria-label="Dòng nước"><span id="audio-amb-value">68%</span></label><label>Sinh vật<input type="range" min="0" max="100" value="82" oninput="setFishAudioVolume('sfx',this.value)" aria-label="Sinh vật"><span id="audio-sfx-value">82%</span></label><label>Giao diện<input type="range" min="0" max="100" value="62" oninput="setFishAudioVolume('ui',this.value)" aria-label="Giao diện"><span id="audio-ui-value">62%</span></label></div>
           </div>
         </details>
@@ -458,37 +458,38 @@
 <dialog id="soulAltarModal" class="eco-panel hf-dialog" aria-labelledby="soulAltarTitle"><header><h2><img class="hf-title-ico" src="ui/hf/soul_pearl.png" alt=""><span id="soulAltarTitle">Đền Hồi Sinh Cá Ưa Thích</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="soulAltarBody" class="eco-soul-altar"></div></dialog>
 <dialog id="reefPanel" class="eco-panel hf-dialog reef-panel" aria-labelledby="reefTitle"><header><h2 id="reefTitle">🌿 Rạn sống · Vườn của Mira</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="reefStats"></p><p class="reef-hint">Trồng giống ở vị trí cát trống gần camera. Rong bị ăn hết, san hô hoặc hải quỳ chết sẽ mất vĩnh viễn. Cụm còn sống có thể phục hồi khi nước tốt. Đổi map mang theo rạn cũ.</p><div id="reefShop" class="reef-shop"></div><h3>Rạn hiện tại</h3><div id="reefInventory" class="reef-inventory"></div></dialog>
 <dialog id="terrainPanel" class="eco-panel hf-dialog reef-panel terrain-panel"><header><h2>🪨 Địa hình sống</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="terrainStats"></p><p>Đặt hang trên cát trống, tránh rong và ghềnh đá. Sức chứa tính theo kích thước cá. Hang bị Raid phá có thể sập, phải sửa mới trú được. Không xây trong sự kiện.</p><div id="terrainShop" class="reef-shop"></div><h3>Địa hình hiện tại</h3><div id="terrainList" class="reef-inventory"></div></dialog>
-<link rel="stylesheet" href="terrain_living.css?v=20261208terrain">
-<link rel="stylesheet" href="reef.css?v=20261208zp">
-<link rel="stylesheet" href="economy.css?v=20261208zp">
-<link rel="stylesheet" href="living.css?v=20261208zp">
-<link rel="stylesheet" href="tides.css?v=20261208zp">
+<link rel="stylesheet" href="terrain_living.css?v=20261209a">
+<link rel="stylesheet" href="reef.css?v=20261209a">
+<link rel="stylesheet" href="economy.css?v=20261209a">
+<link rel="stylesheet" href="living.css?v=20261209a">
+<link rel="stylesheet" href="tides.css?v=20261209a">
 <script src="vendor/spine-webgl.js"></script>
-<script src="fishes_bundle.js?v=20261208zp"></script>
-<script src="event_bundle.js?v=20261208zp"></script>
-<script src="food_bundle.js?v=20261208zp"></script>
-<script src="main.js?v=20261208terrain"></script>
-<script src="maps.js?v=20261208terrain"></script>
-<script src="ai.js?v=20261208terrain"></script>
-<script src="behavior.js?v=20261208zp"></script>
-<script src="species_ai.js?v=20261208terrain"></script>
-<script src="render.js?v=20261208terrain"></script>
-<script src="life.js?v=20261208zp"></script>
-<script src="biome.js?v=20261208zp"></script>
-<script src="events.js?v=20261208terrain"></script>
-<script src="arena.js?v=20261208zp"></script>
-<script src="audio.js?v=20261208zp"></script>
-<script src="live.js?v=20261208terrain"></script>
-<script src="abyssdex_data.js?v=20261208zp"></script>
-<script src="abyssdex.js?v=20261208zp"></script>
-<script src="economy.js?v=20261208terrain"></script>
-<script src="gems.js?v=20261208zp"></script>
-<script src="cast.js?v=20261208zp"></script>
-<script src="market.js?v=20261208zp"></script>
-<script src="living.js?v=20261208zp"></script>
-<script src="tides.js?v=20261208zp"></script>
-<script src="reef.js?v=20261208terrain"></script>
-<script src="terrain_living.js?v=20261208terrain"></script>
+<script src="fishes_bundle.js?v=20261209a"></script>
+<script src="event_bundle.js?v=20261209a"></script>
+<script src="food_bundle.js?v=20261209a"></script>
+<script src="main.js?v=20261209a"></script>
+<script src="maps.js?v=20261209a"></script>
+<script src="ai.js?v=20261209a"></script>
+<script src="behavior.js?v=20261209a"></script>
+<script src="species_ai.js?v=20261209a"></script>
+<script src="render.js?v=20261209a"></script>
+<script src="life.js?v=20261209a"></script>
+<script src="biome.js?v=20261209a"></script>
+<script src="events.js?v=20261209a"></script>
+<script src="arena.js?v=20261209a"></script>
+<script src="audio.js?v=20261209a"></script>
+<script src="live.js?v=20261209a"></script>
+<script src="abyssdex_data.js?v=20261209a"></script>
+<script src="abyssdex.js?v=20261209a"></script>
+<script src="economy.js?v=20261209a"></script>
+<script src="gems.js?v=20261209a"></script>
+<script src="cast.js?v=20261209a"></script>
+<script src="market.js?v=20261209a"></script>
+<script src="living.js?v=20261209a"></script>
+<script src="tides.js?v=20261209a"></script>
+<script src="reef.js?v=20261209a"></script>
+<script src="terrain_living.js?v=20261209a"></script>
+<script src="surface.js?v=20261209a"></script>
 
 </body>
 </html>

@@ -103,12 +103,12 @@ function buildEnvironmentGeometry() {
   // Legacy preset ledges removed; seabed rocks & caves are managed exclusively by LivingTerrain.
 
   // Emergent shoreline bank sitting right at WATER_TOP
-  const bw = (195 + (m.bank || .10) * 360) * s, bh = bw * .35;
+  const bw = (195 + (m.bank || .10) * 360) * s, bh = bw * .44;
   const bx = m.bankSide === 'right' ? (w - bw) : 0;
-  const by = WATER_TOP - bh * .42;
+  const by = WATER_TOP - bh * .59;
   sprite('bank', bx, by, bw, bh, false);
-  addSolid(bx + bw * .10, by + bh * .43, bw * .80, bh * .55, 'Bờ cạn');
-  world.dryRocks = [{ x: bx + bw * .50, y: by + bh * .42, w: bw, h: bh }];
+  addSolid(bx + bw * (m.bankSide==='right'?.13:.05), WATER_TOP, bw * .82, bh * .37, 'Bờ cạn');
+  world.dryRocks = [{ x: bx + bw * (m.bankSide==='right'?.66:.34), y: by + bh * .32, w: bw, h: bh, waterX: m.bankSide==='right'?bx:bw, side:m.bankSide==='right'?-1:1 }];
 
   window.LivingTerrain?.build(m,hadTerrain);
   if(window.Reef){if(hadTerrain)Reef.move();else Reef.starter(m);} else {

@@ -15,7 +15,7 @@
     const sky=window.Tides?.weather()||{temp:0,light:1,o2:0};
     const targetTemp=clamp(world.userTemp+sky.temp,10,34);
     document.getElementById('clockLabel').textContent =
-      `Ngày ${world.dayCount} · ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')} ${isDay ? '☀️' : '🌙'}`;
+      `Ngày ${world.dayCount} · ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')} ${isDay ? '☀️' : '🌙'} ${window.LivingSurface ? (window.LivingSurface.weather().icon||'')+' '+window.LivingSurface.weather().name : ''}`;
 
     // Disaster lifecycle
     const dis = world.disaster;
@@ -558,31 +558,34 @@
         continue;
       }
 
-      // Mudskipper actively seeks an accessible shoreline when oxygen is low.
+      if(window.LivingSurface?.maybe(f,dt,oldIntent))continue;
+
+      // Mudskipper actively seeks an accessible shoreline when oxygen is low or to bask.
       let airTarget=null;
       if (hasTrait(f, 'amphibious')) {
         const rock = closest(world.dryRocks,r=>dist(f.x,f.y,r.x,r.y));
         const critAir = (f.onDryRock ? world.o2 : env.o2) < 24;
         const canHop = world.timeSec >= (f.dryRockCd || 0) || critAir;
+        if (!f.onDryRock && canHop && !isNight && rock && !window.LivingSurface?.storm() && !world.eventState?.active && f.hunger>55 && dist(f.x,f.y,rock.x,rock.y)<420 && Math.random()<dt*.035) f.airUntil=world.timeSec+14;
         if (!f.onDryRock && canHop && f.panicTimer > 0) f.airUntil = Math.max(f.airUntil || 0, world.timeSec + 2.6);
         const needAir = (f.onDryRock ? world.o2 : env.o2) < 36 || (!f.onDryRock && canHop && (f.panicTimer > 0 || (f.airUntil || 0) > world.timeSec || f.hp < f.maxHp * 0.45));
-        if(rock && needAir && !f.onDryRock && canHop) airTarget=nearestFree(rock.x,rock.y+rock.h*.95+fishRadius(f)+8,fishRadius(f));
+        if(rock && needAir && !f.onDryRock && canHop) airTarget=nearestFree((rock.waterX??rock.x)+(rock.side??1)*(fishRadius(f)+14),WATER_TOP+Math.max(35,fishRadius(f)+15),fishRadius(f));
         if (rock && airTarget && !f.onDryRock && dist(f.x,f.y,airTarget.x,airTarget.y)<30) {
-          f.onDryRock = true;window.dexEvent?.(f,'dry');
+          f.onDryRock = true;window.dexEvent?.(f,'dry');window.LivingSurface?.splash(f.x,.65);
           f.airUntil = 0;
-          f.dryRockMinUntil = world.timeSec + 3.0;
+          f.dryRockMinUntil = world.timeSec + 5.0;
           addPopup(f.x, f.y - 20, '💨 Nhảy lên bờ!', '#38bdf8');
-        } else if (f.onDryRock && world.timeSec >= (f.dryRockMinUntil || 0) && !needAir && world.o2 > 48 && Math.random() < dt * 0.25) {
+        } else if (f.onDryRock && world.timeSec >= (f.dryRockMinUntil || 0) && ((!needAir && world.o2 > 48 && Math.random() < dt * 0.35)||window.LivingSurface?.storm()&&world.o2>38)) {
           f.onDryRock = false;
           f.panicTimer = 0;
           f.airUntil = 0;
           f.dryRockCd = world.timeSec + 5.0;
           const r = fishRadius(f);
-          const waterSpot = rock ? nearestFree(rock.x + (rock.x < world.w * .5 ? 1 : -1) * (rock.w * .32 + r), rock.y + rock.h + r + 26, r) : null;
+          const waterSpot = rock ? nearestFree((rock.waterX??rock.x)+(rock.side??1)*(r+18), WATER_TOP+r+30, r) : null;
           if (waterSpot && !blocked(waterSpot.x, waterSpot.y, r)) { f.x = waterSpot.x; f.y = waterSpot.y; f.nav = null; }
           else relocateFish(f);
           f.vx = (rock && rock.x < world.w * .5 ? 1 : -1) * 55;
-          f.vy = 45;
+          f.vy = 45;window.LivingSurface?.splash(f.x,.8);
         }
         if (f.onDryRock && rock) {
           f.x += (rock.x - f.x) * 3.5 * dt;

@@ -111,6 +111,11 @@
     world.cam.y = isPortrait ? world.h * 0.5 : world.h * 0.54;
     clampCamera();
   }
+  window.viewSurface = () => {
+    world.cam.followUid=null;
+    world.cam.zoom=clamp(Math.max(coverCamZoom(),.9),world.live?.active?coverCamZoom():minCamZoom(),maxCamZoom());
+    world.cam.y=world.vh/(2*world.cam.zoom);clampCamera();
+  };
   window.zoomCamera = (factor, sx = world.vw * 0.5, sy = world.vh * 0.5) => {
     const before = screenToWorld(sx, sy);
     const minZ = world.live?.active ? coverCamZoom() : minCamZoom();
@@ -1414,7 +1419,7 @@
   window.setBgTheme = (id) => {
     if(!MAPS[id] || world.bgId===id) return;
     if(window.FishEconomy?.active()){if(world.eventState?.active){document.getElementById('bgSelect').value=world.bgId;FishEconomy.notice('Không đổi bản đồ trong sự kiện');return;}if(!FishEconomy.spend(100,'Đổi bản đồ')){document.getElementById('bgSelect').value=world.bgId;return;}}
-    soundEffect('map'); world.bgId = id;document.getElementById('bgSelect').value=id;
+    window.LivingSurface?.reset(); soundEffect('map'); world.bgId = id;document.getElementById('bgSelect').value=id;
     if(!window.Reef)world.kelps=[]; buildEnvironmentGeometry(); resetEveryday(true);
     for(const e of world.eggs) Object.assign(e, nurserySpot(e.x));
     world.plankton=[]; world.hatchRipples=[];
@@ -1426,7 +1431,7 @@
   window.clearTank = () => {
     if(window.FishEconomy?.active()&&FishEconomy.ready()&&!FishEconomy.restoring())return;
     soundEffect('ui');
-    world.fishes = []; resetEveryday();
+    world.fishes = []; window.LivingSurface?.reset(); resetEveryday();
     world.eggs = []; world.hatchRipples = [];
     world.pellets = [];
     world.corpses = [];
@@ -1509,7 +1514,7 @@
     if (dt > 0) {
       // Substeps keep interception, bite cooldown and boids stable at 5x.
       const steps=Math.ceil(dt/.033), step=dt/steps;
-      for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);updateFishAI(step);updateNursery(step);window.updateTreasures?.(step);window.updateEvents?.(step);window.updateArenaDuel?.(step);window.FishEconomy?.tick();}
+      for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);window.LivingSurface?.tick(step);updateFishAI(step);updateNursery(step);window.updateTreasures?.(step);window.updateEvents?.(step);window.updateArenaDuel?.(step);window.FishEconomy?.tick();}
       uiTick += rawDt;
       if (uiTick > 0.25) { uiTick = 0; updateSidebarUI(); }
     }

@@ -12,7 +12,7 @@
  {name:'Hải lưu ấm',icon:'🌊',temp:.8,light:.95,o2:.3,flow:1.4,egg:1.08,tint:'rgba(34,130,136,.09)',tip:'Dòng nước giàu O₂, ấp nhanh hơn.'},
  {name:'Đêm trăng sáng',icon:'🌕',temp:0,light:1,o2:0,flow:1,egg:1.20,tint:'rgba(93,110,189,.11)',tip:'Trứng ấp nhanh 20%; ánh trăng khi đêm.'}];
  function forecast(d=day()){return d===1?skies[0]:skies[Math.floor(hash(d*3+2)*skies.length)];}
- let skyDay=-1,sky=neutral;function weather(){if(!active())return neutral;const d=day();if(d!==skyDay){skyDay=d;sky=forecast(d);}return sky;}
+ let skyDay=-1,sky=neutral;function weather(){const d=day();if(d!==skyDay){skyDay=d;sky=forecast(d);}return sky;}
  const dayLength=()=>active()?360:72;
  const temperature=()=>weather().temp;
  const half=()=>((world.dayFloat||0)>=.5?1:0);

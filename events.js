@@ -577,6 +577,19 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
     addPopup(f.x, f.y - 26, opts.killPopup || '💀 TỬ NẠN!', '#ef4444');
     killFish(f, opts.cause || 'Thảm họa vực sâu', null);
   }
+  // Spiky / Venom / Stinging fish retaliate against close melee/contact Boss hits!
+  if (!opts.noReflect && !opts.silentFlash && !opts.allowWipe && !f.hiddenInCave && dmg > 0 && isRaidEvent() && (f.thornBossCd || 0) <= world.timeSec) {
+    if (hasTrait(f, 'puffGuard') || hasTrait(f, 'venomThorns') || hasTrait(f, 'stingAura')) {
+      const boss = eventState.actors.find(b => b && b.hp > 0 && Math.hypot(b.x - f.x, b.y - f.y) < 175);
+      if (boss && (boss.kind === 'boss' || boss.chestPhase === 'mimic')) {
+        f.thornBossCd = world.timeSec + 2.4;
+        const rDmg = hasTrait(f, 'stingAura') ? 14 : (hasTrait(f, 'venomThorns') ? 13 : 11);
+        const tag = hasTrait(f, 'stingAura') ? `🪼 Chích Boss -${rDmg}` : (hasTrait(f, 'venomThorns') ? `☠️ Độc Phản -${rDmg}` : `🐡 Gai Phản -${rDmg}`);
+        addPopup(boss.x + (Math.random() - 0.5) * 60, boss.y - 30, tag, '#bef264');
+        applyRaidHitToActor(boss, rDmg, f.ownerName || f.p.vi, world.fishes.includes(f) ? f : null, true);
+      }
+    }
+  }
   return dmg;
 }
 
@@ -798,14 +811,14 @@ function handleBossVictory(boss, isTreasureJackpot = false) {
   stopActiveEvent(true);
 }
 
-function applyRaidHitToActor(a, dmg, credit, attackerFish = null) {
+function applyRaidHitToActor(a, dmg, credit, attackerFish = null, isReflect = false) {
   a.hp = Math.max(0, a.hp - dmg);
   a.hitFlash = 0.22;
   if (attackerFish) eventState.lastAttacker = attackerFish;
   eventState.bossDmgByOwner.set(credit, (eventState.bossDmgByOwner.get(credit) || 0) + dmg);
 
-  // Phán Quan Âm Ti: taking 55 damage while judging interrupts the Death Sentence!
-  if (a.kind === 'boss' && a.subKind === 'judge' && a.judgeTargetUid) {
+  // Phán Quan Âm Ti: taking 55 active attack/beam damage while judging interrupts the Death Sentence!
+  if (!isReflect && a.kind === 'boss' && a.subKind === 'judge' && a.judgeTargetUid) {
     a.judgeDmgTaken = (a.judgeDmgTaken || 0) + dmg;
     if (a.judgeDmgTaken >= 55) {
       a.judgeTargetUid = null;
@@ -1272,8 +1285,9 @@ function updateEvents(dt) {
             a.skillCd = 4.1 * cdScale;
             a.chargeWindup = 0.85;
             const candidates = world.fishes.filter(f => !f.hiddenInCave && !f.onDryRock && !f.isBoss);
+            const taunter = candidates.find(f => hasTrait(f, 'bossTaunt') && f.hp > f.maxHp * 0.45 && Math.hypot(f.x - a.x, f.y - a.y) < 340);
             candidates.sort((u, v) => (u.hp / Math.max(1, u.maxHp)) - (v.hp / Math.max(1, v.maxHp)));
-            a.lockTargetUid = candidates[0]?.uid || null;
+            a.lockTargetUid = (taunter && Math.random() < 0.65) ? taunter.uid : (candidates[0]?.uid || null);
             addPopup(a.x, a.y - 95, '🎯 KHÓA MỤC TIÊU!', '#f43f5e');
             soundEffect('alert');
           }
@@ -1378,8 +1392,9 @@ function updateEvents(dt) {
             world.shockwaves.push({ x: a.x, y: a.y, r: 24, maxR: 330, life: 0.75, maxLife: 0.75, color: '#c084fc' });
             const exposed = world.fishes.filter(f => !f.hiddenInCave && !f.onDryRock && !f.isBoss && f.intent !== 'shell');
             if (exposed.length) {
+              const taunter = exposed.find(f => hasTrait(f, 'bossTaunt') && f.hp > f.maxHp * 0.45 && Math.hypot(f.x - a.x, f.y - a.y) < 340);
               exposed.sort((u, v) => (u.hp / Math.max(1, u.maxHp)) - (v.hp / Math.max(1, v.maxHp)));
-              const pick = exposed[0];
+              const pick = (taunter && Math.random() < 0.65) ? taunter : exposed[0];
               a.judgeTargetUid = pick.uid;
               a.judgeTimer = a.enraged ? 3.2 : 4.2;
               a.judgeDmgTaken = 0;
@@ -1396,6 +1411,7 @@ function updateEvents(dt) {
                 damageFishFromEvent(f, Math.max(10, f.maxHp * 0.13) * enrageMul, {
                   caveMult: 0.2,
                   flash: 0.4,
+                  noReflect: true,
                   cause: 'Bị sóng âm ti của Phán Quan',
                   killPopup: '⚖️ ÂM KHÍ!',
                 });
@@ -1411,7 +1427,8 @@ function updateEvents(dt) {
               if (!world.fishes.includes(f) || f.onDryRock) continue;
               const d = Math.hypot(f.x - a.x, f.y - a.y);
               if (d < 360) {
-                if (!f.hiddenInCave && f.intent !== 'shell') f.venomTimer = Math.max(f.venomTimer || 0, 6.5);
+                const stingGuard = world.fishes.some(j => hasTrait(j, 'stingAura') && Math.hypot(j.x - f.x, j.y - f.y) < 185) ? 0.5 : 1.0;
+                if (!f.hiddenInCave && f.intent !== 'shell') f.venomTimer = Math.max(f.venomTimer || 0, 6.5 * stingGuard);
                 const dmg = Math.max(12, f.maxHp * (d < 160 ? 0.19 : 0.12)) * enrageMul;
                 damageFishFromEvent(f, dmg, {
                   caveMult: 0.2,
@@ -1436,6 +1453,7 @@ function updateEvents(dt) {
                   caveMult: 0.2,
                   blind: 3.0,
                   flash: 0.45,
+                  noReflect: true,
                   cause: 'Bị Phù Thủy hút cạn sinh lực',
                   killPopup: '🧙 HÚT HỒN!',
                 });
@@ -1463,6 +1481,7 @@ function updateEvents(dt) {
                   damageFishFromEvent(f, Math.max(12, f.maxHp * 0.18) * (1 - dM / 250) * enrageMul, {
                     caveMult: 0.18,
                     flash: 0.45,
+                    noReflect: true,
                     cause: 'Bị cầu lửa Kỵ Sĩ Hắc Long thiêu đốt',
                     killPopup: '🔥 CẦU LỬA THIÊU!',
                   });
@@ -1499,12 +1518,14 @@ function updateEvents(dt) {
 
       // ALLIED RAID: ai.js handles smooth 'raid' steering & dashes; events.js handles strike hit detection cleanly!
       for (const f of world.fishes) {
-        if (f.onDryRock || (a.kind === 'boss' && (f.p.group === 'support' || f.p.group === 'bottom'))) continue;
+        const allowSupportMushroom = a.kind === 'mushroom' && (hasTrait(f, 'stingAura') || hasTrait(f, 'plantGrazer'));
+        if (f.onDryRock || (!allowSupportMushroom && a.kind === 'boss' && (f.p.group === 'support' || f.p.group === 'bottom'))) continue;
         const dxF = a.x - f.x, dyF = a.y - f.y, dF = Math.hypot(dxF, dyF) || 1;
         if (dF < 168 && f.biteCd <= 0) {
           const evoMul = window.getEvoTier ? window.getEvoTier(f.level).dmgMul : 1;
           const execMul = hasTrait(f, 'executioner') && a.hp <= a.maxHp * 0.45 ? 1.35 : 1.0;
-          const dmg = (f.p.group === 'predator' ? 16 : (f.p.group === 'fighter' ? 11 : 7)) * evoMul * execMul * (f.isBoss ? 1.7 : 1) * (f.buffTimer > 0 ? 1.35 : 1) * (0.85 + Math.random() * 0.3);
+          const gulpMul = hasTrait(f, 'abyssalGulper') && (a.kind === 'mushroom' || a.kind === 'mimic' || a.hp <= a.maxHp * 0.40) ? 1.20 : 1.0;
+          const dmg = (f.p.group === 'predator' ? 16 : (f.p.group === 'fighter' ? 11 : 7)) * evoMul * execMul * gulpMul * (f.isBoss ? 1.7 : 1) * (f.buffTimer > 0 ? 1.35 : 1) * (0.85 + Math.random() * 0.3);
           f.biteCd = 0.85 + Math.random() * 0.45;
           playEat(f);
           // Natural recoil bounce after striking Boss so allied fish swoop in & out dynamically!

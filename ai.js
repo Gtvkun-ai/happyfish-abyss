@@ -698,34 +698,44 @@
       if(f.wounded){const rf=getRefuge(); if(rf) offer('rest',hungry?88:145,rf);}
       if(f.exhausted){const rf=getRefuge(); offer('rest',hungry?82:112,rf);}
       if(hasTrait(f,'blindSonar') && !isNight) offer('hide',hungry?85:150,shelter(f,floorY,true));
-      // 1. Collective Disaster Shelter: fish huddle inside caves & kelp thickets during deadly storms & Bosses!
+      // 1. Collective Disaster Shelter: weak/bottom/support/wounded fish huddle inside caves & kelp during deadly storms & Bosses!
       const evAct = world.eventState?.active;
       const bossThreat = (evAct === 'boss_shark' || evAct === 'boss_kraken' || evAct === 'boss_angler'
         || evAct === 'boss_judge' || evAct === 'boss_naga' || evAct === 'boss_witch' || evAct === 'boss_dragon_rider' || evAct === 'mushroom_plague'
         || (evAct === 'treasure_mimic' && world.eventState?.actors?.[0]?.chestPhase === 'mimic'));
       const markedByJudge = world.eventState?.actors?.some(a => a.judgeTargetUid === f.uid);
-      const stormDanger = (markedByJudge || evAct === 'lightning_storm' || evAct === 'whirlpool' || evAct === 'volcano_eruption'
+      if (bossThreat && hasTrait(f, 'clearSight') && !f.hiddenInCave) {
+        for (const ally of others) {
+          if (['prey','support','bottom'].includes(ally.p.group) && dTo(ally) < 260) ally.panicTimer = Math.max(ally.panicTimer || 0, 1.5);
+        }
+      }
+      const braceWhirlpool = (evAct === 'whirlpool' && hasTrait(f, 'currentShield') && hpRatio >= 0.42);
+      const helpMush = (evAct === 'mushroom_plague' && (hasTrait(f, 'stingAura') || hasTrait(f, 'plantGrazer') || f.p.group === 'predator' || f.p.group === 'fighter') && hpRatio > 0.50);
+      const needsBossCover = bossThreat && !hasTrait(f, 'bossTaunt') && !helpMush && (['prey','support','bottom'].includes(f.p.group) || hpRatio < 0.42);
+      const stormDanger = (markedByJudge || evAct === 'lightning_storm' || (evAct === 'whirlpool' && !braceWhirlpool) || evAct === 'volcano_eruption'
         || (evAct === 'deep_freeze' && !hasTrait(f, 'coldLover'))
-        || (bossThreat && (f.p.group === 'prey' || f.p.group === 'support' || hpRatio < 0.42)));
+        || needsBossCover);
       if (stormDanger && (!hungry || markedByJudge) && !isCrawler(f) && !f.isBoss) {
         const safeSpot = getRefuge() || (evAct === 'whirlpool' && world.eventState.whirlpool
           ? nearestFree(f.x + Math.sign(f.x - world.eventState.whirlpool.x || 1) * 320, floorY - 60, fishRadius(f))
           : null);
         if (safeSpot) {
-          const shelScore = markedByJudge ? 195 : ((f.p.group === 'prey' || f.p.group === 'support' || hpRatio < 0.65) ? 128 : (evAct === 'deep_freeze' || evAct === 'lightning_storm' ? 92 : 68));
+          const shelScore = markedByJudge ? 195 : (['prey','support','bottom'].includes(f.p.group) || hpRatio < 0.65) ? 128 : (evAct === 'deep_freeze' || evAct === 'lightning_storm' ? 92 : 68);
           offer('shelter', shelScore, safeSpot);
         }
       }
       // 1b. Native Boss / Mimic / Mushroom Raid Allied AI: targets closest living threat smoothly!
-      if (window.isRaidEvent?.() && world.eventState?.actors?.length && !f.onDryRock && !f.exhausted && hpRatio > 0.30 && !markedByJudge) {
+      const raidHpFloor = hasTrait(f, 'bossTaunt') ? 0.24 : 0.30;
+      if (window.isRaidEvent?.() && world.eventState?.actors?.length && !f.onDryRock && !f.exhausted && hpRatio > raidHpFloor && !markedByJudge) {
         let bossActor = null, bestBD = 1e9;
         for (const cand of world.eventState.actors) {
           if (!cand || cand.hp <= 0) continue;
           const dB = Math.hypot(cand.x - f.x, cand.y - f.y);
           if (dB < bestBD) { bestBD = dB; bossActor = cand; }
         }
-        const canJoinRaid = bossActor && (((bossActor.kind === 'mimic' || bossActor.kind === 'mushroom') && !isCrawler(f)) || (!isCrawler(f) && (f.p.group === 'predator' || f.p.group === 'fighter' || f.ownerName)));
-        if (canJoinRaid) offer('raid', hasTrait(f, 'bossTaunt') ? 160 : 152, bossActor);
+        const canJoinRaid = bossActor && (((bossActor.kind === 'mimic' || (bossActor.kind === 'mushroom' && (helpMush || f.ownerName))) && !isCrawler(f))
+          || (!isCrawler(f) && (f.p.group === 'predator' || f.p.group === 'fighter' || f.ownerName)));
+        if (canJoinRaid) offer('raid', hasTrait(f, 'bossTaunt') ? 165 : 152, bossActor);
       }
       // 2. Owner Bodyguard AI: viewer's strong predator/fighter intercepts bullies attacking smaller same-owner fish!
       if (f.ownerName && (f.p.group === 'predator' || f.p.group === 'fighter' || f.isBoss) && !f.exhausted && hpRatio > 0.35 && !window.isSirenPeaceActive?.()) {

@@ -685,6 +685,15 @@ function triggerEvent(key, customCaller = null) {
 
   const callerTag = customCaller ? ` (${customCaller})` : '';
   addLog(`🌟 <b>SỰ KIỆN: ${def.title}${callerTag}${threatLabel}</b> — ${def.msg}`, def.kind === 'blessing' ? 'birth' : 'kill');
+  if (isRaidEvent(key) || isMajorDangerEvent(key)) {
+    const intactCaves = (world.terrainSites || []).filter(s => s.hp > 0 && (window.LivingTerrain?.defs?.[s.type]?.capacity || 0) > 0).length;
+    const healthyReefs = (world.kelps || []).filter(k => (k.hp ?? 0) > 35).length;
+    if (intactCaves === 0 || healthyReefs < 2) {
+      addLog(`⚠️ <b>Căn cứ quá trống!</b> (Hang còn nguyên: ${intactCaves} · Rạn khỏe: ${healthyReefs}) — cá lộ thiên bị thời tiết & Boss vả nặng thêm tới <b>+60% sát thương</b>!`, 'kill');
+    } else if (intactCaves >= 2 && healthyReefs >= 3) {
+      addLog(`🛡️ <b>Căn cứ vững chãi!</b> (${intactCaves} hang · ${healthyReefs} rạn khỏe) — cá vào chỗ trú giảm thêm 15% sát thương.`, 'birth');
+    }
+  }
   addPopup(camX, WATER_TOP + 54, `${def.title}!${threatLabel}`, def.accent);
   const mt = document.getElementById('moreTools');
   if (mt && mt.open) mt.open = false;
@@ -707,7 +716,20 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
   const caveLv = window.FishEconomy?.upgradeLevel?.('cave') || 0;
   if (f.hiddenInCave) {if(window.LivingTerrain){if(!opts.bypassCave)mult*=Math.max(opts.caveMult??0,LivingTerrain.cover(f))*(1-caveLv*.07);}else mult *= (opts.caveMult ?? 0.16) * (isRaidEvent() && !opts.allowWipe ? 0.45 : 1) * (1 - caveLv * 0.12);}
   if (f.intent === 'shell') mult *= 0.32;
-  if((isRaidEvent()||isMajorDangerEvent())&&!opts.allowWipe)mult*=1-(window.Reef?.shelter(f)||0);
+  const reefCover = (isRaidEvent() || isMajorDangerEvent()) && !opts.allowWipe ? (window.Reef?.shelter?.(f) || 0) : 0;
+  if (reefCover > 0) mult *= (1 - reefCover);
+  // Base-building justice: well-built tanks (caves + reefs) protect fish; barren/exposed tanks get punished hard by weather & Bosses!
+  if ((isRaidEvent() || isMajorDangerEvent()) && !opts.allowWipe) {
+    const intactCaves = (world.terrainSites || []).filter(s => s.hp > 0 && (window.LivingTerrain?.defs?.[s.type]?.capacity || 0) > 0).length;
+    const healthyReefs = (world.kelps || []).filter(k => (k.hp ?? 0) > 35).length;
+    const exposed = !f.hiddenInCave && reefCover < 0.05 && f.intent !== 'shell';
+    if (exposed) {
+      const barrenPenalty = (intactCaves === 0 ? 0.15 : 0) + (healthyReefs < 2 ? 0.10 : 0);
+      mult *= (1.35 + barrenPenalty); // +35% to +60% extra damage when exposed with poor base!
+    } else if (intactCaves >= 2 && healthyReefs >= 3) {
+      mult *= 0.85; // Reward well-built base: extra -15% damage while taking cover!
+    }
+  }
   if (hasTrait(f, 'armored')) mult *= 0.65;
   if (!hasTrait(f, 'bossTaunt') && world.fishes.some(t => t !== f && hasTrait(t, 'bossTaunt') && Math.hypot(t.x - f.x, t.y - f.y) < 170)) {
     mult *= 0.72;
@@ -1373,6 +1395,15 @@ function updateEvents(dt) {
     }
   } else {
     window.FunEvents?.update?.(dt, floorY);
+  }
+
+  // Barren-seabed storm punishment: without enough healthy reefs to anchor sediment, storms & whirlpools churn NH3 & drain O2!
+  if (key === 'lightning_storm' || key === 'whirlpool' || key === 'deep_freeze' || key === 'volcano_eruption') {
+    const healthyReefs = (world.kelps || []).filter(k => (k.hp ?? 0) > 35).length;
+    if (healthyReefs < 2) {
+      world.nh3 = Math.min(100, world.nh3 + 0.32 * dt);
+      world.o2 = Math.max(10, world.o2 - 0.35 * dt);
+    }
   }
 
   // Update weather & ambient particles

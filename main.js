@@ -766,7 +766,8 @@
     // cycle through our dramatic Spine Boss / Dragon / Whirlpool / Blessing events!
     if (!typeKey && window.FishEconomy?.active() && window.triggerEvent) {
       if (!world.eventState?.bundleReady) {world.disaster.cooldown=3;return;}
-      const pick=FishEconomy.nextEvent();if(window.triggerEvent(pick))return;
+      const pick = world.fishes.length ? FishEconomy.nextEvent() : 'rescue_drifter';
+      if(window.triggerEvent(pick))return;
     }
     if (!typeKey && window.triggerEvent && window.DRAMATIC_DISASTER_KEYS) {
       const pool = Math.random() < 0.35 && window.BLESSING_EVENT_KEYS

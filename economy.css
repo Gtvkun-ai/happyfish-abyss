@@ -14,6 +14,7 @@
 .hf-nav-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
 .hf-nav-btn img{width:18px;height:18px;object-fit:contain;flex:none}
 .hf-nav-btn.hf-sell-trigger{background:linear-gradient(180deg,#3f9b42,#236e27)!important;border-color:#96e88f!important}
+.hf-nav-btn.hf-cast-trigger{background:linear-gradient(180deg,#0e7490,#155e75)!important;border-color:#7dd3fc!important}
 .eco-bar .tide-noir-btn{background:linear-gradient(180deg,#523856,#332238)!important;border-color:#c68f94!important;color:#ffe2d5!important}
 .hf-dock-sell{background:linear-gradient(180deg,#44a347,#26742b)!important;border-color:#96e88f!important;color:#fff!important;border-radius:999px!important;padding:4px 10px!important;font-weight:700!important;align-items:center;gap:4px}
 
@@ -51,6 +52,12 @@
 .eco-upg-row>div{display:grid;gap:2px;min-width:0}
 .eco-upg-row b{font-size:12.5px;color:#0e3d59}
 .eco-upg-row small{font-size:11px;line-height:1.35;color:#356078}
+.hf-cast-dialog{width:min(580px,94vw)}
+.cast-stage{display:grid;gap:9px}
+#castCanvas{width:100%;height:auto;border-radius:12px;border:2px solid #59a6c4;background:#092436;touch-action:none;cursor:crosshair;box-shadow:inset 0 0 24px rgba(0,0,0,.4)}
+.cast-status{margin:0!important;font-weight:700;color:#0e3d59!important;text-align:center}
+.cast-actions{display:flex;justify-content:center}
+.cast-actions .hf-btn{min-width:250px}
 .eco-cost{color:#ffe074;font-size:10px;margin-left:auto;white-space:nowrap}
 
 /* Happy Fish Original Dialog Skin (CommonDialog_bg + 3D glossy buttons) */

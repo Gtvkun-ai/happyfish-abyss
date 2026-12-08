@@ -43,7 +43,7 @@
       }
       if (!evAct) {
         dis.cooldown -= dt;
-        if (dis.cooldown <= 0 && world.fishes.length > 0) {
+        if (dis.cooldown <= 0 && (world.fishes.length > 0 || (window.FishEconomy?.active() && !window.FishEconomy.restoring?.()))) {
           startDisaster();
         }
       }

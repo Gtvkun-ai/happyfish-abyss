@@ -30,7 +30,7 @@
         const ended = DISASTER_DEFS[dis.active];
         if (dis.active === 'bubblerJam') world.bubbler = true;
         dis.active = null;
-        dis.cooldown = 42 + Math.random() * 18;
+        dis.cooldown = 115 + Math.random() * 45;
         addLog(`✅ Đã qua đợt <b>${ended.title}</b>.`, 'env');
       }
     } else {

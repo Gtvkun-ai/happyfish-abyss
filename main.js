@@ -63,7 +63,7 @@
     disaster: {
       active: null,   // 'heatwave' | 'algalBloom' | 'ichOutbreak' | 'bubblerJam'
       timer: 0,
-      cooldown: 45,
+      cooldown: 105,
       nextType: 'heatwave',
     },
   };
@@ -744,7 +744,7 @@
     // When triggered automatically or via "Thảm Họa" button/30xu Donut without a legacy key,
     // cycle through our dramatic Spine Boss / Dragon / Whirlpool / Blessing events!
     if (!typeKey && window.triggerEvent && window.DRAMATIC_DISASTER_KEYS) {
-      const pool = Math.random() < 0.25 && window.BLESSING_EVENT_KEYS
+      const pool = Math.random() < 0.35 && window.BLESSING_EVENT_KEYS
         ? window.BLESSING_EVENT_KEYS
         : window.DRAMATIC_DISASTER_KEYS;
       const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -1236,7 +1236,7 @@
     document.getElementById('btnBubbler').textContent='🫧 Sục Oxy: BẬT';
     world.disaster.active = null;
     world.disaster.timer = 0;
-    world.disaster.cooldown = 45;
+    world.disaster.cooldown = 105;
     world.caves.forEach(c => c.ownerUid = null);
     document.getElementById('logBox').innerHTML = '';
     updateSidebarUI();

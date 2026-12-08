@@ -318,7 +318,7 @@ function triggerEvent(key, customCaller = null) {
     world.disaster.active = null;
     world.disaster.timer = 0;
   }
-  world.disaster.cooldown = 52 + Math.random() * 18;
+  world.disaster.cooldown = 115 + Math.random() * 45;
 
   eventState.active = key;
   eventState.timer = def.dur;

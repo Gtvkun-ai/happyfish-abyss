@@ -86,8 +86,11 @@ function speciesPlan(f,a,p,ctx){
   const shift=(120+a.curiosity*220)*(f.uid%2?1:-1);
   const set=(m,q,t)=>speciesSetGoal(f,a,m,q,t);
   switch(p.style){
-    case 'shell':case 'sand':case 'bottom':
-      set('sift',point(f.x+dir*(110+a.curiosity*200),floorY-2),8);break;
+    case 'shell':case 'sand':case 'bottom':{
+      const inCave=world.caves.some(c=>Math.abs(f.x-c.x)<c.r*1.45 && f.y>c.y-c.r);
+      const step=(inCave?230:110)+a.curiosity*200;
+      set('sift',point(f.x+dir*step,floorY-2),8);break;
+    }
     case 'shrimp':case 'grazer':case 'algae':case 'kelp':
       if(kelp){const frac=p.style==='shrimp'?.18:p.style==='kelp'?.58:.42;set(p.style==='kelp'?'patrol':'browse',point(kelp.x+shift*.13,kelp.y-kelpHeight(kelp)*frac),8);}break;
     case 'cave':case 'caveNip':case 'sonar':case 'territory': {

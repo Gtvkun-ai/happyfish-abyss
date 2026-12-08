@@ -987,8 +987,10 @@
               f.tx = lg.x1 + Math.random() * Math.max(10, lg.x2 - lg.x1);
               f.ty = lg.y;
             } else {
+              const inCave = world.caves.some(c => Math.abs(f.x - c.x) < c.r * 1.45 && f.y > c.y - c.r);
               const dir = f.x < 160 ? 1 : f.x > w - 160 ? -1 : (Math.random() < 0.72 ? f.facing : -f.facing);
-              f.tx = clamp(f.x + dir * (140 + Math.random() * 240), 80, w - 80);
+              const stepDist = (inCave ? 230 : 140) + Math.random() * 240;
+              f.tx = clamp(f.x + dir * stepDist, 80, w - 80);
               f.ty = floorY - 2;
             }
           }else if(hasTrait(f,'shrimpCleaner')){
@@ -1067,15 +1069,17 @@
       f.ty=clamp(f.ty,WATER_TOP+24,floorY);
       const waypoint=routeFish(f,f.tx,f.ty);
       const dx=waypoint.x-f.x,dy=waypoint.y-f.y,d=Math.hypot(dx,dy)||1;
-      const slow=arrive?Math.min(1,d/42):1;
-      let tvx=dx/d*spd*slow,tvy=dy/d*spd*.75*slow;
+      const atFinalGoal=Math.hypot(waypoint.x-f.tx,waypoint.y-f.ty)<28;
+      const climbingOver=dy<-6 && !atFinalGoal;
+      const slow=(arrive && atFinalGoal)?Math.min(1,d/42):1;
+      let tvx=dx/d*spd*slow,tvy=dy/d*spd*(climbingOver?1.0:0.75)*slow;
       const school=hasTrait(f,'schooling') && ['wander','roam','home','buddy','forage','rally','learnFood'].includes(mode);
       const boids=boidForce(f,school,snapshot,!!(f.split && f.split.until>world.timeSec), duelOpp ? duelOpp.uid : null);
       const weight=f.inBaitBall?.22:attacking?.12:mode==='raid'?.20:mode==='flee'?.65:mode==='snooze'?.25:mode==='forage'?.55:1;
       tvx+=boids.x*weight;
-      tvy+=isCrawler(f) ? Math.max(0, boids.y * 0.15) : boids.y*weight;
-      // Crawler seabed gravity so Snails & Crabs stay visibly grounded on sand/rock
-      if (isCrawler(f) && !['corpse', 'feed'].includes(mode) && f.ty >= floorY - 12 && !onCrawlerSurface(f, floorY)) {
+      tvy+=isCrawler(f) ? (climbingOver ? 0 : Math.max(0, boids.y * 0.15)) : boids.y*weight;
+      // Only pull crawlers down to sand/rock when not climbing over an intervening boulder/cave wall
+      if (isCrawler(f) && !['corpse', 'feed'].includes(mode) && f.ty >= floorY - 12 && waypoint.y >= f.y - 6 && !onCrawlerSurface(f, floorY)) {
         tvy = Math.max(tvy, 55);
       }
       const mag=Math.hypot(tvx,tvy), cap=spd*1.10;

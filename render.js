@@ -162,15 +162,19 @@ function renderBackground() {
     bg.restore();
   }
 
-  // Food pellets & meat chunks (persist indefinitely until eaten; stale leftovers emit a greenish murk halo)
+  // Food pellets & meat chunks (persist indefinitely; only emit a local greenish murk patch after 90s+)
   for (const p of world.pellets) {
-    const stale = (p.age || 0) >= 24 ? clamp(((p.age || 0) - 24) / 36, 0.2, 0.75) : 0;
+    const stale = (p.age || 0) >= 90 ? clamp(((p.age || 0) - 90) / 110, 0.18, 0.65) : 0;
     const spr = getFoodSprite(p.type || 'pellet', p.variant || 0);
     bg.save();
     if (stale > 0) {
-      bg.fillStyle = `rgba(101, 163, 13, ${(stale * 0.42).toFixed(2)})`;
+      const mr = (p.r || 6) * 4.2;
+      const mg = bg.createRadialGradient(p.x, p.y, 2, p.x, p.y, mr);
+      mg.addColorStop(0, `rgba(101, 163, 13, ${(stale * 0.44).toFixed(2)})`);
+      mg.addColorStop(1, 'rgba(101, 163, 13, 0)');
+      bg.fillStyle = mg;
       bg.beginPath();
-      bg.arc(p.x, p.y, (p.r || 6) * 2.1, 0, Math.PI * 2);
+      bg.arc(p.x, p.y, mr, 0, Math.PI * 2);
       bg.fill();
     }
     if (p.onFloor) {

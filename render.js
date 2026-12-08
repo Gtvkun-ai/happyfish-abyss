@@ -162,12 +162,17 @@ function renderBackground() {
     bg.restore();
   }
 
-  // Food pellets & meat chunks (authentic Happy Fish sprites with rotation & stack shadows)
+  // Food pellets & meat chunks (persist indefinitely until eaten; stale leftovers emit a greenish murk halo)
   for (const p of world.pellets) {
-    const fade = p.age > 29 ? clamp((32 - p.age) / 3, 0, 1) : 1;
+    const stale = (p.age || 0) >= 24 ? clamp(((p.age || 0) - 24) / 36, 0.2, 0.75) : 0;
     const spr = getFoodSprite(p.type || 'pellet', p.variant || 0);
     bg.save();
-    bg.globalAlpha = fade;
+    if (stale > 0) {
+      bg.fillStyle = `rgba(101, 163, 13, ${(stale * 0.42).toFixed(2)})`;
+      bg.beginPath();
+      bg.arc(p.x, p.y, (p.r || 6) * 2.1, 0, Math.PI * 2);
+      bg.fill();
+    }
     if (p.onFloor) {
       bg.fillStyle = 'rgba(2, 10, 20, 0.28)';
       bg.beginPath();

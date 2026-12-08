@@ -105,7 +105,13 @@
     world.o2 = Math.max(5, Math.min(100, world.o2 + (o2Prod - o2Cons + sky.o2) * dt));
 
     // NH3 balance with Biofilter + Snails + Shrimp + Clean Crabs + Gobies + Kelp
-    const rottingPellets = world.pellets.filter(p => p.onFloor).length;
+    const staleLoad = world.pellets.reduce((s, p) => {
+      if ((p.age || 0) < 24) return s;
+      const ageMul = Math.min(2.4, 0.55 + ((p.age || 0) - 24) / 36);
+      const typeMul = p.type === 'meat' ? 1.55 : (p.type === 'insect' ? 1.15 : 1.0);
+      return s + ageMul * typeMul;
+    }, 0);
+    const freshFloorLoad = world.pellets.filter(p => p.onFloor && (p.age || 0) < 24).length * 0.25;
     const corpseTax = world.corpses.reduce((s, c) => s + 0.28 * (c.mass / Math.max(1, c.maxMass)), 0);
     const wasteTax = bioMass * 0.026 + (dis.active === 'algalBloom' ? 0.20 * bloomSuppress : 0);
     const snailCount = world.fishes.filter(x => hasTrait(x, 'snailGrazer')).length;
@@ -115,7 +121,7 @@
     const bioClean = (world.biofilter / 100) * 0.45;
     const crewClean = snailCount * 0.12 + shrimpCount * 0.08 + crabCount * 0.24 + gobyCount * 0.13 + algaeEaters * 0.08;
     const kelpClean = kelpTotal * 0.12 + bioClean + crewClean + filterLv * 0.16;
-    const pelletRotLoad = Math.min(18, rottingPellets) * 0.065;
+    const pelletRotLoad = Math.min(3.4, (staleLoad + freshFloorLoad) * 0.068);
     world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + pelletRotLoad - kelpClean * (window.LivingWorld?.active()?LivingWorld.map().clean:1)) * dt));
 
     // Bubble emitters across wide tank (+ waterfall spray on 601120)
@@ -166,7 +172,6 @@
     for (let i = world.pellets.length - 1; i >= 0; i--) {
       const p = world.pellets[i];
       p.age += dt;
-      if (p.age > 32) { world.pellets.splice(i, 1); continue; }
       if (p.r == null) p.r = p.type === 'meat' ? 9.5 : (p.type === 'insect' ? 6.5 : 5.5);
       if (p.vx == null) p.vx = 0;
       if (p.vy == null) p.vy = 0;

@@ -932,6 +932,7 @@
       <div style="font-size:12px;color:var(--text)">Tính cách: <b>${describeTemperament(f.genes.aggressionOffset)}</b></div>
       <div style="font-size:12px;color:var(--text)">Thiên phú gen: Cỡ <b>${Math.round(f.genes.sizeGene*100)}%</b> · Tốc <b>${Math.round(f.genes.speedGene*100)}%</b> · Kháng <b>${Math.round(f.genes.immuneGene*100)}%</b></div>
       <div style="font-size:12px;color:var(--text)">Trạng thái: <b>${stateTags}</b> · Hạ: <b>${f.kills}</b> · Tuổi: <b>${Math.floor(f.age)}s</b></div>
+      ${(() => { const td = window.getTreasureDef?.('fish_' + f.id); return td ? `<div style="font-size:12px;color:#fde68a;display:flex;align-items:center;gap:6px;margin:3px 0"><span>Báu vật nhả:</span><img src="${td.icon}" alt="" style="width:20px;height:20px;object-fit:contain"><b>${escHtml(td.name)}</b><span style="color:#93c5fd">(${td.price} xu)</span></div>` : ''; })()}
       <div style="font-size:12px;color:var(--text)">${f.p.summary}</div>
       ${window.FishEconomy?.active()?`<div class="eco-sale"><div class="eco-sale-head"><span>ATK thực: <b>${Math.round(f.p.atk*f.growth*f.genes.sizeGene*getEvoTier(f.level).dmgMul)}</b></span><span class="hf-price-chip"><img src="ui/hf/coin.png" alt=""><b>${FishEconomy.fmt(FishEconomy.sellPrice(f))}</b></span></div><div class="eco-sale-btns"><button class="hf-btn hf-btn-green hf-btn-sm" ${window.isRaidEvent?.()?'disabled':''} onclick="FishEconomy.sell(${f.uid})">Bán cá này</button><button class="hf-btn hf-btn-blue hf-btn-sm" onclick="FishEconomy.openSell()">Chợ bán</button></div></div>`:''}
       <button onclick="openAbyssDex(${f.id},${f.uid})" style="margin-top:6px;width:100%">📖 AbyssDex · Hồ sơ cá thể</button>
@@ -995,17 +996,34 @@
     ruby:    { id: 'ruby',    name: 'Hồng Ngọc Hoàng Gia',price: 120, icon: 'ui/hf/gem_rare.png',    glow: '#f472b6' },
     chest:   { id: 'chest',   name: 'Rương Kho Báu Biển', price: 195, icon: 'ui/hf/gem_chest.png',   glow: '#fbbf24' },
   };
+  const GEM_GROUP_BASE = { prey: 16, support: 22, bottom: 36, fighter: 58, predator: 88 };
+  const GEM_GROUP_GLOW = { prey: '#34d399', support: '#a78bfa', bottom: '#38bdf8', fighter: '#fbbf24', predator: '#f472b6' };
+  window.getTreasureDef = (typeId) => {
+    const key = String(typeId || '');
+    if (key.startsWith('fish_')) {
+      const sid = Number(key.slice(5));
+      const p = SPECIES[sid]?.profile || window.FISH_BUNDLE?.find(e => Number(e.id) === sid)?.profile;
+      if (p) {
+        const base = GEM_GROUP_BASE[p.group] || 20;
+        const price = Math.max(14, Math.round((base + (p.hp || 50) * 0.08 + (p.atk || 5) * 0.45) / 2) * 2);
+        return {
+          id: 'fish_' + sid,
+          speciesId: sid,
+          name: 'Ngọc ' + p.vi,
+          price,
+          icon: `ui/gems/gem_${sid}.png`,
+          glow: GEM_GROUP_GLOW[p.group] || '#fde047',
+        };
+      }
+    }
+    return window.TREASURE_DEFS[key] || null;
+  };
   window.pickFishTreasure = (f) => {
-    if (!f) return 'shell';
-    const lv = f.level || 1, g = f.p?.group || 'prey';
-    if (g === 'predator' || lv >= 3 || (f.favorite && Math.random() < 0.45)) return Math.random() < 0.65 ? 'ruby' : 'star';
-    if (f.genes?.colorLabel || f.favorite || lv >= 2) return Math.random() < 0.55 ? 'star' : 'sapphire';
-    if (g === 'fighter') return Math.random() < 0.65 ? 'sapphire' : 'crystal';
-    if (g === 'bottom' || (f.generation || 0) >= 1) return Math.random() < 0.65 ? 'crystal' : 'shell';
-    return 'shell';
+    if (!f || !f.id) return 'shell';
+    return 'fish_' + f.id;
   };
   window.spawnTreasureDrop = (x, y, typeId = 'shell', fromName = '') => {
-    const def = window.TREASURE_DEFS[typeId] || window.TREASURE_DEFS.shell;
+    const def = window.getTreasureDef(typeId) || window.TREASURE_DEFS.shell;
     if (!Array.isArray(world.treasures)) world.treasures = [];
     if (world.treasures.length >= 18) world.treasures.shift();
     const drop = {
@@ -1026,7 +1044,7 @@
   window.collectTreasure = (idx, collectorName = '') => {
     if (!Array.isArray(world.treasures) || idx < 0 || idx >= world.treasures.length) return false;
     const tr = world.treasures.splice(idx, 1)[0];
-    const def = window.TREASURE_DEFS[tr.id] || window.TREASURE_DEFS.shell;
+    const def = window.getTreasureDef(tr.id) || window.TREASURE_DEFS.shell;
     window.FishEconomy?.addTreasure?.(def.id, 1);
     soundEffect('ui');
     for (let k = 0; k < 6; k++) {

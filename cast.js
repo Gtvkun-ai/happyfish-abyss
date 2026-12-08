@@ -422,9 +422,9 @@
           fish.genes.speedGene = Math.min(1.38, (fish.genes.speedGene || 1) * 1.10);
           fish.genes.immuneGene = Math.min(1.5, (fish.genes.immuneGene || 1) * 1.12);
           fish.speedMul = fish.genes.speedGene;
-          const gemId = state.hookedDepth >= 2 ? 'star' : (state.hookedDepth === 1 ? 'crystal' : 'shell');
+          const gemId = 'fish_' + id;
           FishEconomy.addTreasure(gemId, 1);
-          const gName = window.TREASURE_DEFS?.[gemId]?.name || 'Báu vật';
+          const gName = window.getTreasureDef?.(gemId)?.name || 'Báu vật';
           bonusTag += ` · ✨ PERFECT (+1 ${gName})`;
         }
         state.phase = 'result';

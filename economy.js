@@ -179,7 +179,11 @@
     const all = world.fishes.filter(f => !f.isBoss && !f.isKeeper);
     const extraSet = extraUidSet();
     const trBag = account.treasures || {};
-    const trEntries = Object.entries(window.TREASURE_DEFS || {}).map(([id, def]) => ({ ...def, qty: Math.max(0, Math.floor(Number(trBag[id]) || 0)) })).filter(x => x.qty > 0);
+    const trEntries = Object.entries(trBag).map(([id, raw]) => {
+      const def = window.getTreasureDef?.(id) || window.TREASURE_DEFS?.[id];
+      const qty = Math.max(0, Math.floor(Number(raw) || 0));
+      return def && qty > 0 ? { ...def, qty } : null;
+    }).filter(Boolean).sort((a, b) => b.price - a.price);
     const trTotalQty = trEntries.reduce((s, x) => s + x.qty, 0);
     const trTotalVal = trEntries.reduce((s, x) => s + x.qty * x.price, 0);
     const key = JSON.stringify([sellFilter, sellSort, locked, account.cash, trEntries.map(x => [x.id, x.qty]), all.map(f => [f.uid, Math.round(f.hp), f.level, !!f.favorite, f.name, sellPrice(f)])]);
@@ -420,7 +424,7 @@
     account.lastSupport=world.timeSec;fireViewerBossAttack('Chi viện',38,'eco_support');save();
   }
   function addTreasure(typeId, qty = 1) {
-    const def = window.TREASURE_DEFS?.[typeId];
+    const def = window.getTreasureDef?.(typeId) || window.TREASURE_DEFS?.[typeId];
     const n = Math.max(0, Math.floor(Number(qty) || 0));
     if (!def || n <= 0) return false;
     if (!account.treasures || typeof account.treasures !== 'object') account.treasures = {};
@@ -430,7 +434,7 @@
   }
   function sellTreasure(typeId, qty = 1) {
     if (!active() || !ready) return false;
-    const def = window.TREASURE_DEFS?.[typeId];
+    const def = window.getTreasureDef?.(typeId) || window.TREASURE_DEFS?.[typeId];
     if (!def) return false;
     const have = Math.floor(Number(account.treasures?.[typeId]) || 0);
     const n = Math.min(have, Math.max(1, Math.floor(Number(qty) || 1)));
@@ -449,7 +453,7 @@
     const bag = account.treasures || {};
     let totalQty = 0, earned = 0;
     for (const [id, raw] of Object.entries(bag)) {
-      const def = window.TREASURE_DEFS?.[id];
+      const def = window.getTreasureDef?.(id) || window.TREASURE_DEFS?.[id];
       const n = Math.max(0, Math.floor(Number(raw) || 0));
       if (!def || n <= 0) continue;
       totalQty += n;

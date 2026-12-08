@@ -275,7 +275,7 @@ function renderOverlayFX() {
   if (Array.isArray(world.treasures) && world.treasures.length) {
     if (!window._treasureImgs) window._treasureImgs = {};
     for (const tr of world.treasures) {
-      const def = window.TREASURE_DEFS?.[tr.id] || window.TREASURE_DEFS?.shell;
+      const def = window.getTreasureDef?.(tr.id) || window.TREASURE_DEFS?.[tr.id] || window.TREASURE_DEFS?.shell;
       if (!def) continue;
       let img = window._treasureImgs[def.id];
       if (!img) { img = new Image(); img.src = def.icon; window._treasureImgs[def.id] = img; }

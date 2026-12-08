@@ -4,9 +4,9 @@
 .tide-character b{display:block;font-size:22px;color:#0e3d59}
 .tide-character small,.tide-stock small,.tide-debt small{display:block}
 .tide-say{padding:11px 14px;background:rgba(255,255,255,.82);border-left:4px solid #289c8e;border-radius:8px;color:#12384f!important;font-style:italic;font-weight:600;box-shadow:0 2px 6px rgba(10,45,70,.08)}
-.tide-stock{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
-.tide-stock article{display:flex;gap:10px;align-items:center;padding:10px 11px;background:url(ui/hf/shop_card.png) center/100% 100% no-repeat;border-radius:12px;box-shadow:0 4px 10px rgba(10,45,70,.16);min-width:0;color:#12364d}
-.tide-stock article>img{width:54px;height:50px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
+.tide-stock{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.tide-stock article{display:flex;gap:8px;align-items:center;padding:8px 9px;background:url(ui/hf/shop_card.png) center/100% 100% no-repeat;border-radius:12px;box-shadow:0 4px 10px rgba(10,45,70,.16);min-width:0;color:#12364d}
+.tide-stock article>img{width:46px;height:42px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
 .tide-stock article>div{min-width:0;display:grid;gap:3px}
 .tide-stock article b{color:#0e334a;font-size:13px}
 .tide-stock article small{color:#356078;font-size:10.5px}

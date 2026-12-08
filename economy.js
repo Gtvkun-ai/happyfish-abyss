@@ -237,10 +237,12 @@
     }).join('') : '<p class="hf-sell-empty">Không có cá phù hợp bộ lọc hiện tại.</p>';
     const trHtml = `<section class="hf-treasure-bag">
       <div class="hf-treasure-head">
-        <b><img src="ui/hf/gem_rare.png" alt="">Kho Báu Vật Cá Nhả (${trTotalQty})</b>
-        ${trTotalQty ? `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="FishEconomy.sellAllTreasures()">💰 Bán hết · +${fmt(trTotalVal)}</button>` : '<small>Nuôi cá no &amp; khỏe sẽ tự nhả ngọc/sò để bán lấy xu</small>'}
+        <b><img src="ui/hf/gem_rare.png" alt="">Kho Báu Vật (${trTotalQty})</b>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="document.getElementById('ecoSellModal').close();GemMarket.open()">📈 Mở Kho &amp; Sàn Ngọc</button>
+          ${trTotalQty ? `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="GemMarket.sellAll()">💰 Xả nhanh theo giá sàn</button>` : ''}
+        </div>
       </div>
-      ${trEntries.length ? `<div class="hf-treasure-grid">${trEntries.map(it => `<div class="hf-treasure-item"><img src="${it.icon}" alt="${it.name}"><div><b>${it.name} ×${it.qty}</b><small>${fmt(it.price)} / cái</small></div><button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="FishEconomy.sellTreasure('${it.id}',1)">Bán 1</button></div>`).join('')}</div>` : ''}
     </section>`;
     body.innerHTML = `
       ${trHtml}
@@ -498,7 +500,8 @@
     const sr=el('ecoSirenRevive');if(sr){const hasFallen=Array.isArray(account.fallenFavs)&&account.fallenFavs.length>0;const sirenOn=world.eventState?.active==='siren_song';sr.hidden=!(sirenOn&&hasFallen);sr.disabled=world.speed===0||((Number(account.soulPearls)||0)<1&&account.cash<300);sr.textContent=(Number(account.soulPearls)||0)>=1?'🧜‍♀️ Hồi sinh cá quý (1 Ngọc)':'🧜‍♀️ Siren hồi sinh · 300 xu';}
     const upg=el('ecoUpgrades');if(upg&&el('ecoPanel')?.open){upg.innerHTML=Object.entries(UPGRADE_DEFS).map(([k,d])=>{const lv=upgradeLevel(k),maxed=lv>=UPGRADE_MAX,cost=maxed?0:UPGRADE_COST[lv];return `<div class="eco-upg-row"><div><b>${d.name} · Lv.${lv}/${UPGRADE_MAX}</b><small>${d.desc}</small></div><button type="button" class="hf-btn hf-btn-blue hf-btn-sm" ${maxed||account.cash<cost?'disabled':''} onclick="FishEconomy.upgrade('${k}')">${maxed?'Tối đa':fmt(cost)}</button></div>`;}).join('');}
     renderSoulAltar();
-    const sellBtn = document.querySelector('.hf-sell-trigger'); if (sellBtn) { const tc = treasureCount(); const lbl = sellBtn.querySelector('.hf-sell-lbl'); if (lbl) lbl.textContent = tc > 0 ? `Bán (${tc}💎)` : 'Bán cá'; }
+    window.GemMarket?.render?.(false);
+    const sellBtn = document.querySelector('.hf-sell-trigger'); if (sellBtn) { const lbl = sellBtn.querySelector('.hf-sell-lbl'); if (lbl) lbl.textContent = 'Bán cá'; }
     if(el('ecoRescue'))el('ecoRescue').hidden=!!(world.fishes.length||world.eggs.length||world.eventState?.active);
     if(el('ecoNotice')&&performance.now()>noticeUntil)el('ecoNotice').textContent=saveBlocked?'Save lỗi · chưa ghi đè':storageOK?'Tự lưu · không tiến thời gian khi đóng':'Không lưu được · hãy xuất JSON';
     if(el('ecoStats'))el('ecoStats').textContent='Thu '+fmt(account.earned)+' · Chi '+fmt(account.spent)+' · Bán '+account.sold+' · Raid '+account.wins+' thắng / '+account.defeats+' thua';
@@ -553,5 +556,5 @@
   }
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>5000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),snapshot};
+  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot};
 })();

@@ -165,8 +165,8 @@
   .sidebar-mobile-close { display: none; }
 
 </style>
-<link rel="stylesheet" href="aquarium-ui.css?v=20261209b">
-<link rel="stylesheet" href="abyssdex.css?v=20261209b">
+<link rel="stylesheet" href="aquarium-ui.css?v=20261209c">
+<link rel="stylesheet" href="abyssdex.css?v=20261209c">
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
@@ -459,39 +459,39 @@
 <dialog id="fishRenameModal" class="eco-panel hf-dialog hf-rename-dialog" aria-labelledby="renameTitle"><header><h2><span id="renameTitle">✏️ Đặt Tên Cho Cá</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><form class="rename-form" onsubmit="event.preventDefault();if(renameFish(Number(document.getElementById('fishRenameUid').value),document.getElementById('fishRenameInput').value))this.closest('dialog').close()"><input type="hidden" id="fishRenameUid"><p id="fishRenameSpecies" style="margin-top:0;font-weight:700"></p><input id="fishRenameInput" type="text" maxlength="24" autocomplete="off" placeholder="Nhập tên mới (tối đa 24 ký tự)" required><div class="eco-actions" style="justify-content:flex-end;margin-bottom:0"><button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="this.closest('dialog').close()">Hủy</button><button type="submit" class="hf-btn hf-btn-green hf-btn-sm">Lưu tên</button></div></form></dialog>
 <dialog id="soulAltarModal" class="eco-panel hf-dialog" aria-labelledby="soulAltarTitle"><header><h2><img class="hf-title-ico" src="ui/hf/soul_pearl.png" alt=""><span id="soulAltarTitle">Đền Hồi Sinh Cá Ưa Thích</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="soulAltarBody" class="eco-soul-altar"></div></dialog>
 <dialog id="reefPanel" class="eco-panel hf-dialog reef-panel" aria-labelledby="reefTitle"><header><h2 id="reefTitle">🌿 Rạn sống · Vườn của Mira</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="reefStats"></p><p class="reef-hint">Trồng giống ở vị trí cát trống gần camera. Rong bị ăn hết, san hô hoặc hải quỳ chết sẽ mất vĩnh viễn. Cụm còn sống có thể phục hồi khi nước tốt. Đổi map mang theo rạn cũ.</p><div id="reefShop" class="reef-shop"></div><h3>Rạn hiện tại</h3><div id="reefInventory" class="reef-inventory"></div></dialog>
-<dialog id="terrainPanel" class="eco-panel hf-dialog reef-panel terrain-panel"><header><h2>🪨 Địa hình sống</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="terrainStats"></p><p>Đặt hang trên cát trống, tránh rong và ghềnh đá. Sức chứa tính theo kích thước cá. Hang bị Raid phá có thể sập, phải sửa mới trú được. Không xây trong sự kiện.</p><div id="terrainShop" class="reef-shop"></div><h3>Địa hình hiện tại</h3><div id="terrainList" class="reef-inventory"></div></dialog>
-<link rel="stylesheet" href="terrain_living.css?v=20261209b">
-<link rel="stylesheet" href="reef.css?v=20261209b">
-<link rel="stylesheet" href="economy.css?v=20261209b">
-<link rel="stylesheet" href="living.css?v=20261209b">
-<link rel="stylesheet" href="tides.css?v=20261209b">
+<dialog id="terrainPanel" class="eco-panel hf-dialog reef-panel terrain-panel"><header><h2>🪨 Địa hình sống</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="terrainStats"></p><p>Đặt hang dưới đáy — có thể đặt đè lên bụi cỏ/tảo (tự dọn chỗ), tránh chồng lên hang/đá khác. Sức chứa tính theo kích thước cá. Hang bị Raid phá có thể sập, phải sửa mới trú được. Không xây trong sự kiện.</p><div id="terrainShop" class="reef-shop"></div><h3>Địa hình hiện tại</h3><div id="terrainList" class="reef-inventory"></div></dialog>
+<link rel="stylesheet" href="terrain_living.css?v=20261209c">
+<link rel="stylesheet" href="reef.css?v=20261209c">
+<link rel="stylesheet" href="economy.css?v=20261209c">
+<link rel="stylesheet" href="living.css?v=20261209c">
+<link rel="stylesheet" href="tides.css?v=20261209c">
 <script src="vendor/spine-webgl.js"></script>
-<script src="fishes_bundle.js?v=20261209b"></script>
-<script src="event_bundle.js?v=20261209b"></script>
-<script src="food_bundle.js?v=20261209b"></script>
-<script src="main.js?v=20261209b"></script>
-<script src="maps.js?v=20261209b"></script>
-<script src="ai.js?v=20261209b"></script>
-<script src="behavior.js?v=20261209b"></script>
-<script src="species_ai.js?v=20261209b"></script>
-<script src="render.js?v=20261209b"></script>
-<script src="life.js?v=20261209b"></script>
-<script src="biome.js?v=20261209b"></script>
-<script src="events.js?v=20261209b"></script>
-<script src="arena.js?v=20261209b"></script>
-<script src="audio.js?v=20261209b"></script>
-<script src="live.js?v=20261209b"></script>
-<script src="abyssdex_data.js?v=20261209b"></script>
-<script src="abyssdex.js?v=20261209b"></script>
-<script src="economy.js?v=20261209b"></script>
-<script src="gems.js?v=20261209b"></script>
-<script src="cast.js?v=20261209b"></script>
-<script src="market.js?v=20261209b"></script>
-<script src="living.js?v=20261209b"></script>
-<script src="tides.js?v=20261209b"></script>
-<script src="reef.js?v=20261209b"></script>
-<script src="terrain_living.js?v=20261209b"></script>
-<script src="surface.js?v=20261209b"></script>
+<script src="fishes_bundle.js?v=20261209c"></script>
+<script src="event_bundle.js?v=20261209c"></script>
+<script src="food_bundle.js?v=20261209c"></script>
+<script src="main.js?v=20261209c"></script>
+<script src="maps.js?v=20261209c"></script>
+<script src="ai.js?v=20261209c"></script>
+<script src="behavior.js?v=20261209c"></script>
+<script src="species_ai.js?v=20261209c"></script>
+<script src="render.js?v=20261209c"></script>
+<script src="life.js?v=20261209c"></script>
+<script src="biome.js?v=20261209c"></script>
+<script src="events.js?v=20261209c"></script>
+<script src="arena.js?v=20261209c"></script>
+<script src="audio.js?v=20261209c"></script>
+<script src="live.js?v=20261209c"></script>
+<script src="abyssdex_data.js?v=20261209c"></script>
+<script src="abyssdex.js?v=20261209c"></script>
+<script src="economy.js?v=20261209c"></script>
+<script src="gems.js?v=20261209c"></script>
+<script src="cast.js?v=20261209c"></script>
+<script src="market.js?v=20261209c"></script>
+<script src="living.js?v=20261209c"></script>
+<script src="tides.js?v=20261209c"></script>
+<script src="reef.js?v=20261209c"></script>
+<script src="terrain_living.js?v=20261209c"></script>
+<script src="surface.js?v=20261209c"></script>
 
 </body>
 </html>

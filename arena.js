@@ -193,7 +193,7 @@ function finishArenaDuel(winner, loser, reason = 'KO') {
     loser.vx = (loser.x >= duelState.x ? 1 : -1) * 180;
     addPopup(loser.x, loser.y - 34, '💫 K.O!', '#fda4af');
   }
-  soundEffect('birth');
+  soundEffect('victory', winner ? winner.x : duelState.x, winner ? winner.y : duelState.y);
   const wLbl = winner ? (winner.ownerName || winner.p.vi) : 'Hoà';
   const lLbl = loser ? (loser.ownerName || loser.p.vi) : '';
   addLog(`🏆 <b>KẾT QUẢ SOLO 1v1 (${reason}):</b> <b>${wLbl}</b> đánh bại <b>${lLbl}</b> (+120 EXP)!`, 'birth');

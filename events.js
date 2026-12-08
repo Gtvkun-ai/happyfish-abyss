@@ -293,21 +293,21 @@ function triggerEvent(key, customCaller = null) {
       bodyLength: 350, x: camX, y: world.h * 0.44, hp: raidHp, skillCd: 5.5,
     });
     if (a) eventState.actors.push(a);
-    world.shake = 10; soundEffect('alert');
+    world.shake = 10; soundEffect('boss');
   } else if (key === 'boss_angler') {
     const a = createEventActor(101184, {
       kind: 'boss', subKind: 'angler', name: 'Cá Đèn Lồng Vực Sâu',
       bodyLength: 360, x: camX, y: world.h * 0.50, hp: raidHp, skillCd: 4.8,
     });
     if (a) eventState.actors.push(a);
-    world.shake = 9; soundEffect('alert');
+    world.shake = 9; soundEffect('boss');
   } else if (key === 'boss_shark') {
     const a = createEventActor(1013227, {
       kind: 'boss', subKind: 'shark', name: 'Cá Mập Hổ Vực Sâu',
       bodyLength: 360, x: camX, y: world.h * 0.42, hp: Math.round(raidHp * 0.92), skillCd: 4.2,
     });
     if (a) eventState.actors.push(a);
-    world.shake = 10; soundEffect('alert');
+    world.shake = 10; soundEffect('boss');
   } else if (key === 'treasure_mimic') {
     const a = createEventActor(1013757, {
       kind: 'mimic', name: 'Rương Kho Báu Hoàng Kim',
@@ -318,7 +318,7 @@ function triggerEvent(key, customCaller = null) {
     for (let i = 0; i < 45; i++) {
       eventState.snow.push({ x: camX + (Math.random() - 0.5) * 420, y: floorY - Math.random() * 240, vx: (Math.random() - 0.5) * 24, vy: -30 - Math.random() * 45, r: 2.2 + Math.random() * 2.8, p: Math.random() * 6.28, kind: 'gold' });
     }
-    soundEffect('birth');
+    soundEffect('chest');
   } else if (key === 'blood_moon') {
     const a = createEventActor(1013786, {
       kind: 'vampire', name: 'Huyết Nguyệt Ma Cà Rồng',
@@ -338,7 +338,7 @@ function triggerEvent(key, customCaller = null) {
     for (let i = 0; i < 85; i++) {
       eventState.snow.push({ x: Math.random() * world.w, y: Math.random() * world.h, vx: -120 - Math.random() * 60, vy: 580 + Math.random() * 220, r: 1.4, kind: 'rain' });
     }
-    world.shake = 6; soundEffect('alert');
+    world.shake = 6; soundEffect('thunder');
   } else if (key === 'deep_freeze') {
     const a = createEventActor(1014116, {
       kind: 'dragon', name: 'Rồng Băng Hàn Phách', bodyLength: 300,
@@ -348,7 +348,7 @@ function triggerEvent(key, customCaller = null) {
     for (let i = 0; i < 110; i++) {
       eventState.snow.push({ x: Math.random() * world.w, y: WATER_TOP + Math.random() * (world.h - WATER_TOP), vx: (Math.random() - 0.5) * 28, vy: 34 + Math.random() * 44, r: 2 + Math.random() * 3.2, p: Math.random() * 6.28, kind: 'ice' });
     }
-    soundEffect('alert');
+    soundEffect('freeze');
   } else if (key === 'volcano_eruption') {
     const a = createEventActor(1014006, {
       kind: 'dragon', name: 'Rồng Lửa Bình Minh', bodyLength: 300,
@@ -364,7 +364,7 @@ function triggerEvent(key, customCaller = null) {
       const v = eventState.vents[i % eventState.vents.length];
       eventState.snow.push({ x: v.x + (Math.random() - 0.5) * 90, y: floorY - Math.random() * 900, vx: (Math.random() - 0.5) * 35, vy: -140 - Math.random() * 140, r: 2.5 + Math.random() * 4.5, p: Math.random() * 6.28, kind: 'ember' });
     }
-    world.shake = 8; soundEffect('alert');
+    world.shake = 8; soundEffect('volcano');
   } else if (key === 'whirlpool') {
     eventState.whirlpool = {
       x: camX, y: WATER_TOP + (floorY - WATER_TOP) * 0.48, radius: 560, angle: 0, dir: Math.random() < 0.5 ? 1 : -1,
@@ -442,7 +442,7 @@ function spawnLightningBolt(tx, floorY) {
   eventState.flashAlpha = 0.58;
   world.shake = Math.max(world.shake, 9);
   world.shockwaves.push({ x, y: yEnd, r: 12, maxR: 175, life: 0.55, maxLife: 0.55, color: '#fef08a' });
-  soundEffect('alert');
+  soundEffect('thunder', tx, yEnd);
 
   for (const f of world.fishes) {
     if (f.hiddenInCave) continue;
@@ -463,7 +463,7 @@ function handleBossVictory(boss, isTreasureJackpot = false) {
   const bossTitle = boss.name || 'Boss Vực Sâu';
   world.shake = 16;
   eventState.flashAlpha = 0.72;
-  soundEffect('birth');
+  soundEffect(isTreasureJackpot ? 'chest' : 'victory', bx, by);
   for (let i = 0; i < 3; i++) {
     const dur = 0.75 + i * 0.15;
     world.shockwaves.push({ x: bx, y: by, r: 16, maxR: 260 + i * 95, life: dur, maxLife: dur, color: i === 0 ? '#fde047' : '#f43f5e' });

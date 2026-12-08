@@ -80,6 +80,13 @@
     const f=spawnFish(o.id,undefined,undefined,1,false,null,null,true);if(!f)return null;
     Tides.apply(f,o);Tides.state(account).bought.push(i);spend(o.price,'Mua cá giống '+f.p.vi);account.bought++;window.FishMarket?.record(account,o.id,-1);window.dexEncounter?.(f);buildDock();updateSidebarUI();save();return f;
   }
+  function buyBlackMarket(i){
+    if(!active()||!ready||!window.Tides||!Tides.isBlackMarketOpen())return reject('Chợ Đen hiện đang đóng');
+    const o=Tides.blackOffers(account).find(x=>x.i===i);if(!o||o.bought)return reject('Hôm nay đã bán hết hàng này');
+    if(!canAdd(o.id)||account.cash<o.price)return reject('Không đủ tiền hoặc tải sinh học');
+    const f=spawnFish(o.id,undefined,undefined,1,false,null,null,true);if(!f)return null;
+    Tides.applyBlackMarket(f,o);Tides.state(account).bmBought.push(i);spend(o.price,'Chợ Đen · '+f.p.vi);account.bought++;window.dexEncounter?.(f);updateSidebarUI();refresh();save();return f;
+  }
   function takeLoan(n){if(!active()||!ready||!window.Tides||![500,1000,2000].includes(n)||Tides.state(account).debt)return false;
     if(!confirm('Vay '+fmt(n)+'? Lãi 25% gốc mỗi ngày mô phỏng, hạn sau 2 ngày. Quá hạn có thể mất cá.'))return false;
     if(!Tides.borrow(account,n))return false;notice('Noir cho vay '+fmt(n));refresh();save();return true;
@@ -343,5 +350,5 @@
   function manualSave(){if(saveBlocked&&confirm('Save cũ không đọc được. Ghi đè bằng bể hiện tại? Hành động này không hoàn tác.'))saveBlocked=false;if(save())notice('Đã lưu bể');else reject('Không thể lưu. Hãy xuất JSON.');}
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>5000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,setSellFilter,setSellSort,spend,credit,recovery,markCast,rescueAid,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,download,upload,notice,refresh,account:()=>({...account}),snapshot};
+  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,setSellFilter,setSellSort,spend,credit,recovery,markCast,rescueAid,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,download,upload,notice,refresh,account:()=>({...account}),snapshot};
 })();

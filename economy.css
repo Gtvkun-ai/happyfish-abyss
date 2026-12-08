@@ -16,6 +16,7 @@
 .hf-nav-btn.hf-sell-trigger{background:linear-gradient(180deg,#3f9b42,#236e27)!important;border-color:#96e88f!important}
 .hf-nav-btn.hf-cast-trigger{background:linear-gradient(180deg,#0e7490,#155e75)!important;border-color:#7dd3fc!important}
 .eco-bar .tide-noir-btn{background:linear-gradient(180deg,#523856,#332238)!important;border-color:#c68f94!important;color:#ffe2d5!important}
+.eco-bar .tide-noir-btn.has-bm{border-color:#fbbf24!important;box-shadow:0 0 0 1px rgba(251,191,36,.45),0 2px 6px rgba(0,0,0,.4)!important;color:#fef08a!important}
 .hf-dock-sell{background:linear-gradient(180deg,#44a347,#26742b)!important;border-color:#96e88f!important;color:#fff!important;border-radius:999px!important;padding:4px 10px!important;font-weight:700!important;align-items:center;gap:4px}
 
 /* Economy Fish Dock cards styled with Happy Fish NewShop_itemBorad */

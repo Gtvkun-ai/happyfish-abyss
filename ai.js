@@ -760,13 +760,14 @@
         }
       }
       if(aggressive(f) && hpRatio>.35 && !f.exhausted){
-        const mob=closest(others.filter(o=>o.p.group==='predator' && (o.hp/o.maxHp<.35 || o.venomTimer>0) && !knowsPoison(f,o) && dTo(o)<180 &&
-          world.fishes.filter(a=>a!==o && !a.onDryRock && aggressive(a) && a.hp/a.maxHp>.35 && !a.exhausted && !knowsPoison(a,o) && dist(a.x,a.y,o.x,o.y)<180).length>=3),dTo);
+        const mob=closest(others.filter(o=>o.p.group==='predator' && (o.hp/o.maxHp<.38 || o.venomTimer>0) && !knowsPoison(f,o) && dTo(o)<230 &&
+          world.fishes.filter(a=>a!==o && !a.onDryRock && aggressive(a) && a.hp/a.maxHp>.35 && !a.exhausted && !knowsPoison(a,o) && dist(a.x,a.y,o.x,o.y)<240).length>=2),dTo);
         if(mob) offer('mob',134,mob);
       }
-      // Two-way symbiosis: Doctor Fish seeks sick patients AND non-crawler sick fish visit Doctor Fish (below flee/starvation!)
+      // Two-way symbiosis: Doctor Fish seeks accessible sick patients AND non-crawler sick fish visit Doctor Fish!
       if (hasTrait(f, 'doctorFish')) {
-        const patient = closest(others.filter(o => !hasTrait(o, 'doctorFish') && (o.ichTimer > 0 || o.venomTimer > 0 || o.hp / o.maxHp < 0.78) && dTo(o) < 440), o => dTo(o) - (o.ichTimer > 0 ? 160 : o.venomTimer > 0 ? 110 : 0) - (speciesEnabled()&&f.speciesMind?.client===o.uid?18:0));
+        const docR = fishRadius(f);
+        const patient = closest(others.filter(o => !hasTrait(o, 'doctorFish') && (o.ichTimer > 0 || o.venomTimer > 0 || o.hp / o.maxHp < 0.78) && dTo(o) < 440 && !blocked(o.x, o.y, docR * 0.75)), o => dTo(o) - (o.ichTimer > 0 ? 160 : o.venomTimer > 0 ? 110 : 0) - (speciesEnabled()&&f.speciesMind?.client===o.uid?18:0));
         if (patient) offer('heal', patient.ichTimer > 0 ? 132 : 102, patient);
       } else if (!isCrawler(f) && !hungry && (f.ichTimer > 0 || f.venomTimer > 0 || (f.wounded && f.p.group !== 'predator'))) {
         const doc = closest(others.filter(o => hasTrait(o, 'doctorFish') && dTo(o) < 340), dTo);
@@ -806,6 +807,7 @@
       const annoyedPred=(f.p.group==='predator' || aggr>=22) && f.p.group!=='support' && (f.annoyCd || 0) <= 0;
       const wantsHunt=!sirenPeace && (!losingBadly || bloodMoon || (isFierce && f.hunger < 14)) && (bloodMoon || (aggr>-38 && f.hunger<huntThreshold) || f.isFrenzy || (aggr>=28 && f.hunger<74) || annoyedPred || (hungry && f.p.diet!=='herbivore' && f.p.diet!=='detritivore' && f.p.diet!=='scavenger'));
       const huntable=o=>o.id!==f.id &&
+        !(f.giveUpUid === o.uid && world.timeSec < (f.giveUpUntil || 0)) &&
         dTo(o)<(isFedSnap ? 60 : (oldIntent==='ambush' ? Math.min(sight, 175) : sight)) &&
         fishSize(o)<size*(bloodMoon?1.45:hungry?1.55:f.isFrenzy?1.15:aggr>=35?1.04:.90) &&
         (!hasTrait(o,'doctorFish') || hungry) &&
@@ -836,8 +838,10 @@
           if(corpse) offer('corpse',hungry?112:hasTrait(f,'sandSifter')?92:77,corpse);
         }
         const thief=hasTrait(f,'thief');
-        const food=closest(world.pellets.filter(p=>dTo(p)<(thief?540:420) && (!isCrawler(f) || p.onFloor || p.y > floorY - 45) && (p.type!=='meat'||f.p.diet!=='herbivore') && ((f.p.group!=='predator' && f.p.diet!=='carnivore') || p.type!=='pellet')),p=>{
-          const d=dTo(p); if(!thief) return d;
+        const eatR = fishRadius(f) * 0.72;
+        const food=closest(world.pellets.filter(p=>dTo(p)<(thief?540:420) && (!isCrawler(f) || p.onFloor || p.y > floorY - 45) && !blocked(p.x, p.y, eatR) && (p.type!=='meat'||f.p.diet!=='herbivore') && ((f.p.group!=='predator' && f.p.diet!=='carnivore') || p.type!=='pellet')),p=>{
+          const d=dTo(p) - (p.type==='meat'?55:0) + (hungry ? 0 : speciesRisk(f, p.x, p.y) * 110);
+          if(!thief) return d;
           // Prefer a contested pellet that can still be intercepted first.
           const rival=closest(others,o=>dist(o.x,o.y,p.x,p.y));
           const contest=rival && dist(rival.x,rival.y,p.x,p.y)<140 && d/(f.p.spd*1.8)<dist(rival.x,rival.y,p.x,p.y)/rival.p.spd;
@@ -966,10 +970,16 @@
       }else if(attacking && target){
         const d=dTo(target), strike=(size+fishSize(target))*.24+(hasTrait(f,'suctionStrike')?24:8);
         if(mode==='duel'){ f.stamina = Math.max(f.stamina, 55); f.exhausted = false; }
-        if(f.huntTarget!==target.uid){f.huntTarget=target.uid;f.dashLeft=0;}
+        if(f.huntTarget!==target.uid){f.huntTarget=target.uid;f.dashLeft=0;f.chaseSec=0;}
+        f.chaseSec = (f.chaseSec || 0) + dt;
+        // Smart chase abort: if chasing uncatchable/bursting prey for >5s without hitting and stamina gets low, give up instead of burning into exhaustion!
+        if (mode === 'hunt' && f.chaseSec > 5.2 && d > strike * 1.35 && (f.stamina < 30 || (!hungry && !isFierce))) {
+          f.giveUpUid = target.uid; f.giveUpUntil = world.timeSec + 6.5;
+          f.huntTarget = null; f.dashLeft = 0; f.chaseSec = 0;
+        }
         f.dashLeft=Math.max(0,f.dashLeft-dt);
         const dashRange=mode==='duel'?240:(hasTrait(f,'suctionStrike')?160:136);
-        if(!f.dashLeft && d<dashRange && f.stamina>=32 && f.biteCd<=.25 && mode!=='nip' && !isFedSnap){ f.dashLeft=.74;soundEffect('dash',f.x,f.y,size/100);}
+        if(!f.dashLeft && d<dashRange && f.stamina>=32 && f.biteCd<=.25 && mode!=='nip' && !isFedSnap && canStrike(f, target)){ f.dashLeft=.74;soundEffect('dash',f.x,f.y,size/100);}
         const dashing=f.dashLeft>0 && f.stamina>10;
         f.intent=(mode==='grudge'||mode==='mob'||mode==='bodyguard'||mode==='duel')?mode:mode==='nip'?'nip':dashing?'dash':'stalk';
         const lead=dashing?clamp(d/(spd*2.25),.05,.45):0;
@@ -1045,7 +1055,7 @@
           addPopup(f.x,f.y-18,hasTrait(f,'sandSifter')?'🦀 Dọn cát':'♻️ Dọn xác','#38bdf8');
         }
       }else if((mode==='feed'||mode==='steal') && target){
-        f.tx=target.x;f.ty=target.y+(mode==='steal'&&!target.onFloor?12:0);arrive=true;
+        f.tx=target.x;f.ty=target.y+(mode==='steal'&&!target.onFloor?12:0);arrive=false;
         if(mode==='steal' && f.stamina>14){spd*=1.85;staminaRate=-22;}
         const idx=world.pellets.indexOf(target);
         if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);window.wakeFoodNear?.(target.x,target.y,34);rememberSpeciesPlace(f,'food',f.x,f.y);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);grantFishExp(f,target.type==='meat'?16:10);if(mode==='steal'){window.dexEvent?.(f,'steal');}if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
@@ -1159,9 +1169,10 @@
       const climbingOver=dy<-6 && !atFinalGoal;
       const slow=(arrive && atFinalGoal)?Math.min(1,d/42):1;
       let tvx=dx/d*spd*slow,tvy=dy/d*spd*(climbingOver?1.0:0.75)*slow;
+      if (!attacking) { f.huntTarget = null; f.chaseSec = 0; }
       const school=hasTrait(f,'schooling') && ['wander','roam','home','buddy','forage','rally','learnFood'].includes(mode);
       const boids=boidForce(f,school,snapshot,!!(f.split && f.split.until>world.timeSec), duelOpp ? duelOpp.uid : null);
-      const weight=f.inBaitBall?.22:attacking?.12:mode==='raid'?.20:mode==='flee'?.65:mode==='snooze'?.25:mode==='forage'?.55:1;
+      const weight=f.inBaitBall?.22:attacking?.12:(mode==='feed'||mode==='corpse'||mode==='steal')?.16:mode==='raid'?.20:mode==='flee'?.65:mode==='snooze'?.25:mode==='forage'?.55:1;
       tvx+=boids.x*weight;
       tvy+=isCrawler(f) ? (climbingOver ? 0 : Math.max(0, boids.y * 0.15)) : boids.y*weight;
       // Only pull crawlers down to sand/rock when not climbing over an intervening boulder/cave wall
@@ -1175,6 +1186,21 @@
 
       moveFishTerrain(f,(f.vx+env.flowX)*dt,(f.vy+env.flowY)*dt);
 
+      // Anti-stuck watchdog: if actively swimming toward a distant goal >2.6s with almost zero progress, clear nav & free it!
+      if (!f._stuckProbe) f._stuckProbe = { x: f.x, y: f.y, t: world.timeSec };
+      if (world.timeSec - f._stuckProbe.t >= 2.6) {
+        const moved = dist(f.x, f.y, f._stuckProbe.x, f._stuckProbe.y);
+        const wantGoalDist = dist(f.x, f.y, f.tx, f.ty);
+        if (moved < 16 && wantGoalDist > 75 && !['rest','hide','ambush','shell','snooze','wander','shelter'].includes(mode)) {
+          f.nav = null; f.huntTarget = null;
+          if (f.speciesMind) { f.speciesMind.goal = null; f.speciesMind.mode = null; }
+          if (f.everyday) f.everyday.goal = null;
+          f.tx = clamp(f.x + (Math.random() < 0.5 ? -160 : 160), 90, w - 90);
+          f.ty = clamp(isCrawler(f) ? floorY - 2 : f.y - 60, WATER_TOP + 40, floorY - 2);
+        }
+        f._stuckProbe = { x: f.x, y: f.y, t: world.timeSec };
+      }
+
       // Clamp bounds cleanly
       const padX = fishSize(f)*.40;
       if (f.x < padX) { f.x = padX; f.vx = Math.abs(f.vx) + 12; }
@@ -1182,8 +1208,9 @@
       if (f.y < WATER_TOP + 24) { f.y = WATER_TOP + 24; f.vy = Math.abs(f.vy); }
       if (f.y > floorY) { f.y = floorY; f.vy = -Math.abs(f.vy); }
 
-      // Trigger Spine turn animation when changing horizontal direction
-      if (Math.abs(f.vx) > 8) {
+      // Trigger Spine turn animation when changing horizontal direction (with hover anti-jitter!)
+      const turnThresh = (arrive && d < 36) ? 26 : 12;
+      if (Math.abs(f.vx) > turnThresh) {
         const want = f.vx >= 0 ? 1 : -1;
         if (want !== f.facing) playTurn(f, want);
       }

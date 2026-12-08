@@ -231,7 +231,7 @@ function routeFish(f, x, y) {
   let p = first[1] >= 0 ? nodes[first[1]] : null;
   if (!p) {
     const choices = nodes.slice(2).filter(q => lineClear(f.x, f.y, q.x, q.y, r));
-    p = choices.sort((a, b) => dist(a.x, a.y, goal.x, goal.y) - dist(b.x, b.y, goal.x, goal.y))[0] || { x: f.x, y: f.y };
+    p = choices.sort((a, b) => dist(a.x, a.y, goal.x, goal.y) - dist(b.x, b.y, goal.x, goal.y))[0] || goal;
   }
   return f.nav = { ...p, goal, until: world.timeSec + .55 };
 }

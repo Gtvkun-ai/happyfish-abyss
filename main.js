@@ -460,6 +460,8 @@
     { lv: 5, exp: 580, title: 'Huyền Thoại', sizeMul: 1.40, hpMul: 1.92, dmgMul: 1.78, color: '#fde047' },
   ];
   function getEvoTier(lv) { return EVO_TIERS[clamp((lv || 1) - 1, 0, EVO_TIERS.length - 1)]; }
+  function nativeHpMul(gen) { return 1 + Math.min(4, Math.max(0, gen || 0)) * 0.08; }
+  window.nativeHpMul = nativeHpMul;
   function grantFishExp(f, amount, silent = false) {
     if (!f || !amount || amount <= 0) return;
     const mult = window.getEventExpMultiplier ? window.getEventExpMultiplier() : 1;
@@ -472,7 +474,7 @@
       const prevMax = f.maxHp;
       f.level = lv;
       const tier = getEvoTier(lv);
-      f.maxHp = f.p.hp * f.growth * f.genes.sizeGene * tier.hpMul * (f.isBoss ? 1.85 : 1);
+      f.maxHp = f.p.hp * f.growth * f.genes.sizeGene * tier.hpMul * nativeHpMul(f.generation) * (f.isBoss ? 1.85 : 1);
       f.hp = Math.min(f.maxHp, f.hp + Math.max(0, f.maxHp - prevMax) + f.maxHp * 0.35);
       if (!silent) {
         soundEffect('birth', f.x, f.y);
@@ -609,8 +611,8 @@
       turnCooldown: 0,
       growth,
       maxGrowth: p.group === 'predator' ? 1.38 : 1.20,
-      hp: p.hp * growth * genes.sizeGene,
-      maxHp: p.hp * growth * genes.sizeGene,
+      hp: p.hp * growth * genes.sizeGene * nativeHpMul(parent ? Math.max(parent.generation, mate?.generation ?? 0) + 1 : 0),
+      maxHp: p.hp * growth * genes.sizeGene * nativeHpMul(parent ? Math.max(parent.generation, mate?.generation ?? 0) + 1 : 0),
       hunger: 75 + Math.random() * 20, // 100 = full, 0 = starving
       stamina: 100,
       intent: 'wander', huntTarget: null, dashLeft: 0, exhausted: false,
@@ -842,6 +844,7 @@
       f.isFrenzy ? '🔥 Mùa sinh sản' : null,
       f.postSpawn ? '🥀 Kiệt sức hậu sinh sản' : null,
       f.venomTimer > 0 ? '☠️ Trúng độc' : null,
+      f.generation > 0 ? `🏡 Bản địa (+${Math.round((nativeHpMul(f.generation) - 1) * 100)}% HP)` : null,
       f.genes.mutations.length ? '🧬 ' + f.genes.mutations.join(', ') : null,
     ].filter(Boolean).join(' · ') || 'Đang bơi tự do';
 

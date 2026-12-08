@@ -152,6 +152,14 @@ const WORLD_EVENT_DEFS = {
     dur: 24,
     accent: '#34d399',
     msg: 'Cá Voi Gai Vực Sâu băng qua bể rải cơn mưa thịt và kho báu dinh dưỡng!'
+  },
+  rescue_drifter: {
+    title: '🆘 CÁ LẠC BẦY TRÔI DẠT',
+    short: 'Cá Lạc Bầy',
+    kind: 'blessing',
+    dur: 28,
+    accent: '#38bdf8',
+    msg: 'Một sinh vật kiệt sức vừa trôi dạt vào bể! Hãy rải thức ăn gần nó hoặc bấm Trị Nấm / Cấp cứu để thu nhận vào đàn!'
   }
 };
 
@@ -179,6 +187,8 @@ const eventState = {
   lastBossIdx: -1,
   casualties: 0,
   shelterOrder: false,
+  rescueUid: null,
+  rescueSaved: false,
   bundleReady: false,
 };
 world.eventState = eventState;
@@ -299,6 +309,8 @@ function stopActiveEvent(silent = false) {
   eventState.lastAttacker = null;
   eventState.casualties = 0;
   eventState.shelterOrder = false;
+  eventState.rescueUid = null;
+  eventState.rescueSaved = false;
   if (!silent && ended) {
     addLog(`✅ Kết thúc sự kiện <b>${ended.title}</b>.`, 'env');
   }
@@ -354,6 +366,8 @@ function triggerEvent(key, customCaller = null) {
   eventState.lastAttacker = null;
   eventState.casualties = 0;
   eventState.shelterOrder = false;
+  eventState.rescueUid = null;
+  eventState.rescueSaved = false;
 
   const camX = clamp(world.cam.x || world.w * 0.5, 420, world.w - 420);
   const floorY = world.h - SAND_H - 22;
@@ -555,6 +569,33 @@ function triggerEvent(key, customCaller = null) {
     });
     if (a) eventState.actors.push(a);
     soundEffect('birth');
+  } else if (key === 'rescue_drifter') {
+    const allIds = Object.keys(SPECIES).map(Number).filter(id => !SPECIES[id]?.profile?.traits?.includes('spawningFrenzy'));
+    const canPred = (world.dayCount || 1) >= 2;
+    const pool = allIds.filter(id => {
+      const g = SPECIES[id]?.profile?.group;
+      return canPred || g !== 'predator';
+    });
+    const lacksDoc = !world.fishes.some(f => hasTrait(f, 'doctorFish'));
+    const preferred = lacksDoc ? pool.filter(id => SPECIES[id].profile.traits.includes('doctorFish')) : [];
+    const pickPool = preferred.length ? preferred : (pool.length ? pool : allIds);
+    const pickId = pickPool[Math.floor(Math.random() * pickPool.length)];
+    const canSpawn = (world.fishes.length + world.eggs.length < 95);
+    const rx = clamp(camX + (Math.random() < 0.5 ? -380 : 380), 160, world.w - 160);
+    const ry = clamp(WATER_TOP + 220 + Math.random() * 240, WATER_TOP + 90, floorY - 120);
+    const rf = (canSpawn && pickId && typeof spawnFish === 'function')
+      ? spawnFish(pickId, rx, ry, 0.92, false, null, null, false, true)
+      : null;
+    if (rf) {
+      rf.hp = Math.max(8, rf.maxHp * 0.34);
+      rf.hunger = 16;
+      rf.ichTimer = 18;
+      rf.rescueProtectUntil = world.timeSec + 32;
+      eventState.rescueUid = rf.uid;
+      eventState.rescueSaved = false;
+      addPopup(rf.x, rf.y - 36, `🆘 ${rf.p.vi} lạc bầy!`, '#38bdf8');
+    }
+    soundEffect('splash');
   }
 
   const callerTag = customCaller ? ` (${customCaller})` : '';
@@ -577,7 +618,8 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
   rawDmg=window.LivingWorld?.counter(f,rawDmg,opts)??rawDmg;
   let mult = 1;
   const caveProtected = !!(f.hiddenInCave && !opts.bypassCave && !opts.allowWipe);
-  if (f.hiddenInCave) mult *= (opts.caveMult ?? 0.16) * (isRaidEvent() && !opts.allowWipe ? 0.45 : 1);
+  const caveLv = window.FishEconomy?.upgradeLevel?.('cave') || 0;
+  if (f.hiddenInCave) mult *= (opts.caveMult ?? 0.16) * (isRaidEvent() && !opts.allowWipe ? 0.45 : 1) * (1 - caveLv * 0.12);
   if (f.intent === 'shell') mult *= 0.32;
   if (hasTrait(f, 'armored')) mult *= 0.65;
   if (!hasTrait(f, 'bossTaunt') && world.fishes.some(t => t !== f && hasTrait(t, 'bossTaunt') && Math.hypot(t.x - f.x, t.y - f.y) < 170)) {
@@ -1154,6 +1196,27 @@ function updateEvents(dt) {
   } else if (key === 'golden_rush') {
     for (const f of world.fishes) {
       if (f.ownerName) window.grantFishExp?.(f, 2.2 * dt);
+    }
+  } else if (key === 'rescue_drifter' && !eventState.rescueSaved) {
+    const rf = world.fishes.find(f => f.uid === eventState.rescueUid);
+    if (!rf) {
+      addLog('💔 Sinh vật lạc bầy không qua khỏi giữa đại dương.', 'env');
+      stopActiveEvent(true);
+      return;
+    }
+    rf.rescueProtectUntil = world.timeSec + 2;
+    if (rf.hunger >= 44 || (rf.hp >= rf.maxHp * 0.62 && rf.ichTimer <= 0)) {
+      eventState.rescueSaved = true;
+      rf.ichTimer = 0;
+      rf.hp = Math.max(rf.hp, rf.maxHp * 0.80);
+      rf.hunger = Math.max(rf.hunger, 65);
+      rf.rescueProtectUntil = 0;
+      if (window.FishEconomy?.active()) FishEconomy.credit(100, 'Cứu cá lạc bầy');
+      addPopup(rf.x, rf.y - 38, `🤝 CỨU THÀNH CÔNG: ${rf.p.vi}!`, '#6ee7b7');
+      addLog(`🤝 <b>Cứu hộ thành công!</b> <b>${rf.p.vi}</b> đã hồi sức và chính thức nhập đàn (+100 xu)!`, 'birth');
+      soundEffect('birth', rf.x, rf.y);
+      stopActiveEvent(true);
+      return;
     }
   }
 
@@ -1775,7 +1838,17 @@ function updateEvents(dt) {
   }
 
   if (eventState.timer <= 0) {
-    if (isRaidEvent(key) && eventState.actors[0]) {
+    if (key === 'rescue_drifter' && !eventState.rescueSaved) {
+      const rf = world.fishes.find(f => f.uid === eventState.rescueUid);
+      if (rf) {
+        const idx = world.fishes.indexOf(rf);
+        if (idx >= 0) world.fishes.splice(idx, 1);
+        for (const c of world.caves) if (c.ownerUid === rf.uid) c.ownerUid = null;
+        if (world.selectedUid === rf.uid) world.selectedUid = null;
+        if (world.cam.followUid === rf.uid) world.cam.followUid = null;
+        addLog(`🌊 <b>${rf.p.vi}</b> lạc bầy đã trôi dạt đi mất vì chưa kịp hồi sức.`, 'env');
+      }
+    } else if (isRaidEvent(key) && eventState.actors[0]) {
       applyBossEscapeConsequence(key, eventState.actors[0]);
     } else if (WORLD_EVENT_DEFS[key]?.kind === 'disaster') {
       const casMsg = eventState.casualties > 0 ? ` (${eventState.casualties} cá tử nạn)` : '';
@@ -2036,6 +2109,19 @@ function renderEventsFront(ctx) {
       ctx.save();
       ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
       ctx.beginPath(); ctx.arc(f.x, f.y - 16, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    if (key === 'rescue_drifter' && f.uid === eventState.rescueUid) {
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.arc(f.x, f.y, 32 + Math.sin(eventState.elapsed * 7) * 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`🆘 CỨU CÁ LẠC! (${Math.max(0, Math.ceil(eventState.timer))}s)`, f.x, f.y - 38);
       ctx.restore();
     }
   }

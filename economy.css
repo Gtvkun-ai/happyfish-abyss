@@ -45,6 +45,12 @@
 .eco-status-btns button:hover:not(:disabled){filter:brightness(1.12)}
 .eco-status #ecoShelter.is-active{border-color:#38bdf8;background:linear-gradient(180deg,#0e6991,#0b4663);color:#e0f7ff;box-shadow:0 0 0 1px rgba(56,189,248,.35)}
 .eco-status #ecoSupport{border-color:#f4c44e;background:linear-gradient(180deg,#6e4e18,#49320c);color:#ffebb0}
+.eco-status #ecoRescueAid{border-color:#34d399;background:linear-gradient(180deg,#11664d,#0b4232);color:#d1fae5}
+.eco-upgrades{display:grid;gap:7px;margin:10px 0 12px}
+.eco-upg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.72);border:1.5px solid #8fd2ea;color:#14364b}
+.eco-upg-row>div{display:grid;gap:2px;min-width:0}
+.eco-upg-row b{font-size:12.5px;color:#0e3d59}
+.eco-upg-row small{font-size:11px;line-height:1.35;color:#356078}
 .eco-cost{color:#ffe074;font-size:10px;margin-left:auto;white-space:nowrap}
 
 /* Happy Fish Original Dialog Skin (CommonDialog_bg + 3D glossy buttons) */

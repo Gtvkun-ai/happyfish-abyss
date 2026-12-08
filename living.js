@@ -15,9 +15,10 @@
  boss_judge:{name:'Cân Linh Hồn',tip:'Cá Lv.4–5 bị phán xét nặng hơn. Nhiều chiến binh cấp thấp và ngắt chiêu có lợi.'},
  boss_naga:{name:'Độc Thủy',tip:'Nước bẩn làm độc mạnh hơn; cá giải độc và bác sĩ gần đó giảm sát thương.'},
  boss_witch:{name:'Lời Nguyền',tip:'Đội hình chỉ có một nhóm chiến đấu bị giảm sát thương. Phối hợp chiến binh + săn mồi.'},
- boss_dragon_rider:{name:'Thiêu Ổ',tip:'Trứng mất máu theo nhịp lửa. Cá giữ ổ và cộng sinh gần trứng bảo vệ chúng.'},
+ boss_dragon_rider:{name:'Thiêu Ổ',tip:'Trứng mất máu theo nhịp lửa. Cá giữ ổ và Lồng ấp bảo vệ chúng.'},
  mushroom_plague:{name:'Bào Tử',tip:'Bể đông vượt tải sinh học dễ nhiễm độc. Cá ăn rong, chích tê và miễn dịch mạnh diệt nấm tốt.'},
- treasure_mimic:{name:'Giáp Kho Báu',tip:'Cá giáp và chiến binh gây thêm sát thương lên rương.'}
+ treasure_mimic:{name:'Giáp Kho Báu',tip:'Cá giáp và chiến binh gây thêm sát thương lên rương.'},
+ rescue_drifter:{name:'Cá Lạc Bầy',tip:'Rải thức ăn gần cá lạc hoặc dùng Trị Nấm / Cấp cứu để thu nhận vào đàn (+100 xu)!'}
  };
  const map=()=>maps[world.bgId]||maps['601051'];
  const dist2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -62,11 +63,11 @@
   if(k==='treasure_mimic'&&(hasTrait(f,'armored')||f.p.group==='fighter'))m*=1.2;
   return d*m*(1+Math.min(.10,(mind(f).raidSurvived||0)*.02));
  }
- function raidTick(){if(!active()||eventState.active!=='boss_dragon_rider')return;const a=eventState.actors[0];if(!a||a.hp<=0)return;if(!Number.isFinite(a.nextNestFire))a.nextNestFire=eventState.elapsed+9;if(eventState.elapsed<a.nextNestFire)return;a.nextNestFire=eventState.elapsed+9;let hit=0;for(const e of world.eggs){const defended=world.fishes.some(f=>dist2(e,f)<190&&(hasTrait(f,'nurseryAura')||speciesEggCare(f)&&[e.parent.uid,e.mate.uid].includes(f.uid)));e.health-=defended?7:26;hit++;}if(hit)addLog('🔥 Lửa Hắc Long quét '+hit+' trứng. Cá giữ ổ giảm thiệt hại.','kill');}
+ function raidTick(){if(!active()||eventState.active!=='boss_dragon_rider')return;const a=eventState.actors[0];if(!a||a.hp<=0)return;if(!Number.isFinite(a.nextNestFire))a.nextNestFire=eventState.elapsed+9;if(eventState.elapsed<a.nextNestFire)return;a.nextNestFire=eventState.elapsed+9;const nestProtect=1-(window.FishEconomy?.upgradeLevel?.('nest')||0)*.25;let hit=0;for(const e of world.eggs){const defended=world.fishes.some(f=>dist2(e,f)<190&&(hasTrait(f,'nurseryAura')||speciesEggCare(f)&&[e.parent.uid,e.mate.uid].includes(f.uid)));e.health-=(defended?7:26)*nestProtect;hit++;}if(hit)addLog('🔥 Lửa Hắc Long quét '+hit+' trứng. Cá giữ ổ & Lồng ấp giảm thiệt hại.','kill');}
  function formation(f,a,ang,r,windup){if(!active())return {ang,r};const k=eventState.active;const experienced=Math.min(6,mind(f).raidSurvived||0);if(windup){r+=experienced*14+(1-(f.genes.courageGene??.5))*45;if(k==='boss_kraken')r+=65;}else if(k==='boss_kraken'&&f.biteCd>.15){ang=f.uid*2.399963+world.timeSec*.08;r+=50;}return {ang,r};}
  function survived(){if(active())for(const f of world.fishes){const s=mind(f);s.raidSurvived=(s.raidSurvived||0)+1;}}
  function info(f){if(!active())return '';const s=mind(f),best=Object.keys(s.trust).sort((a,b)=>s.trust[b]-s.trust[a])[0],r=Object.keys(s.rivals).sort((a,b)=>s.rivals[b]-s.rivals[a])[0];return `Dũng cảm ${Math.round((f.genes.courageGene??.5)*100)}% · Qua Raid ${s.raidSurvived||0} · Mất bạn/dòng ${s.losses||0}${best&&s.trust[best]>=35?' · Tin #'+Number(best)+' ('+Math.round(s.trust[best])+'%)':''}${r?' · Thù #'+Number(r):''}${s.leader?' · '+(s.leader===f.uid?'Đầu đàn':'Theo #'+s.leader):''}`;}
- function ui(nextEvent){if(!active())return;const k=eventState.active||nextEvent,rule=raids[k];const hint=document.getElementById('ecoRaidHint');if(hint)hint.textContent=rule?rule.name+' · '+rule.tip:'';const b=document.getElementById('ecoBiome');if(b)b.textContent=map().name+' · '+map().tip;}
+ function ui(nextEvent){if(!active())return;const cd=Math.ceil(world.disaster?.cooldown||0);const k=eventState.active||(cd<=35?nextEvent:null);const rule=k?raids[k]:null;const hint=document.getElementById('ecoRaidHint');if(hint)hint.textContent=rule?(rule.name+' · '+rule.tip):'Giữ nước sạch, gây giống qua Tiệm Mira & nâng cấp bể khi đủ xu.';const b=document.getElementById('ecoBiome');if(b)b.textContent=map().name+' · '+map().tip;}
  function aura(ctx){if(!active()||!world.showAtmosphere)return;ctx.save();ctx.lineWidth=1.8;for(const f of world.fishes){if(f.onDryRock||f.hiddenInCave)continue;let color=null,r=0;if(hasTrait(f,'bossTaunt')&&window.isRaidEvent?.()){color='#f8d58a';r=170;}else if(hasTrait(f,'clearSight')&&window.isRaidEvent?.()){color='#91daff';r=190;}else if((hasTrait(f,'stingAura')&&f.p.group==='support')||hasTrait(f,'doctorFish')){color='#80f3b4';r=190;}else if(hasTrait(f,'nurseryAura')){color='#b6edcc';r=120;}if(!color)continue;ctx.globalAlpha=.13+.05*Math.sin(world.timeSec*2+f.uid);ctx.strokeStyle=color;ctx.beginPath();ctx.ellipse(f.x,f.y,r,r*.7,0,0,Math.PI*2);ctx.stroke();}ctx.restore();}
  window.LivingWorld={map,raids,scan,hurt,lost,choices,counter,attack,raidTick,formation,survived,info,ui,aura,mind,active,reset:()=>{next=0;lastTime=-1;raidCache.clear();groups=0;}};
 })();

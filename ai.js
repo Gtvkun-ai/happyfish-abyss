@@ -99,7 +99,8 @@
     const tempPenalty = Math.max(0, world.temp - 22) * 0.10;
     const bloomNightDrain = (dis.active === 'algalBloom' && !isDay) ? 2.8 * bloomSuppress : 0;
     const heatDrain = dis.active === 'heatwave' ? 0.65 : 0;
-    const o2Prod = (world.bgId==='601120'?.75:0) + (world.bubbler ? 2.65 : 1.05) + (isDay ? kelpTotal * 0.28 * sky.light + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.04);
+    const filterLv = window.FishEconomy?.upgradeLevel?.('filter') || 0;
+    const o2Prod = (world.bgId==='601120'?.75:0) + filterLv * 0.35 + (world.bubbler ? 2.65 : 1.05) + (isDay ? kelpTotal * 0.28 * sky.light + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.04);
     const o2Cons = bioMass * (0.095 + tempPenalty * 0.07) + bloomNightDrain + heatDrain;
     world.o2 = Math.max(5, Math.min(100, world.o2 + (o2Prod - o2Cons + sky.o2) * dt));
 
@@ -113,7 +114,7 @@
     const gobyCount = world.fishes.filter(x => hasTrait(x, 'algaeCleaner')).length;
     const bioClean = (world.biofilter / 100) * 0.45;
     const crewClean = snailCount * 0.12 + shrimpCount * 0.08 + crabCount * 0.24 + gobyCount * 0.13 + algaeEaters * 0.08;
-    const kelpClean = kelpTotal * 0.12 + bioClean + crewClean;
+    const kelpClean = kelpTotal * 0.12 + bioClean + crewClean + filterLv * 0.16;
     const pelletRotLoad = Math.min(18, rottingPellets) * 0.065;
     world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + pelletRotLoad - kelpClean * (window.LivingWorld?.active()?LivingWorld.map().clean:1)) * dt));
 
@@ -430,14 +431,18 @@
     }
     return best || { x: f.x + Math.cos(baseAng) * 150, y: f.y + Math.sin(baseAng) * 120 };
   }
+  function caveCap(c) {
+    return c.maxRadius === Infinity ? Infinity : c.maxRadius + (window.FishEconomy?.upgradeLevel?.('cave') || 0) * 6;
+  }
   function shelter(f, floorY, caveOnly=false) {
-    const spots = world.caves.filter(c=>fishRadius(f)<=c.maxRadius && !blocked(c.x,c.y,fishRadius(f))).map(c=>({x:c.x,y:c.y,r:c.r*.75,kind:'cave',owner:c.ownerUid}));
+    const spots = world.caves.filter(c=>fishRadius(f)<=caveCap(c) && !blocked(c.x,c.y,fishRadius(f))).map(c=>({x:c.x,y:c.y,r:c.r*.75,kind:'cave',owner:c.ownerUid}));
     if (!caveOnly) for (const k of world.kelps) if(k.hp>25 && !blocked(k.x,k.y-kelpHeight(k)*.35,fishRadius(f))) spots.push({x:k.x,y:k.y-kelpHeight(k)*.35,r:35,kind:'kelp'});
     return closest(spots,p=>dist(f.x,f.y,p.x,p.y)+(p.owner && p.owner!==f.uid?120:0)+world.fishes.reduce((risk,o)=>risk+(o!==f && hunter(o) && fishSize(o)>fishSize(f)*1.1 && dist(p.x,p.y,o.x,o.y)<100?100:0),0));
   }
   function growFish(f, amount) {
     const prev=f.maxHp; f.growth=Math.min(f.maxGrowth,f.growth+amount);
-    f.maxHp=f.p.hp*f.growth*f.genes.sizeGene*getEvoTier(f.level).hpMul*(f.isBoss?1.25:1); f.hp=Math.min(f.maxHp,f.hp+Math.max(0,f.maxHp-prev));
+    const nat = window.nativeHpMul ? window.nativeHpMul(f.generation) : 1;
+    f.maxHp=f.p.hp*f.growth*f.genes.sizeGene*getEvoTier(f.level).hpMul*nat*(f.isBoss?1.25:1); f.hp=Math.min(f.maxHp,f.hp+Math.max(0,f.maxHp-prev));
   }
   // Boids: separation, alignment and cohesion in velocity space, plus all-species local separation.
   function boidForce(f, school, snapshot, splitActive, ignoreUid = null) {
@@ -501,17 +506,18 @@
         f.stamina = Math.max(0, f.stamina - 18 * dt);
       }
 
+      const natImmune = 1 + Math.min(0.28, (f.generation || 0) * 0.07);
       // Venom DoT
       if (f.venomTimer > 0) {
         f.venomTimer -= dt;
-        f.hp -= (7.5 / f.genes.immuneGene) * dt;
+        f.hp -= (7.5 / (f.genes.immuneGene * natImmune)) * dt;
         if (Math.random() < dt * 3) addPopup(f.x, f.y - 22, '☠️', '#a3e635');
       }
 
       // White Spot (Ich) Disease & Contagion on proximity
       if (f.ichTimer > 0) {
-        f.ichTimer -= dt * f.genes.immuneGene;
-        f.hp -= (2.1 / f.genes.immuneGene) * dt;
+        f.ichTimer -= dt * f.genes.immuneGene * natImmune;
+        f.hp -= (2.1 / (f.genes.immuneGene * natImmune)) * dt;
         for (const other of world.fishes) {
           if (other !== f && other.ichTimer <= 0 && !other.onDryRock && !hasTrait(other, 'doctorFish') && dist(f.x, f.y, other.x, other.y) < 34) {
             if (Math.random() < (dt * 1.1) / other.genes.immuneGene) {
@@ -631,7 +637,7 @@
       // Habitat and sensory model. Grazed kelp loses effective cover immediately.
       f.hiddenInKelp = world.kelps.some(k=>k.hp>25 && Math.abs(f.x-k.x)<(k.width||100)*.40 && f.y>k.y-kelpHeight(k)*.9 && f.y<k.y+18)
         && (hasTrait(f,'plantStealth') || f.p.group==='prey' || oldIntent==='rest' || oldIntent==='ambush');
-      f.hiddenInCave = world.caves.some(c=>dist(f.x,f.y,c.x,c.y)<c.r*(oldIntent==='shelter'?.92:.82) && fishRadius(f)<=c.maxRadius) && ['hide','rest','wander','ambush','cool','shelter'].includes(oldIntent);
+      f.hiddenInCave = world.caves.some(c=>dist(f.x,f.y,c.x,c.y)<c.r*(oldIntent==='shelter'?.92:.82) && fishRadius(f)<=caveCap(c)) && ['hide','rest','wander','ambush','cool','shelter'].includes(oldIntent);
       f.inBaitBall = false;
       let sight = hasTrait(f,'blindSonar') ? (isNight?340:115) : 265;
       if(isNight && !hasTrait(f,'blindSonar') && !hasTrait(f,'nocturnal')) sight*=.56;
@@ -832,7 +838,7 @@
         (!hasTrait(o,'doctorFish') || hungry) &&
         (!hasTrait(f,'surfaceDash') || hungry || bloodMoon || o.y<WATER_TOP+300) &&
         (!hasTrait(f,'caveAmbush') || f.homeCaveIdx<0 || !world.caves[f.homeCaveIdx] || hungry || dist(o.x,o.y,world.caves[f.homeCaveIdx].x,floorY)<280) &&
-        !knowsPoison(f,o) && canSee(f,o);
+        !(o.rescueProtectUntil > world.timeSec) && !knowsPoison(f,o) && canSee(f,o);
       if(wantsHunt && !f.exhausted && (!hasTrait(f,'blindSonar') || isNight)){
         const held=others.find(o=>o.uid===f.huntTarget && huntable(o));
         const prey=held || closest(others.filter(huntable),o=>dTo(o)+(o.hp/o.maxHp)*22);
@@ -947,8 +953,9 @@
         const shelBurst = mode === 'shelter' && f.burstTimer > 0 && f.stamina > 8;
         spd*=shelBurst ? 1.98 : (mode==='shelter'?1.30:(mode==='hide'?.70:(f.exhausted?.50:.72)));
         staminaRate=shelBurst ? -32 : (mode==='shelter'?14:24);
+        const caveLv = window.FishEconomy?.upgradeLevel?.('cave') || 0;
         if(target && dTo(target)<(target.r||48) && f.hunger>22 && env.o2>30 && world.nh3<50 && f.venomTimer<=0 && f.ichTimer<=0){
-          f.hp=Math.min(f.maxHp,f.hp+3.4*dt);f.hunger=Math.max(0,f.hunger-.38*dt);
+          f.hp=Math.min(f.maxHp,f.hp+(3.4+caveLv*2.2)*dt);f.hunger=Math.max(0,f.hunger-.38*dt);
         }
       }else if(mode==='flee' && target){
         f.panicTimer=1.6; f.intent='flee';if(oldIntent!=='flee'&&oldIntent!=='baitball')soundEffect('flee',f.x,f.y,fishSize(f)/100);

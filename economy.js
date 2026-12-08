@@ -143,7 +143,7 @@
     const set = new Set();
     for (const list of bySpecies.values()) {
       if (list.length <= 1) continue;
-      list.sort((a, b) => (b.level || 1) - (a.level || 1) || (b.kills || 0) - (a.kills || 0) || (b.hp || 0) - (a.hp || 0));
+      list.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || (b.genes.colorLabel ? 1 : 0) - (a.genes.colorLabel ? 1 : 0) || (b.level || 1) - (a.level || 1) || (b.kills || 0) - (a.kills || 0) || (b.hp || 0) - (a.hp || 0));
       const keep = new Set();
       let mCnt = 0, fCnt = 0;
       for (const f of list) {
@@ -153,7 +153,7 @@
       if (!keep.size) keep.add(list[0].uid);
       for (const f of list) {
         if (keep.has(f.uid)) continue;
-        if (!f.favorite && f.kills < 2 && (f.level || 1) < 3 && !f.genes.colorLabel) set.add(f.uid);
+        if (!f.favorite && f.kills < 2 && (f.level || 1) < 3) set.add(f.uid);
       }
     }
     return set;
@@ -195,7 +195,7 @@
     }).filter(Boolean).sort((a, b) => b.price - a.price);
     const trTotalQty = trEntries.reduce((s, x) => s + x.qty, 0);
     const trTotalVal = trEntries.reduce((s, x) => s + x.qty * x.price, 0);
-    const key = JSON.stringify([sellFilter, sellSort, keepPairs, locked, account.cash, trEntries.map(x => [x.id, x.qty]), all.map(f => [f.uid, Math.round(f.hp), f.level, !!f.favorite, f.name, sellPrice(f)])]);
+    const key = JSON.stringify([sellFilter, sellSort, keepPairs, locked, account.cash, trEntries.map(x => [x.id, x.qty]), all.map(f => [f.uid, Math.round((f.hp / Math.max(1, f.maxHp)) * 10), f.level, !!f.favorite, f.name, sellPrice(f)])]);
     if (!force && lastSellKey === key) return;
     lastSellKey = key;
     const totalVal = all.reduce((s, f) => s + sellPrice(f), 0);
@@ -253,6 +253,7 @@
         </div>
       </div>
     </section>`;
+    const prevScroll = dlg.scrollTop || 0;
     body.innerHTML = `
       ${trHtml}
       <div class="hf-sell-summary">
@@ -278,6 +279,7 @@
         </div>
       </div>
       <div class="hf-sell-grid">${cards}</div>`;
+    if (prevScroll > 0) dlg.scrollTop = prevScroll;
   }
   function openSell() {
     if (!active() || !ready) return;

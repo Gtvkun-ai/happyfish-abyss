@@ -691,20 +691,21 @@
       if(f.wounded){const rf=getRefuge(); if(rf) offer('rest',hungry?88:145,rf);}
       if(f.exhausted){const rf=getRefuge(); offer('rest',hungry?82:112,rf);}
       if(hasTrait(f,'blindSonar') && !isNight) offer('hide',hungry?85:150,shelter(f,floorY,true));
-      // 1. Collective Disaster Shelter: fish huddle inside caves & kelp thickets during deadly storms!
+      // 1. Collective Disaster Shelter: fish huddle inside caves & kelp thickets during deadly storms & Bosses!
       const evAct = world.eventState?.active;
-      const stormDanger = (evAct === 'lightning_storm' || evAct === 'whirlpool' || evAct === 'volcano_eruption' || (evAct === 'deep_freeze' && !hasTrait(f, 'coldLover')) || (evAct === 'boss_shark' && (f.p.group === 'prey' || f.p.group === 'support')));
+      const bossThreat = (evAct === 'boss_shark' || evAct === 'boss_kraken' || evAct === 'boss_angler' || (evAct === 'treasure_mimic' && world.eventState?.actors?.[0]?.chestPhase === 'mimic'));
+      const stormDanger = (evAct === 'lightning_storm' || evAct === 'whirlpool' || evAct === 'volcano_eruption' || (evAct === 'deep_freeze' && !hasTrait(f, 'coldLover')) || (bossThreat && (f.p.group === 'prey' || f.p.group === 'support' || hpRatio < 0.42)));
       if (stormDanger && !hungry && !isCrawler(f) && !f.isBoss) {
         const safeSpot = getRefuge() || (evAct === 'whirlpool' && world.eventState.whirlpool
           ? nearestFree(f.x + Math.sign(f.x - world.eventState.whirlpool.x || 1) * 320, floorY - 60, fishRadius(f))
           : null);
         if (safeSpot) {
-          const shelScore = (f.p.group === 'prey' || f.p.group === 'support' || hpRatio < 0.65) ? 124 : (evAct === 'deep_freeze' || evAct === 'lightning_storm' ? 92 : 68);
+          const shelScore = (f.p.group === 'prey' || f.p.group === 'support' || hpRatio < 0.65) ? 128 : (evAct === 'deep_freeze' || evAct === 'lightning_storm' ? 92 : 68);
           offer('shelter', shelScore, safeSpot);
         }
       }
       // 1b. Native Boss / Mimic Raid Allied AI: smooth swooping & lunging without fighting events.js!
-      if (window.isRaidEvent?.() && world.eventState?.actors?.[0] && !f.onDryRock && !f.exhausted && hpRatio > 0.26) {
+      if (window.isRaidEvent?.() && world.eventState?.actors?.[0] && !f.onDryRock && !f.exhausted && hpRatio > 0.30) {
         const bossActor = world.eventState.actors[0];
         const canJoinRaid = (bossActor.kind === 'mimic' && !isCrawler(f)) || (!isCrawler(f) && (f.p.group === 'predator' || f.p.group === 'fighter' || f.ownerName));
         if (canJoinRaid) offer('raid', 152, bossActor);
@@ -856,6 +857,8 @@
           const curedIch=target.ichTimer>0;window.dexEvent?.(f,'heal');if(curedIch)window.dexEvent?.(f,'cure');
           if(curedIch)target.ichTimer=0;
           if(target.venomTimer>0)target.venomTimer*=.4;
+          if(target.eventBleed>0)target.eventBleed=0;
+          if(target.inkBlind>0)target.inkBlind=0;
           target.hp=Math.min(target.maxHp,target.hp+20);
           f.hunger=Math.min(100,f.hunger+20);
           grantFishExp(f, 18);

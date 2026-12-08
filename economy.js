@@ -472,7 +472,20 @@
   function download(){if(!active()||!ready)return;const url=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='happyfish-tank.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   async function upload(file){if(!file||!active()||!ready)return;try{if(file.size>4e6)throw Error('File quá lớn');const s=validate(decode(await file.text()));if(!confirm('Nhập bể này sẽ thay thế bể hiện tại. Tiếp tục?'))return;const backup=decode(snapshot());try{restore(s);}catch(e){restore(backup);throw e;}saveBlocked=false;save();buildDock();refresh();notice('Đã nhập bể');}catch(e){reject('Không nhập được: '+e.message);}finally{if(el('ecoFile'))el('ecoFile').value='';}}
   function manualSave(){if(saveBlocked&&confirm('Save cũ không đọc được. Ghi đè bằng bể hiện tại? Hành động này không hoàn tác.'))saveBlocked=false;if(save())notice('Đã lưu bể');else reject('Không thể lưu. Hãy xuất JSON.');}
+  function resetGame(skipConfirm=false){
+    if(!active()||!ready)return false;
+    if(!skipConfirm&&typeof confirm==='function'&&!confirm('Xóa toàn bộ bể sinh tồn hiện tại (xu, cá, nâng cấp, nợ, Đền Hồi Sinh) và bắt đầu lại Ngày 1 với 1.500 xu?'))return false;
+    saveBlocked=false;
+    try{localStorage.removeItem(KEY);}catch{}
+    startNew();
+    el('ecoPanel')?.close?.();
+    const m=el('moreTools');if(m)m.open=false;
+    statusUntil=Math.max(statusUntil,performance.now()+5000);
+    buildDock();updateSidebarUI();refresh();save();
+    notice('🔄 Đã tạo lại bể sinh tồn mới!');
+    return true;
+  }
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>5000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,download,upload,notice,refresh,account:()=>({...account}),snapshot};
+  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),snapshot};
 })();

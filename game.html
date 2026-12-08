@@ -165,8 +165,8 @@
   .sidebar-mobile-close { display: none; }
 
 </style>
-<link rel="stylesheet" href="aquarium-ui.css?v=20261208o">
-<link rel="stylesheet" href="abyssdex.css?v=20261208o">
+<link rel="stylesheet" href="aquarium-ui.css?v=20261208p">
+<link rel="stylesheet" href="abyssdex.css?v=20261208p">
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
@@ -244,7 +244,7 @@
       </div>
 </div>
             <div class="menu-title">Bể &amp; kịch bản</div>
-            <div class="menu-grid"><select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;font-weight:600;cursor:pointer;"></select><button data-sandbox="1" onclick="loadBalancedPreset()" style="border-color:#10b981">🌿 Bể Cân Bằng</button><button data-sandbox="1" onclick="loadChaosPreset()" style="border-color:#f43f5e">⚔️ Hỗn Chiến</button><button data-sandbox="1" onclick="triggerNextDisaster()" style="border-color:#f59e0b" title="Kích hoạt ngay 1 sự kiện ngẫu nhiên">⚡ Event Ngẫu Nhiên</button><button data-sandbox="1" onclick="FishEconomy.openSoulAltar()" style="border-color:#c084fc;color:#e9d5ff" title="Mở Đền Hồi Sinh cá ưa thích (Sandbox miễn phí)">🔮 Đền Hồi Sinh</button><button data-sandbox="1" onclick="clearTank()" class="danger">🧹 Xoá Bể</button></div>
+            <div class="menu-grid"><select id="bgSelect" title="Đổi nền bể cá" onchange="setBgTheme(this.value)" style="background:#13253e;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:7px;font-weight:600;cursor:pointer;"></select><button data-sandbox="1" onclick="loadBalancedPreset()" style="border-color:#10b981">🌿 Bể Cân Bằng</button><button data-sandbox="1" onclick="loadChaosPreset()" style="border-color:#f43f5e">⚔️ Hỗn Chiến</button><button data-sandbox="1" onclick="triggerNextDisaster()" style="border-color:#f59e0b" title="Kích hoạt ngay 1 sự kiện ngẫu nhiên">⚡ Event Ngẫu Nhiên</button><button data-sandbox="1" onclick="FishEconomy.openSoulAltar()" style="border-color:#c084fc;color:#e9d5ff" title="Mở Đền Hồi Sinh cá ưa thích (Sandbox miễn phí)">🔮 Đền Hồi Sinh</button><button data-sandbox="1" onclick="clearTank()" class="danger">🧹 Xoá Bể</button><button class="eco-only danger" onclick="FishEconomy.resetGame()" title="Xóa save sinh tồn và chơi lại từ Ngày 1">🔄 Reset Sinh Tồn</button></div>
             <div class="menu-title sandbox-only">🌟 Sự kiện &amp; Đại hoạ (18 Event)</div>
             <div class="menu-grid sandbox-only">
               <button onclick="triggerEvent('boss_kraken')" style="border-color:#f43f5e;color:#fda4af">🐙 Boss Kraken</button>
@@ -435,7 +435,7 @@
   </div>
 </div>
 
-<dialog id="ecoPanel" class="eco-panel hf-dialog" aria-labelledby="ecoTitle"><header><h2><img class="hf-title-ico" src="ui/hf/crown.png" alt=""><span id="ecoTitle">Tài chính &amp; Nâng cấp Bể</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="ecoStats"></p><p id="ecoBiome" class="lw-biome"></p><div id="ecoUpgrades" class="eco-upgrades"></div><div id="ecoSoulAltar" class="eco-soul-altar"></div><p>Sinh tồn: Chỉ Tiệm Mira bán cá giống theo ngày (đổi lúc 00:00 &amp; 12:00). Tự gây giống trong bể để nhân đàn — cá sinh tại bể (F1+) nhận buff HP bản địa &amp; kháng bệnh cao hơn.</p><p>Chi phí: cám 5 · thịt 12 · thay nước 25 · thuốc 35 · rong 65 · mưa bọ 20 · đổi map 100 · sục O₂ 8 xu/30s mô phỏng.</p><div class="eco-actions"><button class="hf-btn hf-btn-green" onclick="FishEconomy.openSell()">Bán cá trong bể</button><button class="hf-btn hf-btn-blue" onclick="FishEconomy.manualSave()">Lưu ngay</button><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.download()">Xuất bể JSON</button><button class="hf-btn" onclick="document.getElementById('ecoFile').click()">Nhập bể JSON</button><input id="ecoFile" type="file" accept=".json,application/json" hidden onchange="FishEconomy.upload(this.files[0])"><button class="hf-btn" onclick="FishEconomy.save();window.open(location.href.split('?')[0]+'?mode=sandbox','_blank')">Mở Sandbox tự do</button></div><small>Sandbox và LIVE không ghi đè save kinh tế. Đóng trang không làm cá già hoặc đói.</small></dialog>
+<dialog id="ecoPanel" class="eco-panel hf-dialog" aria-labelledby="ecoTitle"><header><h2><img class="hf-title-ico" src="ui/hf/crown.png" alt=""><span id="ecoTitle">Tài chính &amp; Nâng cấp Bể</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="ecoStats"></p><p id="ecoBiome" class="lw-biome"></p><div id="ecoUpgrades" class="eco-upgrades"></div><div id="ecoSoulAltar" class="eco-soul-altar"></div><p>Sinh tồn: Chỉ Tiệm Mira bán cá giống theo ngày (đổi lúc 00:00 &amp; 12:00). Tự gây giống trong bể để nhân đàn — cá sinh tại bể (F1+) nhận buff HP bản địa &amp; kháng bệnh cao hơn.</p><p>Chi phí: cám 5 · thịt 12 · thay nước 25 · thuốc 35 · rong 65 · mưa bọ 20 · đổi map 100 · sục O₂ 8 xu/30s mô phỏng.</p><div class="eco-actions"><button class="hf-btn hf-btn-green" onclick="FishEconomy.openSell()">Bán cá trong bể</button><button class="hf-btn hf-btn-blue" onclick="FishEconomy.manualSave()">Lưu ngay</button><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.download()">Xuất bể JSON</button><button class="hf-btn" onclick="document.getElementById('ecoFile').click()">Nhập bể JSON</button><input id="ecoFile" type="file" accept=".json,application/json" hidden onchange="FishEconomy.upload(this.files[0])"><button class="hf-btn" onclick="FishEconomy.save();window.open(location.href.split('?')[0]+'?mode=sandbox','_blank')">Mở Sandbox tự do</button><button class="hf-btn hf-btn-red" onclick="FishEconomy.resetGame()">🔄 Reset Sinh Tồn</button></div><small>Sandbox và LIVE không ghi đè save kinh tế. Đóng trang không làm cá già hoặc đói.</small></dialog>
 <dialog id="abyssDex" aria-labelledby="dexTitle">
   <div class="dex-shell">
     <header class="dex-head"><div><div class="dex-kicker">SỔ TAY NHÀ THÁM HIỂM</div><h2 id="dexTitle">AbyssDex</h2><small>Bách khoa sinh vật sống · Ấn bản thực địa</small></div><button class="dex-close" type="button" onclick="closeAbyssDex()" aria-label="Đóng sổ">×</button></header>
@@ -451,32 +451,32 @@
 <dialog id="tideLoan" class="eco-panel tide-panel tide-noir hf-dialog" aria-labelledby="tideLoanTitle"><header><h2><img class="hf-title-ico" src="ui/hf/cash.png" alt=""><span id="tideLoanTitle">Noir · Chủ nợ vực sâu</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="tide-character"><img src="npc/noir.png" alt="Chân dung Noir"><div><b>Noir</b><small>Quỹ ngầm · Tiền xu trong game</small></div></div><div id="tideLoanBody"></div><p class="tide-warning">Lãi 25% gốc/ngày (không lãi kép), nợ tối đa 3 lần gốc. Hạn sau 2 ngày, thu nợ lúc quá hạn: giữ lại tối đa 100 xu cho bạn và tịch thu tối đa một cá/ngày nếu còn nợ. Không thu giữa Raid. Không có giao dịch tiền thật.</p></dialog>
 <dialog id="fishRenameModal" class="eco-panel hf-dialog hf-rename-dialog" aria-labelledby="renameTitle"><header><h2><span id="renameTitle">✏️ Đặt Tên Cho Cá</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><form class="rename-form" onsubmit="event.preventDefault();if(renameFish(Number(document.getElementById('fishRenameUid').value),document.getElementById('fishRenameInput').value))this.closest('dialog').close()"><input type="hidden" id="fishRenameUid"><p id="fishRenameSpecies" style="margin-top:0;font-weight:700"></p><input id="fishRenameInput" type="text" maxlength="24" autocomplete="off" placeholder="Nhập tên mới (tối đa 24 ký tự)" required><div class="eco-actions" style="justify-content:flex-end;margin-bottom:0"><button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="this.closest('dialog').close()">Hủy</button><button type="submit" class="hf-btn hf-btn-green hf-btn-sm">Lưu tên</button></div></form></dialog>
 <dialog id="soulAltarModal" class="eco-panel hf-dialog" aria-labelledby="soulAltarTitle"><header><h2><img class="hf-title-ico" src="ui/hf/soul_pearl.png" alt=""><span id="soulAltarTitle">Đền Hồi Sinh Cá Ưa Thích</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="soulAltarBody" class="eco-soul-altar"></div></dialog>
-<link rel="stylesheet" href="economy.css?v=20261208o">
-<link rel="stylesheet" href="living.css?v=20261208o">
-<link rel="stylesheet" href="tides.css?v=20261208o">
+<link rel="stylesheet" href="economy.css?v=20261208p">
+<link rel="stylesheet" href="living.css?v=20261208p">
+<link rel="stylesheet" href="tides.css?v=20261208p">
 <script src="vendor/spine-webgl.js"></script>
-<script src="fishes_bundle.js?v=20261208o"></script>
-<script src="event_bundle.js?v=20261208o"></script>
-<script src="food_bundle.js?v=20261208o"></script>
-<script src="main.js?v=20261208o"></script>
-<script src="maps.js?v=20261208o"></script>
-<script src="ai.js?v=20261208o"></script>
-<script src="behavior.js?v=20261208o"></script>
-<script src="species_ai.js?v=20261208o"></script>
-<script src="render.js?v=20261208o"></script>
-<script src="life.js?v=20261208o"></script>
-<script src="biome.js?v=20261208o"></script>
-<script src="events.js?v=20261208o"></script>
-<script src="arena.js?v=20261208o"></script>
-<script src="audio.js?v=20261208o"></script>
-<script src="live.js?v=20261208o"></script>
-<script src="abyssdex_data.js?v=20261208o"></script>
-<script src="abyssdex.js?v=20261208o"></script>
-<script src="economy.js?v=20261208o"></script>
-<script src="cast.js?v=20261208o"></script>
-<script src="market.js?v=20261208o"></script>
-<script src="living.js?v=20261208o"></script>
-<script src="tides.js?v=20261208o"></script>
+<script src="fishes_bundle.js?v=20261208p"></script>
+<script src="event_bundle.js?v=20261208p"></script>
+<script src="food_bundle.js?v=20261208p"></script>
+<script src="main.js?v=20261208p"></script>
+<script src="maps.js?v=20261208p"></script>
+<script src="ai.js?v=20261208p"></script>
+<script src="behavior.js?v=20261208p"></script>
+<script src="species_ai.js?v=20261208p"></script>
+<script src="render.js?v=20261208p"></script>
+<script src="life.js?v=20261208p"></script>
+<script src="biome.js?v=20261208p"></script>
+<script src="events.js?v=20261208p"></script>
+<script src="arena.js?v=20261208p"></script>
+<script src="audio.js?v=20261208p"></script>
+<script src="live.js?v=20261208p"></script>
+<script src="abyssdex_data.js?v=20261208p"></script>
+<script src="abyssdex.js?v=20261208p"></script>
+<script src="economy.js?v=20261208p"></script>
+<script src="cast.js?v=20261208p"></script>
+<script src="market.js?v=20261208p"></script>
+<script src="living.js?v=20261208p"></script>
+<script src="tides.js?v=20261208p"></script>
 
 </body>
 </html>

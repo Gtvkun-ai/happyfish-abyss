@@ -16,7 +16,7 @@
     nest: { name: '🥚 Lồng Ấp Bảo Vệ', desc: '+16% tốc độ ấp/cấp, giảm 25%/cấp sát thương lên trứng & cá con nở khỏe hơn' },
   };
   const firstEvent = 'rescue_drifter';
-  const fresh = () => ({cash:1500, earned:0, spent:0, sold:0, bought:0, wins:0, defeats:0, recovery:0, nextBill:30, nextEvent:firstEvent, lastSupport:-100, lastCast:-999, marketDay:1, upgrades:{cave:0,filter:0,nest:0}});
+  const fresh = () => ({cash:1500, earned:0, spent:0, sold:0, bought:0, wins:0, defeats:0, recovery:0, nextBill:30, nextEvent:firstEvent, lastSupport:-100, lastCast:-999, castDay:1, castsToday:0, marketDay:1, upgrades:{cave:0,filter:0,nest:0}});
   let account = fresh(), ready = false, restoring = false, storageOK = true, lastSave = 0, noticeUntil = 0, lastUI = -1000;
   let saveBlocked = false;
   const active = () => enabled && !world.live?.active;
@@ -255,7 +255,12 @@
     addLog('🛟 <b>Cứu trợ khẩn cấp:</b> Thả 1 cặp Cá Mũ Giọt Sương Đỏ gầy lại đàn &amp; ổn định nước!','birth');
     notice('Cứu trợ khẩn cấp: +1 cặp cá gầy đàn!');refresh();save();
   }
-  function markCast(){account.lastCast=world.timeSec;save();}
+  function markCast(countDaily = true){
+    const day=Math.max(1,world.dayCount||1);
+    if(account.castDay!==day){account.castDay=day;account.castsToday=0;}
+    if(countDaily){account.lastCast=world.timeSec;account.castsToday=(account.castsToday||0)+1;}
+    save();
+  }
   function rescueAid(){
     if(!active()||!ready||world.eventState?.active!=='rescue_drifter')return reject('Chỉ dùng khi có Cá lạc bầy');
     const rf=world.fishes.find(f=>f.uid===world.eventState.rescueUid);if(!rf)return reject('Không tìm thấy cá lạc bầy');

@@ -165,8 +165,8 @@
   .sidebar-mobile-close { display: none; }
 
 </style>
-<link rel="stylesheet" href="aquarium-ui.css?v=20261208e">
-<link rel="stylesheet" href="abyssdex.css?v=20261208e">
+<link rel="stylesheet" href="aquarium-ui.css?v=20261208f">
+<link rel="stylesheet" href="abyssdex.css?v=20261208f">
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
@@ -445,36 +445,36 @@
   </div>
 </dialog>
 <dialog id="ecoSellModal" class="eco-panel hf-dialog hf-sell-dialog" aria-labelledby="ecoSellTitle"><header><h2><img class="hf-title-ico" src="ui/hf/coins5.png" alt=""><span id="ecoSellTitle">Chợ Bán Cá · Đổi Xu</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="ecoSellBody"></div></dialog>
-<dialog id="ecoCastModal" class="eco-panel hf-dialog hf-cast-dialog" aria-labelledby="ecoCastTitle"><header><h2><img class="hf-title-ico" src="ui/hf/icon_buyfish.png" alt=""><span id="ecoCastTitle">Ra Khơi · Quăng Lưới Kiếm Cá</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="cast-stage"><canvas id="castCanvas" width="520" height="246"></canvas><p id="castStatusText" class="cast-status">Ngắm vùng có nhiều cá bơi qua rồi quăng lưới!</p><div class="cast-actions"><button id="castActionBtn" type="button" class="hf-btn hf-btn-green">🕸️ Thả lưới ra khơi · 35 xu</button></div><small>Bấm/chạm nước để quăng lưới đúng đàn cá, sau đó giữ chuột hoặc Space để giữ vùng xanh kéo lưới lên. Miễn phí khi bể hết cá!</small></div></dialog>
+<dialog id="ecoCastModal" class="eco-panel hf-dialog hf-cast-dialog" aria-labelledby="ecoCastTitle"><header><h2><img class="hf-title-ico" src="ui/hf/icon_buyfish.png" alt=""><span id="ecoCastTitle">Ra Khơi · Quăng Lưới Kiếm Cá</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="cast-stage"><canvas id="castCanvas" width="520" height="246"></canvas><p id="castStatusText" class="cast-status">Ngắm vùng có nhiều cá bơi qua rồi quăng lưới!</p><div class="cast-actions"><button id="castActionBtn" type="button" class="hf-btn hf-btn-green">🕸️ Quăng lưới · 45 xu</button></div><small>Bể còn cá: tối đa 2 lượt/ngày (90s hồi chiêu), ra cá ngẫu nhiên (chủ yếu cá đàn/dọn bể, cá xịn cực hiếm). Khi bể = 0 cá: được vớt miễn phí không giới hạn!</small></div></dialog>
 <dialog id="ecoMarket" class="eco-panel hf-dialog" aria-labelledby="ecoMarketTitle"><header><h2><img class="hf-title-ico" src="ui/hf/icon_luckcat.png" alt=""><span id="ecoMarketTitle">Giá chợ · Thương nhân thu mua</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="ecoMarketBody"></div></dialog>
 <dialog id="tideShop" class="eco-panel tide-panel hf-dialog" aria-labelledby="tideShopTitle"><header><h2><img class="hf-title-ico" src="ui/hf/icon_store.png" alt=""><span id="tideShopTitle">Tiệm cá của Mira</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="tide-character"><img src="npc/mira.png" alt="Chân dung Mira"><div><b>Mira</b><small>Chủ tiệm cá · Chuyên gây giống</small></div></div><div id="tideStock"></div></dialog>
 <dialog id="tideLoan" class="eco-panel tide-panel tide-noir hf-dialog" aria-labelledby="tideLoanTitle"><header><h2><img class="hf-title-ico" src="ui/hf/cash.png" alt=""><span id="tideLoanTitle">Noir · Chủ nợ vực sâu</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="tide-character"><img src="npc/noir.png" alt="Chân dung Noir"><div><b>Noir</b><small>Quỹ ngầm · Tiền xu trong game</small></div></div><div id="tideLoanBody"></div><p class="tide-warning">Lãi 25% gốc/ngày (không lãi kép), nợ tối đa 3 lần gốc. Hạn sau 2 ngày, thu nợ lúc quá hạn: giữ lại tối đa 100 xu cho bạn và tịch thu tối đa một cá/ngày nếu còn nợ. Không thu giữa Raid. Không có giao dịch tiền thật.</p></dialog>
-<link rel="stylesheet" href="economy.css?v=20261208e">
-<link rel="stylesheet" href="living.css?v=20261208e">
-<link rel="stylesheet" href="tides.css?v=20261208e">
+<link rel="stylesheet" href="economy.css?v=20261208f">
+<link rel="stylesheet" href="living.css?v=20261208f">
+<link rel="stylesheet" href="tides.css?v=20261208f">
 <script src="vendor/spine-webgl.js"></script>
-<script src="fishes_bundle.js?v=20261208e"></script>
-<script src="event_bundle.js?v=20261208e"></script>
-<script src="food_bundle.js?v=20261208e"></script>
-<script src="main.js?v=20261208e"></script>
-<script src="maps.js?v=20261208e"></script>
-<script src="ai.js?v=20261208e"></script>
-<script src="behavior.js?v=20261208e"></script>
-<script src="species_ai.js?v=20261208e"></script>
-<script src="render.js?v=20261208e"></script>
-<script src="life.js?v=20261208e"></script>
-<script src="biome.js?v=20261208e"></script>
-<script src="events.js?v=20261208e"></script>
-<script src="arena.js?v=20261208e"></script>
-<script src="audio.js?v=20261208e"></script>
-<script src="live.js?v=20261208e"></script>
-<script src="abyssdex_data.js?v=20261208e"></script>
-<script src="abyssdex.js?v=20261208e"></script>
-<script src="economy.js?v=20261208e"></script>
-<script src="cast.js?v=20261208e"></script>
-<script src="market.js?v=20261208e"></script>
-<script src="living.js?v=20261208e"></script>
-<script src="tides.js?v=20261208e"></script>
+<script src="fishes_bundle.js?v=20261208f"></script>
+<script src="event_bundle.js?v=20261208f"></script>
+<script src="food_bundle.js?v=20261208f"></script>
+<script src="main.js?v=20261208f"></script>
+<script src="maps.js?v=20261208f"></script>
+<script src="ai.js?v=20261208f"></script>
+<script src="behavior.js?v=20261208f"></script>
+<script src="species_ai.js?v=20261208f"></script>
+<script src="render.js?v=20261208f"></script>
+<script src="life.js?v=20261208f"></script>
+<script src="biome.js?v=20261208f"></script>
+<script src="events.js?v=20261208f"></script>
+<script src="arena.js?v=20261208f"></script>
+<script src="audio.js?v=20261208f"></script>
+<script src="live.js?v=20261208f"></script>
+<script src="abyssdex_data.js?v=20261208f"></script>
+<script src="abyssdex.js?v=20261208f"></script>
+<script src="economy.js?v=20261208f"></script>
+<script src="cast.js?v=20261208f"></script>
+<script src="market.js?v=20261208f"></script>
+<script src="living.js?v=20261208f"></script>
+<script src="tides.js?v=20261208f"></script>
 
 </body>
 </html>

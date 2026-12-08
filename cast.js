@@ -1,8 +1,9 @@
 'use strict';
 // FishCast: Interactive 2-phase net-casting & tension-reeling minigame for Survival mode.
 (() => {
-  const CAST_COST = 35;
-  const CAST_COOLDOWN = 20;
+  const CAST_COST = 45;
+  const CAST_COOLDOWN = 90;
+  const CAST_DAILY_MAX = 2;
   const W = 520, H = 246;
   const iconCache = new Map();
 
@@ -12,7 +13,7 @@
 
   const el = id => document.getElementById(id);
   const active = () => !!window.FishEconomy?.active();
-  const isEmergencyFree = () => world.fishes.length === 0 && world.eggs.length === 0;
+  const isEmergencyFree = () => world.fishes.length === 0;
 
   function getIcon(url) {
     if (!url) return null;
@@ -23,19 +24,16 @@
     return img;
   }
 
-  function pickPool(depthRatio) {
+  function pickPool() {
     const all = Object.keys(SPECIES).map(Number).filter(id => !SPECIES[id]?.profile?.traits?.includes('spawningFrenzy'));
     const byGroup = g => all.filter(id => SPECIES[id]?.profile?.group === g);
     const r = Math.random();
     let group = 'prey';
-    if (depthRatio < 0.38) {
-      group = r < 0.72 ? 'prey' : 'support';
-    } else if (depthRatio < 0.72) {
-      group = r < 0.44 ? 'prey' : (r < 0.74 ? 'support' : (r < 0.94 ? 'bottom' : 'fighter'));
-    } else {
-      const canPred = (world.dayCount || 1) >= 2 && r > 0.95;
-      group = canPred ? 'predator' : (r < 0.30 ? 'prey' : (r < 0.56 ? 'support' : (r < 0.80 ? 'bottom' : 'fighter')));
-    }
+    if (r < 0.72) group = 'prey';
+    else if (r < 0.90) group = 'support';
+    else if (r < 0.97) group = 'bottom';
+    else if (r < 0.997 || (world.dayCount || 1) < 2) group = 'fighter';
+    else group = 'predator';
     const list = byGroup(group);
     const pool = list.length ? list : all;
     return pool[Math.floor(Math.random() * pool.length)];
@@ -45,7 +43,7 @@
     const out = [];
     for (let i = 0; i < count; i++) {
       const depthRatio = clamp(0.18 + (i / count) * 0.72 + (Math.random() - 0.5) * 0.14, 0.14, 0.92);
-      const id = pickPool(depthRatio);
+      const id = pickPool();
       const sp = SPECIES[id];
       const dir = Math.random() < 0.5 ? 1 : -1;
       const g = sp?.profile?.group || 'prey';
@@ -92,6 +90,14 @@
     };
   }
 
+  function castsLeftToday() {
+    if (isEmergencyFree()) return Infinity;
+    const acc = window.FishEconomy?.account?.();
+    const day = Math.max(1, world.dayCount || 1);
+    const used = acc && acc.castDay === day ? (acc.castsToday || 0) : 0;
+    return Math.max(0, CAST_DAILY_MAX - used);
+  }
+
   function cooldownLeft() {
     if (isEmergencyFree()) return 0;
     const acc = window.FishEconomy?.account?.();
@@ -112,17 +118,20 @@
     const st = el('castStatusText');
     const cd = cooldownLeft();
     const free = isEmergencyFree();
+    const left = castsLeftToday();
     if (st) st.textContent = state.status;
     if (!btn) return;
     if (state.phase === 'idle' || state.phase === 'result') {
-      btn.disabled = cd > 0 || !canAffordCast() || world.speed === 0;
+      btn.disabled = (!free && left <= 0) || cd > 0 || !canAffordCast() || world.speed === 0;
       btn.textContent = world.speed === 0
         ? 'Tiếp tục mô phỏng để quăng lưới'
-        : cd > 0
-          ? `Chờ gió biển · ${cd}s`
-          : free
-            ? '🕸️ Thả lưới khẩn cấp · Miễn phí'
-            : `🕸️ Thả lưới ra khơi · ${CAST_COST} xu`;
+        : free
+          ? '🕸️ Vớt cá miễn phí (Bể = 0 · Spam thoải mái)'
+          : left <= 0
+            ? 'Hết lượt hôm nay (0/2 · Chờ mai hoặc bể = 0)'
+            : cd > 0
+              ? `Chờ gió biển · ${cd}s (${left}/${CAST_DAILY_MAX})`
+              : `🕸️ Quăng lưới · ${CAST_COST} xu (${left}/${CAST_DAILY_MAX})`;
     } else if (state.phase === 'aim') {
       btn.disabled = false;
       btn.textContent = '🎯 Quăng lưới tại đây! (Click nước / Space)';
@@ -142,16 +151,19 @@
       FishEconomy.notice('Tiếp tục mô phỏng trước khi quăng lưới');
       return;
     }
+    const free = isEmergencyFree();
+    if (!free && castsLeftToday() <= 0) {
+      FishEconomy.notice('Hôm nay đã hết lượt quăng lưới (bể 0 cá mới được vớt tự do)');
+      return;
+    }
     const cd = cooldownLeft();
     if (cd > 0) {
       FishEconomy.notice(`Chờ hồi chiêu quăng lưới (${cd}s)`);
       return;
     }
-    const free = isEmergencyFree();
     if (!free && !FishEconomy.spend(CAST_COST, 'Quăng lưới ra khơi')) return;
     if (window.FishEconomy) {
-      // Mark cooldown timestamp via helper on FishEconomy
-      FishEconomy.markCast?.();
+      FishEconomy.markCast?.(!free);
     }
     state.phase = 'aim';
     state.result = null;
@@ -175,13 +187,11 @@
 
   function beginReel() {
     const tx = state.castTarget.x, ty = state.castTarget.y;
-    let best = null, bd = 76;
+    let hitSwimmer = false;
     for (const s of state.swimmers) {
-      const d = Math.hypot(s.x - tx, s.y - ty);
-      if (d < bd) { bd = d; best = s; }
+      if (Math.hypot(s.x - tx, s.y - ty) < 76) { hitSwimmer = true; break; }
     }
-    const depthRatio = clamp((ty - 50) / (H - 72), 0.1, 1);
-    const caughtId = best ? best.id : pickPool(depthRatio * 0.65);
+    const caughtId = pickPool();
     const sp = SPECIES[caughtId];
     const g = sp?.profile?.group || 'prey';
     state.hookedId = caughtId;
@@ -192,11 +202,11 @@
     state.barPos = 0.5;
     state.barVel = 0;
     state.barHalf = g === 'fighter' || g === 'predator' ? 0.145 : (g === 'bottom' ? 0.165 : 0.19);
-    state.progress = best ? 0.40 : 0.28;
+    state.progress = hitSwimmer ? 0.40 : 0.28;
     state.perfectTime = 0;
     state.reelElapsed = 0;
     holding = false;
-    state.status = `Cá mắc lưới (${sp?.profile?.vi || 'Sinh vật'})! Giữ thanh xanh khớp với cá!`;
+    state.status = 'Có cá mắc lưới! Giữ thanh xanh khớp với cá để kéo lên!';
     updateUI();
   }
 
@@ -221,9 +231,10 @@
       return;
     }
 
-    const canFit = FishEconomy.canAdd(id, 0.92);
+    const wildGrowth = 0.78 + Math.random() * 0.14;
+    const canFit = FishEconomy.canAdd(id, wildGrowth);
     if (canFit && typeof spawnFish === 'function') {
-      const fish = spawnFish(id, undefined, undefined, 0.92, false, null, null, false, false);
+      const fish = spawnFish(id, undefined, undefined, wildGrowth, false, null, null, false, false);
       if (fish) {
         fish.hunger = 68;
         const cleanCatch = state.perfectTime >= 1.4;
@@ -580,8 +591,11 @@
     beginReel,
     finishCatch,
     cooldownLeft,
+    castsLeftToday,
+    pickPool,
     COST: CAST_COST,
     COOLDOWN: CAST_COOLDOWN,
+    DAILY_MAX: CAST_DAILY_MAX,
     _state: () => state,
     _setHold: v => { holding = !!v; },
   };

@@ -24,6 +24,7 @@
   let holding = false;
   let selectedBait = 'basic';
   let castMode = 'pro'; // 'pro' = Đánh bắt chính | 'chill' = Câu giải trí spam tay (0s cd)
+  let lastBaitKey = '';
 
   const el = id => document.getElementById(id);
   const active = () => !!window.FishEconomy?.active();
@@ -251,27 +252,32 @@
 
     if (baitRow) {
       const canEdit = state.phase === 'idle' || state.phase === 'result';
-      const upgCost = [180, 360, 620][nLv] || 0;
-      const upgBtn = nLv < 3
-        ? `<button type="button" class="hf-chip cast-upg-chip" ${!canEdit ? 'disabled' : ''} onclick="FishCast.upgradeNet()" title="Mở tầng sâu hơn & lưới rộng hơn">⬆️ Lưới Lv.${nLv}→${nLv + 1} (${upgCost} xu)</button>`
-        : `<span class="hf-chip active">🕸️ Lưới Lv.3</span>`;
-      const modeTabs = `<button type="button" class="hf-chip ${castMode === 'pro' ? 'active' : ''}" ${!canEdit ? 'disabled' : ''} onclick="FishCast.setMode('pro')">🕸️ Đánh bắt</button><button type="button" class="hf-chip ${castMode === 'chill' ? 'active' : ''}" ${!canEdit ? 'disabled' : ''} onclick="FishCast.setMode('chill')" title="Câu giải trí spam tay không hồi chiêu · 15 xu/lượt">🎣 Câu giải trí</button>`;
-      const extraRow = castMode === 'chill'
-        ? ''
-        : Object.values(BAITS).map(b =>
-            `<button type="button" class="hf-chip ${selectedBait === b.id ? 'active' : ''}" ${!canEdit || free ? 'disabled' : ''} onclick="FishCast.setBait('${b.id}')" title="${b.desc}">${b.name}${b.cost ? ` +${b.cost}` : ''}</button>`
-          ).join('');
-      baitRow.innerHTML = modeTabs + extraRow + upgBtn;
+      const baitKey = `${castMode}|${selectedBait}|${nLv}|${canEdit}|${free}`;
+      if (baitKey !== lastBaitKey) {
+        lastBaitKey = baitKey;
+        const upgCost = [180, 360, 620][nLv] || 0;
+        const upgBtn = nLv < 3
+          ? `<button type="button" class="hf-chip cast-upg-chip" ${!canEdit ? 'disabled' : ''} onclick="FishCast.upgradeNet()" title="Mở tầng sâu hơn & lưới rộng hơn">⬆️ Lưới Lv.${nLv}→${nLv + 1} (${upgCost} xu)</button>`
+          : `<span class="hf-chip active">🕸️ Lưới Lv.3</span>`;
+        const modeTabs = `<button type="button" class="hf-chip ${castMode === 'pro' ? 'active' : ''}" ${!canEdit ? 'disabled' : ''} onclick="FishCast.setMode('pro')">🕸️ Đánh bắt</button><button type="button" class="hf-chip ${castMode === 'chill' ? 'active' : ''}" ${!canEdit ? 'disabled' : ''} onclick="FishCast.setMode('chill')" title="Câu giải trí spam tay không hồi chiêu · 15 xu/lượt">🎣 Câu giải trí</button>`;
+        const extraRow = castMode === 'chill'
+          ? ''
+          : Object.values(BAITS).map(b =>
+              `<button type="button" class="hf-chip ${selectedBait === b.id ? 'active' : ''}" ${!canEdit || free ? 'disabled' : ''} onclick="FishCast.setBait('${b.id}')" title="${b.desc}">${b.name}${b.cost ? ` +${b.cost}` : ''}</button>`
+            ).join('');
+        baitRow.innerHTML = modeTabs + extraRow + upgBtn;
+      }
     }
 
     if (st) st.textContent = state.status;
     if (!btn) return;
     if (state.phase === 'idle' || state.phase === 'result') {
-      btn.disabled = (!free && castMode !== 'chill' && left <= 0) || cd > 0 || !canAffordCast() || world.speed === 0;
-      btn.textContent = world.speed === 0
-        ? 'Tiếp tục mô phỏng để quăng lưới'
-        : free
-          ? '🕸️ Vớt cá miễn phí (Bể = 0 · Spam thoải mái)'
+      const noCash = !canAffordCast();
+      btn.disabled = (!free && castMode !== 'chill' && left <= 0) || cd > 0 || noCash;
+      btn.textContent = free
+        ? '🕸️ Vớt cá miễn phí (Bể = 0 · Spam thoải mái)'
+        : noCash
+          ? `Không đủ ${cost} xu (Cần thêm xu để quăng)`
           : castMode === 'chill'
             ? `🎣 Quăng giải trí · ${cost} xu (Không hồi chiêu)`
             : left <= 0
@@ -295,8 +301,7 @@
     if (!active() || !FishEconomy.ready()) return;
     if (castMode !== 'chill' && performance.now() - justFinishedAt < 450) return;
     if (world.speed === 0) {
-      FishEconomy.notice('Tiếp tục mô phỏng trước khi quăng lưới');
-      return;
+      window.setSpeed?.(1);
     }
     const free = isEmergencyFree();
     const isChill = castMode === 'chill';
@@ -738,6 +743,7 @@
     const dlg = el('ecoCastModal');
     if (!dlg) return;
     resetState();
+    lastBaitKey = '';
     if (!dlg.open) dlg.showModal();
     updateUI();
     draw();

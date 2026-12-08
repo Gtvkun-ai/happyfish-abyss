@@ -1,4 +1,11 @@
 'use strict';
+// Small reusable radial sprites, independent of camera transform.
+const glowCache=new Map();
+function cachedGlow(ctx,key,x,y,r,stops,inner=0){
+  let img=glowCache.get(key);if(!img){img=document.createElement('canvas');img.width=img.height=128;const c=img.getContext('2d');const g=c.createRadialGradient(64,64,64*inner,64,64,64);for(const [at,color] of stops)g.addColorStop(at,color);c.fillStyle=g;c.beginPath();c.arc(64,64,64,0,Math.PI*2);c.fill();if(glowCache.size>=32)glowCache.delete(glowCache.keys().next().value);glowCache.set(key,img);}ctx.drawImage(img,x-r,y-r,r*2,r*2);
+}
+let eggSprite=null;
+function getEggSprite(){if(!eggSprite){eggSprite=document.createElement('canvas');eggSprite.width=eggSprite.height=64;const c=eggSprite.getContext('2d'),g=c.createRadialGradient(22,20,0,32,32,30);g.addColorStop(0,'#fff7d3');g.addColorStop(.52,'#b9d8aa');g.addColorStop(1,'#608d83');c.fillStyle=g;c.strokeStyle='rgba(230,255,220,.66)';c.lineWidth=3;c.beginPath();c.ellipse(32,32,29,25,0,0,Math.PI*2);c.fill();c.stroke();}return eggSprite;}
 
 let FOOD_IMGS = null;
 function getFoodSprite(type, variant) {
@@ -24,7 +31,8 @@ function applyCamera2D(ctx) {
 function renderBackground() {
   const w = world.w, h = world.h;
   const floorY = h - SAND_H;
-  const daySin = Math.max(0, Math.sin((world.dayFloat - 0.25) * Math.PI * 2));
+  const sky=window.Tides?.weather();
+  const daySin = Math.max(0, Math.sin((world.dayFloat - 0.25) * Math.PI * 2))*(sky?.light??1);
   const murky = world.nh3 / 100;
 
   const dpr = world.dpr || 1;
@@ -83,6 +91,8 @@ function renderBackground() {
     bg.fillRect(0, 0, w, h);
   }
 
+  if(sky&&sky.tint!=='transparent'){bg.fillStyle=sky.tint;bg.fillRect(0,0,w,h);}
+  if(sky?.name==='Đêm trăng sáng'&&daySin<.15){bg.fillStyle='rgba(102,132,219,.10)';bg.fillRect(0,0,w,h);}
   // 4. Soft fading sunbeams penetrating from surface into midwater
   if (daySin > 0.15) {
     bg.save();
@@ -196,7 +206,9 @@ function renderSpineWebGL() {
   renderer.camera.position.y = -world.cam.y;
   renderer.camera.zoom = 1 / (world.cam.zoom * dpr);
   renderer.begin();
+  const halfW=world.vw/(2*world.cam.zoom),halfH=world.vh/(2*world.cam.zoom);
   for (const f of world.fishes) {
+    const pad=fishSize(f)*2+80;if(Math.abs(f.x-world.cam.x)>halfW+pad||Math.abs(f.y-world.cam.y)>halfH+pad)continue;
     renderer.drawSkeleton(f.skel, false);
   }
   window.renderEventsSpine?.();
@@ -330,6 +342,7 @@ function renderOverlayFX() {
   }
 
   window.renderLiveOverlay?.();
+  window.LivingWorld?.aura(fx);
   window.renderEventsFront?.(fx);
   window.renderArenaDuel?.(fx);
 
@@ -420,9 +433,7 @@ function drawKelp(ctx, k, alpha) {
 }
 function renderTerrainBack() {
   for (const c of world.caves) {
-    const g = bg.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r * 1.25);
-    g.addColorStop(0, 'rgba(0,9,23,.78)'); g.addColorStop(1, 'rgba(0,9,23,0)');
-    bg.fillStyle = g; bg.fillRect(c.x - c.r * 1.3, c.y - c.r * 1.3, c.r * 2.6, c.r * 2.6);
+    cachedGlow(bg,'cave',c.x,c.y,c.r*1.25,[[0,'rgba(0,9,23,.78)'],[1,'rgba(0,9,23,0)']]);
   }
   for (const o of world.terrain) if (!o.front) drawTerrainSprite(bg, o);
   for (const k of world.kelps) drawKelp(bg, k, .30);
@@ -494,10 +505,7 @@ function renderEggs(){
     const progress=clamp(e.progress/e.duration,0,1),r=6+progress*1.8;
     const pulse=1+Math.sin(world.timeSec*(2+progress*4)+e.phase)*.07*progress;
     bg.globalAlpha=.48+e.health*.0052;
-    const glow=bg.createRadialGradient(e.x-r*.32,e.y-r*.38,0,e.x,e.y,r*pulse);
-    glow.addColorStop(0,'#fff7d3');glow.addColorStop(.52,'#b9d8aa');glow.addColorStop(1,'#608d83');
-    bg.fillStyle=glow;bg.strokeStyle='rgba(230,255,220,.66)';bg.lineWidth=.8;
-    bg.beginPath();bg.ellipse(e.x,e.y,r*pulse,r*.85*pulse,0,0,Math.PI*2);bg.fill();bg.stroke();
+    const rr=r*pulse*1.10;bg.drawImage(getEggSprite(),e.x-rr,e.y-rr,rr*2,rr*2);
     if(progress>.30){bg.fillStyle='#42696a';bg.beginPath();bg.ellipse(e.x+1,e.y+1,r*.42,r*.24,-.6,0,Math.PI*2);bg.fill();}
   }
   for(const p of world.hatchRipples){

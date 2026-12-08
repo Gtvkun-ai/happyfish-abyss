@@ -11,7 +11,7 @@ function nurserySpot(x){
   return nearestFree(x,floor-10,8);
 }
 function layEgg(parent,mate,growth,limit=38){
-  if(world.fishes.length+world.eggs.length>=Math.min(65,limit))return null;
+  if(window.FishEconomy?.active() ? !FishEconomy.canAdd(parent.id) : world.fishes.length+world.eggs.length>=Math.min(65,limit))return null;
   const mother=parent.gender==='F'?parent:mate;
   // Preserve only genetic and family data, not Spine instances or live fish references.
   const inherit=f=>({uid:f.uid,generation:f.generation,lineage:f.lineage,p:{group:f.p.group},genes:{...f.genes,tint:[...f.genes.tint]}});
@@ -38,10 +38,10 @@ function updateNursery(dt){
     const nurses = world.fishes.filter(f => hasTrait(f, 'nurseryAura') && Math.hypot(f.x - e.x, f.y - e.y) < 240);
     const nurseBoost = nurses.length ? 1.55 : 1.0;
     if (nurses.length) e.health = Math.min(100, e.health + 1.5 * dt);
-    e.progress+=dt*clamp((env.temp-12)/11,.35,1.25)*(env.o2<25?.35:1)*nurseBoost;
+    e.progress+=dt*clamp((env.temp-12)/11,.35,1.25)*(env.o2<25?.35:1)*nurseBoost*(window.Tides?.weather().egg??1)*(window.LivingWorld?.active()?LivingWorld.map().egg:1);
     if(e.progress<e.duration)continue;
     world.eggs.splice(i,1); // release reservation before spawning
-    const baby=spawnFish(e.id,e.x,e.y-12,e.growth,false,e.parent,e.mate);
+    const baby=spawnFish(e.id,e.x,e.y-12,e.growth,false,e.parent,e.mate,false,true);
     if(!baby)continue;
     window.dexHatch?.(baby);
     const mother=world.fishes.find(f=>f.uid===e.motherUid);

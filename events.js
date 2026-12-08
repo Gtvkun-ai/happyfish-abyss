@@ -178,6 +178,7 @@ const eventState = {
   lastAttacker: null,
   lastBossIdx: -1,
   casualties: 0,
+  shelterOrder: false,
   bundleReady: false,
 };
 world.eventState = eventState;
@@ -219,6 +220,7 @@ function initEventBundle() {
       }
       if (--left === 0) eventState.bundleReady = true;
     };
+    img.onerror=()=>{console.warn('[Events] Missing image',entry.id);if(--left===0)eventState.bundleReady=true;};
     img.src = entry.sheetUrl;
   }
 }
@@ -296,11 +298,28 @@ function stopActiveEvent(silent = false) {
   eventState.bossDmgByOwner.clear();
   eventState.lastAttacker = null;
   eventState.casualties = 0;
+  eventState.shelterOrder = false;
   if (!silent && ended) {
     addLog(`✅ Kết thúc sự kiện <b>${ended.title}</b>.`, 'env');
   }
 }
 window.stopActiveEvent = stopActiveEvent;
+
+function toggleRaidShelter() {
+  if (!eventState.active || (!isRaidEvent() && !isMajorDangerEvent())) return false;
+  eventState.shelterOrder = !eventState.shelterOrder;
+  if (eventState.shelterOrder) {
+    addPopup(world.cam.x || world.w * 0.5, WATER_TOP + 88, '🛡️ LỆNH TRÚ HANG: RÚT LUI!', '#38bdf8');
+    addLog('🛡️ <b>Lệnh trú hang bật:</b> Đàn cá ưu tiên rút vào hang & bụi rong tránh đòn.', 'env');
+    soundEffect('alert');
+  } else {
+    addPopup(world.cam.x || world.w * 0.5, WATER_TOP + 88, '⚔️ HỦY TRÚ HANG: TIẾP CHIẾN!', '#fde047');
+    addLog('⚔️ <b>Lệnh trú hang tắt:</b> Cá chiến đấu quay lại đội hình Raid.', 'env');
+  }
+  window.FishEconomy?.refresh?.();
+  return eventState.shelterOrder;
+}
+window.toggleRaidShelter = toggleRaidShelter;
 
 function triggerRandomBossRaid(caller = null) {
   eventState.lastBossIdx = (eventState.lastBossIdx + 1) % RAID_BOSS_KEYS.length;
@@ -334,10 +353,11 @@ function triggerEvent(key, customCaller = null) {
   eventState.bossDmgByOwner.clear();
   eventState.lastAttacker = null;
   eventState.casualties = 0;
+  eventState.shelterOrder = false;
 
   const camX = clamp(world.cam.x || world.w * 0.5, 420, world.w - 420);
   const floorY = world.h - SAND_H - 22;
-  const raidHp = Math.round(330 + Math.min(28, world.fishes.length) * 23);
+  const raidHp = window.FishEconomy?.active() ? Math.round(270 + Math.min(36,FishEconomy.load())*10) : Math.round(330 + Math.min(28, world.fishes.length) * 23);
 
   if (key === 'boss_kraken') {
     const a = createEventActor(1014598, {
@@ -554,15 +574,22 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
     addPopup(f.x, f.y - 22, '✨ Né Chiêu!', '#67e8f9');
     return 0;
   }
+  rawDmg=window.LivingWorld?.counter(f,rawDmg,opts)??rawDmg;
   let mult = 1;
-  if (f.hiddenInCave) mult *= (opts.caveMult ?? 0.16);
+  const caveProtected = !!(f.hiddenInCave && !opts.bypassCave && !opts.allowWipe);
+  if (f.hiddenInCave) mult *= (opts.caveMult ?? 0.16) * (isRaidEvent() && !opts.allowWipe ? 0.45 : 1);
   if (f.intent === 'shell') mult *= 0.32;
   if (hasTrait(f, 'armored')) mult *= 0.65;
   if (!hasTrait(f, 'bossTaunt') && world.fishes.some(t => t !== f && hasTrait(t, 'bossTaunt') && Math.hypot(t.x - f.x, t.y - f.y) < 170)) {
     mult *= 0.72;
   }
   if (f.onDryRock && opts.hitsDryRock) mult *= 0.35;
-  const dmg = Math.max(0.25, rawDmg * mult);
+  let dmg = Math.max(0.25, rawDmg * mult);
+  if (caveProtected) {
+    const safeFloor = Math.max(1, f.maxHp * 0.14);
+    dmg = f.hp > safeFloor ? Math.min(dmg, f.hp - safeFloor) : 0;
+    if (dmg <= 0.01) return 0;
+  }
   f.hp -= dmg;
   if (!opts.silentFlash) f.hitFlash = Math.max(f.hitFlash || 0, opts.flash ?? 0.35);
   if (opts.bleed && !f.hiddenInCave && f.intent !== 'shell') {
@@ -607,6 +634,7 @@ function applyBossEscapeConsequence(key, actor) {
     return;
   }
 
+  window.FishEconomy?.defeat();
   // Undefeated Boss or Awakened Mimic exacts a brutal price!
   world.shake = 18;
   eventState.flashAlpha = 0.58;
@@ -622,9 +650,9 @@ function applyBossEscapeConsequence(key, actor) {
 
   const executedNames = [];
   const exposedVictims = victims.filter(f => !f.hiddenInCave && !f.onDryRock);
-  // Execute 1–2 exposed/weak fish on Boss escape failure (can wipe remaining fish!)
-  const maxExec = snapshot.length >= 7 ? (key === 'treasure_mimic' ? 1 : 2) : (snapshot.length >= 1 ? 1 : 0);
-  const execPool = exposedVictims.length ? exposedVictims : victims;
+  // Execute exposed fish on Boss escape failure; sheltered fish inside caves/dry rock stay safe
+  const maxExec = window.FishEconomy?.active() ? Math.ceil(exposedVictims.length * (actor && actor.maxHp>0 ? .25+.55*clamp(actor.hp/actor.maxHp,0,1) : .45)) : exposedVictims.length >= 7 ? (key === 'treasure_mimic' ? 1 : 2) : (exposedVictims.length >= 1 ? 1 : 0);
+  const execPool = exposedVictims;
   for (let i = 0; i < Math.min(maxExec, execPool.length); i++) {
     const v = execPool[i];
     if (!world.fishes.includes(v)) continue;
@@ -632,38 +660,42 @@ function applyBossEscapeConsequence(key, actor) {
     damageFishFromEvent(v, v.hp + 999, {
       caveMult: 1,
       hitsDryRock: true,
+      noReflect: true, allowWipe: true,
       cause: `Bị ${name} hành quyết khi rút lui`,
       killPopup: `💀 ${name} NUỐT XÁC!`,
     });
   }
 
-  // Parting trauma + ecological catastrophe by Boss type
+  // Parting trauma + ecological catastrophe by Boss type (cave & dry rock shelter fish safely)
   const remain = [...world.fishes];
+  const shelteredCount = remain.filter(f => f.hiddenInCave || f.onDryRock).length;
   for (const f of remain) {
+    if (f.hiddenInCave || f.onDryRock) continue;
+    if(window.FishEconomy?.active()&&!f.hiddenInCave&&!f.onDryRock){const resistance=clamp((f.maxHp||100)/150,.65,1.75);damageFishFromEvent(f,f.maxHp*.33/resistance,{caveMult:.15,noReflect:true,allowWipe:true,cause:'Boss trả thù',killPopup:'💀 BOSS TRẢ THÙ!'});if(!world.fishes.includes(f))continue;}
     if (key === 'boss_shark') {
-      damageFishFromEvent(f, f.maxHp * 0.24, { caveMult: 0.2, bleed: 5.5, cause: `Chảy máu khi ${name} tàn sát`, killPopup: '🦈 RÁCH XÁC!' });
+      damageFishFromEvent(f, f.maxHp * 0.24, { noReflect: true, caveMult: 0.2, bleed: 5.5, cause: `Chảy máu khi ${name} tàn sát`, killPopup: '🦈 RÁCH XÁC!' });
     } else if (key === 'boss_angler') {
-      damageFishFromEvent(f, f.maxHp * 0.22, { caveMult: 0.2, blind: 4.5, cause: `Sốc lạnh & hàm ${name}`, killPopup: '🏮 TẮT THỞ!' });
+      damageFishFromEvent(f, f.maxHp * 0.22, { noReflect: true, caveMult: 0.2, blind: 4.5, cause: `Sốc lạnh & hàm ${name}`, killPopup: '🏮 TẮT THỞ!' });
     } else if (key === 'boss_kraken') {
-      damageFishFromEvent(f, f.maxHp * 0.26, { caveMult: 0.22, blind: 4.0, cause: `Bị ${name} nghiền nát`, killPopup: '🐙 NGHIỀN NÁT!' });
+      damageFishFromEvent(f, f.maxHp * 0.26, { noReflect: true, caveMult: 0.22, blind: 4.0, cause: `Bị ${name} nghiền nát`, killPopup: '🐙 NGHIỀN NÁT!' });
     } else if (key === 'mushroom_plague') {
       if (!f.hiddenInCave && !f.onDryRock) {
         f.ichTimer = Math.max(f.ichTimer || 0, 14);
         f.venomTimer = Math.max(f.venomTimer || 0, 7.5);
       }
-      damageFishFromEvent(f, f.maxHp * 0.24, { caveMult: 0.18, cause: 'Bùng dịch bào tử nấm độc', killPopup: '🍄 NHIỄM NẤM CHẾT!' });
+      damageFishFromEvent(f, f.maxHp * 0.24, { noReflect: true, caveMult: 0.18, cause: 'Bùng dịch bào tử nấm độc', killPopup: '🍄 NHIỄM NẤM CHẾT!' });
     } else if (key === 'boss_naga') {
       if (!f.hiddenInCave && !f.onDryRock) f.venomTimer = Math.max(f.venomTimer || 0, 9.0);
-      damageFishFromEvent(f, f.maxHp * 0.25, { caveMult: 0.2, cause: `Nọc độc ${name}`, killPopup: '🐍 TRÚNG ĐỘC CHẾT!' });
+      damageFishFromEvent(f, f.maxHp * 0.25, { noReflect: true, caveMult: 0.2, cause: `Nọc độc ${name}`, killPopup: '🐍 TRÚNG ĐỘC CHẾT!' });
     } else if (key === 'boss_witch') {
       f.stamina = Math.max(0, (f.stamina ?? 100) - 65);
-      damageFishFromEvent(f, f.maxHp * 0.25, { caveMult: 0.22, blind: 4.5, cause: `Lời nguyền ${name}`, killPopup: '🧙 NGUYỀN HỒN!' });
+      damageFishFromEvent(f, f.maxHp * 0.25, { noReflect: true, caveMult: 0.22, blind: 4.5, cause: `Lời nguyền ${name}`, killPopup: '🧙 NGUYỀN HỒN!' });
     } else if (key === 'boss_judge') {
-      damageFishFromEvent(f, f.maxHp * 0.24, { caveMult: 0.2, cause: `Án trảm ${name}`, killPopup: '⚖️ ÁN TRẢM!' });
+      damageFishFromEvent(f, f.maxHp * 0.24, { noReflect: true, caveMult: 0.2, cause: `Án trảm ${name}`, killPopup: '⚖️ ÁN TRẢM!' });
     } else if (key === 'boss_dragon_rider') {
-      damageFishFromEvent(f, f.maxHp * 0.26, { caveMult: 0.2, cause: `Thiêu cháy bởi ${name}`, killPopup: '🔥 THIÊU CHẾT!' });
+      damageFishFromEvent(f, f.maxHp * 0.26, { noReflect: true, caveMult: 0.2, cause: `Thiêu cháy bởi ${name}`, killPopup: '🔥 THIÊU CHẾT!' });
     } else {
-      damageFishFromEvent(f, f.maxHp * 0.20, { caveMult: 0.2, cause: `Lời nguyền ${name}`, killPopup: '😈 NGUYỀN CHẾT!' });
+      damageFishFromEvent(f, f.maxHp * 0.20, { noReflect: true, caveMult: 0.2, cause: `Lời nguyền ${name}`, killPopup: '😈 NGUYỀN CHẾT!' });
     }
   }
 
@@ -714,9 +746,11 @@ function applyBossEscapeConsequence(key, actor) {
     ecoNote = `Cướp ${stolen} thức ăn, NH₃ +20, O₂ -15%`;
   }
 
-  const deadText = executedNames.length ? `Nuốt chửng <b>${executedNames.join(', ')}</b>` : 'Đánh trọng thương cả bể';
-  addPopup(actor?.x || world.w * 0.5, (actor?.y || world.h * 0.45) - 70, `💀 THẤT BẠI! ${name.toUpperCase()} TRẢ THÙ!`, '#ef4444');
-  addLog(`💀 <b>CÁI GIÁ PHẢI TRẢ!</b> Không hạ kịp <b>${name}</b> — ${deadText}; ${ecoNote}!`, 'kill');
+  window.LivingWorld?.survived(); // survivors learn even after a failed raid
+  const shelterNote = shelteredCount > 0 ? ` (${shelteredCount} cá núp hang an toàn)` : '';
+  const deadText = (executedNames.length ? `Nuốt chửng <b>${executedNames.join(', ')}</b>` : (exposedVictims.length ? 'Đánh trọng thương cá lộ thiên' : 'Không hạ kịp Boss')) + shelterNote;
+  addPopup(actor?.x || world.w * 0.5, (actor?.y || world.h * 0.45) - 70, exposedVictims.length ? `💀 THẤT BẠI! ${name.toUpperCase()} TRẢ THÙ!` : `🛡️ ĐÃ THỦ HANG! ${name.toUpperCase()} RÚT LUI`, exposedVictims.length ? '#ef4444' : '#38bdf8');
+  addLog(`${exposedVictims.length ? '💀 <b>CÁI GIÁ PHẢI TRẢ!</b>' : '🛡️ <b>THỦ HANG AN TOÀN!</b>'} Không hạ kịp <b>${name}</b> — ${deadText}; ${ecoNote}!`, exposedVictims.length ? 'kill' : 'env');
 }
 
 function spawnLightningBolt(tx, floorY) {
@@ -756,6 +790,8 @@ function spawnLightningBolt(tx, floorY) {
 }
 
 function handleBossVictory(boss, isTreasureJackpot = false) {
+  window.LivingWorld?.survived();
+  window.FishEconomy?.victory(boss,isTreasureJackpot);
   const bx = boss.x, by = boss.y;
   const bossTitle = boss.name || 'Boss Vực Sâu';
   world.shake = 16;
@@ -812,6 +848,7 @@ function handleBossVictory(boss, isTreasureJackpot = false) {
 }
 
 function applyRaidHitToActor(a, dmg, credit, attackerFish = null, isReflect = false) {
+  dmg=window.LivingWorld?.attack(a,dmg,attackerFish)??dmg;
   a.hp = Math.max(0, a.hp - dmg);
   a.hitFlash = 0.22;
   if (attackerFish) eventState.lastAttacker = attackerFish;
@@ -916,13 +953,27 @@ function fireViewerBossAttack(owner, power = 12, kind = 'like') {
   addPopup(boss.x + (Math.random() - 0.5) * 110, boss.y - 55, `${kind === 'like' ? '❤️' : '⚡'} -${dmg} ${credit}`, color);
   if (Math.random() < 0.45) soundEffect('bite', boss.x, boss.y);
 
+  if (kind === 'eco_support') {
+    let healed = 0;
+    for (const f of world.fishes) {
+      if (f.isBoss || f.onDryRock) continue;
+      if (f.hp < f.maxHp || f.eventBleed > 0 || f.inkBlind > 0) {
+        f.hp = Math.min(f.maxHp, f.hp + Math.max(8, f.maxHp * 0.14));
+        f.eventBleed = 0;
+        f.inkBlind *= 0.4;
+        healed++;
+      }
+    }
+    if (healed > 0) addPopup(boss.x, boss.y + 42, `💚 Hồi +14% HP (${healed} cá)`, '#6ee7b7');
+  }
+
   applyRaidHitToActor(boss, dmg, credit, ownFish || null);
   return true;
 }
 window.fireViewerBossAttack = fireViewerBossAttack;
 
 function triggerSirenMassBreeding() {
-  if (typeof layEgg !== 'function' || world.fishes.length + world.eggs.length >= 62) return;
+  if (typeof layEgg !== 'function' || (!window.FishEconomy?.active()&&world.fishes.length + world.eggs.length >= 62)) return;
   let laid = 0;
   const used = new Set();
   for (const f of world.fishes) {
@@ -978,6 +1029,7 @@ function updateEvents(dt) {
   const floorY = world.h - SAND_H - 22;
   eventState.elapsed += dt;
   eventState.timer -= dt;
+  window.LivingWorld?.raidTick();
 
   // Environmental impacts per event (genuinely lethal outside shelters, counterable with Burst Sprint & Caves)
   if (key === 'deep_freeze') {
@@ -1856,11 +1908,7 @@ function renderEventsBack(ctx) {
         : (isToxic ? 'rgba(74, 222, 128, 0.34)'
         : (isMystic ? 'rgba(192, 132, 252, 0.36)'
         : (key === 'boss_dragon_rider' ? 'rgba(251, 146, 60, 0.38)' : 'rgba(244, 63, 94, 0.36)'))));
-      const bgGlow = ctx.createRadialGradient(b.x, b.y, 18, b.x, b.y, 260);
-      bgGlow.addColorStop(0, col);
-      bgGlow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = bgGlow;
-      ctx.beginPath(); ctx.arc(b.x, b.y, 260, 0, Math.PI * 2); ctx.fill();
+      cachedGlow(ctx,'raid:'+col,b.x,b.y,260,[[0,col],[1,'rgba(0,0,0,0)']],18/260);
     }
   }
 }

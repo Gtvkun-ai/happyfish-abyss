@@ -58,15 +58,23 @@ const FishAudio=(()=>{
     limiter.connect(master);master.connect(ctx.destination);
     ctx.onstatechange=()=>{if(enabled&&!userMuted&&ctx.state==='running'){hidden=document.hidden;applyVolumes();nextUpdate=0;update(true);}};
   }
+  let bundlePromise=null;
+  function loadAudioBundle(){
+    if(window.FISH_AUDIO_BUNDLE)return Promise.resolve();
+    if(!bundlePromise)bundlePromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='audio_bundle.js';tag.onload=()=>resolve();tag.onerror=()=>{tag.remove();reject(Error('Không nạp được audio_bundle.js'));};document.head.appendChild(tag);}).catch(e=>{bundlePromise=null;throw e;});
+    return bundlePromise;
+  }
   async function prepare(){
     ensureGraph();
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
     if(!ready){
       if(!preparePromise){
         preparePromise=(async()=>{
+          await loadAudioBundle();
           const entries=Object.entries(window.FISH_AUDIO_BUNDLE||{});
           if(!entries.length)throw Error('Thiếu audio_bundle.js');
-          await Promise.all(entries.filter(([k])=>!buffers.has(k)).map(([k,b])=>decode(k,b)));
+          const pending=entries.filter(([k])=>!buffers.has(k));
+          for(let i=0;i<pending.length;i+=6){await Promise.all(pending.slice(i,i+6).map(([k,b])=>decode(k,b)));await new Promise(r=>setTimeout(r,0));}
           ready=true;
         })().finally(()=>{preparePromise=null;});
       }
@@ -109,9 +117,7 @@ const FishAudio=(()=>{
     setButton();
     if(!enabled||userMuted)return;
     if(typeof window==='undefined'||!(window.AudioContext||window.webkitAudioContext))return;
-    prepare().then(()=>{
-      if(enabled&&!userMuted&&ctx?.state==='running'){hidden=document.hidden;applyVolumes();nextUpdate=0;update(true);}
-    }).catch(()=>{});
+    // Wait for pointer/key gesture; avoids blocked autoplay and mass decode at startup.
   }
   function spatial(x,y){
     if(!Number.isFinite(x)||!Number.isFinite(y))return {pan:0,gain:1,cut:11000};

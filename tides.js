@@ -1,0 +1,42 @@
+'use strict';
+// Tides of Life: deterministic calendar, individual breeding stock and fictional debt.
+(() => {
+ const active=()=>!!window.FishEconomy?.active();
+ const day=()=>Math.max(1,Math.floor(world.dayCount||1));
+ const hash=n=>{const x=Math.sin(n*91.731+17.39)*43758.5453;return x-Math.floor(x);};
+ const neutral={name:'Nắng đẹp',icon:'☀️',temp:0,light:1,o2:0,flow:1,egg:1,tint:'transparent',tip:'Ánh sáng ổn định.'};
+ const skies=[{...neutral,temp:.4,o2:.12,tip:'Nước ấm nhẹ, rong quang hợp tốt.'},
+ {name:'Mưa',icon:'🌧️',temp:-1,light:.78,o2:.12,flow:1.2,egg:1,tint:'rgba(72,105,140,.12)',tip:'Nước mát, ánh sáng dịu, dòng nhẹ.'},
+ {name:'Âm u',icon:'☁️',temp:-.5,light:.62,o2:-.12,flow:1,egg:1,tint:'rgba(39,54,83,.20)',tip:'Quang hợp yếu hơn.'},
+ {name:'Bão biển',icon:'⛈️',temp:-1.5,light:.45,o2:-.2,flow:1.75,egg:.85,tint:'rgba(26,33,70,.28)',tip:'Dòng chảy mạnh, trứng ấp chậm, ít O₂.'},
+ {name:'Hải lưu ấm',icon:'🌊',temp:.8,light:.95,o2:.3,flow:1.4,egg:1.08,tint:'rgba(34,130,136,.09)',tip:'Dòng nước giàu O₂, ấp nhanh hơn.'},
+ {name:'Đêm trăng sáng',icon:'🌕',temp:0,light:1,o2:0,flow:1,egg:1.20,tint:'rgba(93,110,189,.11)',tip:'Trứng ấp nhanh 20%; ánh trăng khi đêm.'}];
+ function forecast(d=day()){return d===1?skies[0]:skies[Math.floor(hash(d*3+2)*skies.length)];}
+ let skyDay=-1,sky=neutral;function weather(){if(!active())return neutral;const d=day();if(d!==skyDay){skyDay=d;sky=forecast(d);}return sky;}
+ const dayLength=()=>active()?360:72;
+ const temperature=()=>weather().temp;
+ function state(a){let s=a.tides;if(!s||typeof s!=='object'||Array.isArray(s)){s=a.tides={stockDay:day(),bought:[],debt:null,loans:0,defaults:0};}
+  if(s.stockDay!==day()||!Array.isArray(s.bought)){s.stockDay=day();s.bought=[];}s.bought=s.bought.filter(v=>Number.isInteger(v)&&v>=0&&v<4);return s;}
+ function offers(a){const s=state(a),d=day(),ids=Object.keys(SPECIES).map(Number).filter(id=>SPECIES[id].profile.group==='prey'&&!SPECIES[id].profile.traits.includes('spawningFrenzy')).sort((x,y)=>x-y);
+  const other=Object.keys(SPECIES).map(Number).filter(id=>['fighter','bottom','support'].includes(SPECIES[id].profile.group)&&!SPECIES[id].profile.traits.includes('spawningFrenzy')).sort((x,y)=>x-y);
+  const pair=[ids[Math.floor(hash(d*5)*ids.length)],other[Math.floor(hash(d*7+1)*other.length)]];
+  return pair.flatMap((id,p)=>!id?[]:[0,1].map(sex=>{const i=p*2+sex,base=FishEconomy.price(id);return {i,id,gender:sex?'F':'M',speed:Math.round((1.08+hash(d*31+i)*.22)*100)/100,immune:Math.round((1.12+hash(d*47+i)*.27)*100)/100,courage:Math.round((.55+hash(d*13+i)*.35)*100)/100,price:Math.ceil(base*(1.25+hash(d*17+i)*.25)/5)*5,bought:s.bought.includes(i)};}));}
+ function apply(f,o){f.gender=o.gender;f.genes.speedGene=o.speed;f.genes.immuneGene=o.immune;f.genes.courageGene=o.courage;f.speedMul=o.speed;f.breedCd=Math.min(f.breedCd,10);}
+ const RATE=.25,MAX_LOAN=2000;
+ function valid(s){if(s==null)return true;if(typeof s!=='object'||Array.isArray(s)||!Array.isArray(s.bought)||s.bought.length>4||s.bought.some(i=>!Number.isInteger(i)||i<0||i>3)||new Set(s.bought).size!==s.bought.length||![s.stockDay,s.loans,s.defaults].every(n=>Number.isSafeInteger(n)&&n>=0))return false;const d=s.debt;return d===null||!!d&&[d.principal,d.balance,d.start,d.due,d.lastInterest,d.lastCollect].every(Number.isSafeInteger)&&[500,1000,2000].includes(d.principal)&&d.balance>0&&d.balance<=d.principal*3&&d.start>=1&&d.due===d.start+2&&d.lastInterest>=d.start&&d.lastCollect>=0;}
+ function borrow(a,n){if(![500,1000,MAX_LOAN].includes(n)||state(a).debt||a.cash+n>1e12)return false;const s=state(a),d=day();s.debt={principal:n,balance:n,start:d,due:d+2,lastInterest:d,lastCollect:0};a.cash+=n;s.loans++;return true;}
+ function reduce(a,n){const s=state(a);if(!s.debt||!Number.isFinite(n)||n<=0)return 0;const paid=Math.min(s.debt.balance,Math.floor(n));s.debt.balance-=paid;if(s.debt.balance<=0)s.debt=null;return paid;}
+ function repay(a,n){if(!Number.isFinite(n)||n<=0)return 0;const paid=reduce(a,Math.min(a.cash,n));a.cash-=paid;a.spent+=paid;return paid;}
+ function accrue(a){const d=state(a).debt,today=day();if(!d||today<=d.lastInterest)return 0;const old=d.balance;d.balance=Math.min(d.principal*3,d.balance+Math.ceil(d.principal*RATE)*(today-d.lastInterest));d.lastInterest=today;return d.balance-old;}
+ function collect(a,seize,notify){const s=state(a),d=s.debt,today=day();if(!d||today<d.due||d.lastCollect===today||world.eventState?.active&&isRaidEvent())return false;d.lastCollect=today;s.defaults++;const paid=repay(a,Math.max(0,a.cash-100));if(paid)notify('Noir đã thu '+FishEconomy.fmt(paid)+' tiền quá hạn.');if(s.debt){const f=world.fishes.filter(f=>!f.isBoss&&!f.isKeeper).sort((x,y)=>FishEconomy.sellPrice(y)-FishEconomy.sellPrice(x))[0];if(f){const val=FishEconomy.sellPrice(f);if(seize(f)){const paid=reduce(a,val);if(val>paid){a.cash+=val-paid;a.earned+=val-paid;}notify('Noir tịch thu '+f.p.vi+' · trừ '+FishEconomy.fmt(paid)+' nợ.');}}}return true;}
+ function advice(a){const s=state(a);if(s.debt&&day()>=s.debt.due)return 'Noir đang đòi nợ. Bán bớt cá trước khi mất cá quý nhé.';if(world.nh3>55)return 'Nước đục quá, em thay nước trước khi mua thêm cá nhé.';if(world.o2<38)return 'Bể thiếu O₂. Chị khuyên em giảm tải hoặc bật sục khí.';if(!world.fishes.length)return 'Mình bắt đầu lại với một cặp dễ nuôi nhé.';if(world.fishes.filter(f=>f.p.group==='predator').length>world.fishes.length*.35)return 'Nhiều cá săn mồi quá. Em nhớ dự trữ thức ăn và bảo vệ cá con.';if(world.disaster.cooldown<60)return 'Biến cố sắp tới, giữ lại ít vốn phòng khi phải chữa bể.';return 'Chị có hai cặp cá cùng loài, đủ đực cái. Gen tốt, nhưng chúng vẫn cần nước sạch và đủ thức ăn để sinh sản.';}
+ let shopKey='',debtKey='';
+ const el=id=>document.getElementById(id);
+ function ui(a){if(!active())return;const s=state(a),d=s.debt,w=weather();if(el('tideWeather'))el('tideWeather').textContent=w.icon+' '+w.name+' · Mai: '+forecast(day()+1).icon;
+  if(el('tideDebtBadge'))el('tideDebtBadge').textContent=d?'Nợ '+FishEconomy.fmt(d.balance):'Noir · vay vốn';
+  if(el('tideShop')?.open){const list=offers(a),key=JSON.stringify([day(),s.bought,a.cash,advice(a),world.fishes.length,world.eggs.length,Math.floor(FishEconomy.capacity())]);if(shopKey!==key){shopKey=key;el('tideStock').innerHTML=`<p class="tide-say">${advice(a)}</p><small>Ngày ${day()} · ${w.icon} ${w.name}. Mai: ${forecast(day()+1).name}. ${w.tip}</small><h3>Hàng gây giống hôm nay</h3><div class="tide-stock">${list.map(o=>`<article><img src="${SPECIES[o.id].iconUrl}" alt=""><div><b>${SPECIES[o.id].profile.vi} ${o.gender==='M'?'♂ Đực':'♀ Cái'}</b><small>Tốc ${Math.round(o.speed*100)}% · Kháng ${Math.round(o.immune*100)}% · Dũng cảm ${Math.round(o.courage*100)}%</small><button class="hf-btn hf-btn-green" onclick="FishEconomy.buyBreeder(${o.i})" ${o.bought||a.cash<o.price||!FishEconomy.canAdd(o.id)?'disabled':''}>${o.bought?'Đã bán':'<img src="ui/hf/coin.png" alt="">'+FishEconomy.fmt(o.price)+' · Mua'}</button></div></article>`).join('')}</div><small>Cá thường vẫn mua ở Dock, cá hiếm ở Chợ hiếm. Hàng gây giống đổi lúc 00:00.</small>`;}}
+  if(el('tideLoan')?.open){const key=JSON.stringify([day(),d,a.cash,s.defaults]);if(debtKey!==key){debtKey=key;el('tideLoanBody').innerHTML=d?`<p class="tide-say">${day()>=d.due?'Đã đến hạn. Ta sẽ thu tiền, hoặc lấy cá có giá trị.':'Cứ đầu tư đi. Mỗi ngày, món nợ tăng thêm.'}</p><div class="tide-debt"><b><img src="ui/hf/coin.png" alt="">${FishEconomy.fmt(d.balance)}</b><small>Gốc ${FishEconomy.fmt(d.principal)} · Hạn ngày ${d.due} · Lãi mỗi ngày ${FishEconomy.fmt(Math.ceil(d.principal*RATE))}</small></div><div class="tide-actions"><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.repayLoan(100)" ${a.cash<1?'disabled':''}>Trả 100 xu</button><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.repayLoan(500)" ${a.cash<1?'disabled':''}>Trả 500 xu</button><button class="hf-btn hf-btn-red" onclick="FishEconomy.repayLoan(${d.balance})" ${a.cash<d.balance?'disabled':''}>Tất toán</button></div>`:`<p class="tide-say">Thiếu vốn? Ta cho vay. Đại dương chẳng có gì miễn phí.</p><div class="tide-actions">${[500,1000,2000].map(n=>`<button class="hf-btn hf-btn-yellow" onclick="FishEconomy.takeLoan(${n})"><img src="ui/hf/coin.png" alt="">Vay ${FishEconomy.fmt(n)}</button>`).join('')}</div>`;}}
+ }
+ function reset(){shopKey=debtKey='';skyDay=-1;}
+ window.Tides={active,dayLength,weather,forecast,temperature,state,offers,apply,valid,borrow,repay,accrue,collect,ui,reset,RATE};
+})();

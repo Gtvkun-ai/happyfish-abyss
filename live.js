@@ -680,6 +680,7 @@ function executeGiftAction(item) {
 }
 
 function handleTikTokEvent(msg, allowBroadcast = false) {
+  if(window.FishEconomy?.active())return;
   if (!msg || !msg.event) return;
   if (allowBroadcast && liveChannel && !liveState.active) {
     // Host clicked simulator in Tab 2 while OBS Live runs in Tab 1 -> forward it!
@@ -1165,6 +1166,7 @@ window.disconnectTikFinity = () => {
 // Clean Live Starter Tank: empty open ocean + ONLY 2 hardy armored seabed keepers (Ốc Kẹo + Cua Nâu)
 // Keeps water crystal-clean 24/7 while giving viewers 100% ownership of the tank & Top 1 spot!
 window.loadLiveStarterPreset = (broadcast = true) => {
+  if(window.FishEconomy?.active())return;
   if (broadcast && liveChannel && !liveState.active) {
     liveChannel.postMessage({ type: 'resetLive' });
   }
@@ -1189,6 +1191,7 @@ window.loadLiveStarterPreset = (broadcast = true) => {
 window.toggleLiveMode = (force) => {
   const app = document.querySelector('.app');
   const on = typeof force === 'boolean' ? force : !liveState.active;
+  if(window.FishEconomy?.active()){if(on){FishEconomy.save();window.open(location.href.split('?')[0]+'?live=1','_blank');}return;}
   liveState.active = on;
   app.classList.toggle('live', on);
   if (on) {
@@ -1216,6 +1219,7 @@ window.toggleLiveMode = (force) => {
 };
 
 window.toggleLiveHostPanel = (force) => {
+  if(window.FishEconomy?.active())return;
   const p = document.getElementById('liveHostPanel');
   if (!p) return;
   const open = typeof force === 'boolean' ? force : !p.classList.contains('open');

@@ -1,0 +1,13 @@
+.lw-raid-hint{font-size:10px;line-height:1.4;color:#c1d6cc}
+.lw-biome,.lw-social{background:#183c42;color:#c4e2d5;border:1px solid #456b69;border-radius:8px;padding:8px 10px;font-size:11px;line-height:1.45}
+.hf-dialog .lw-biome{background:rgba(255,255,255,.78);color:#12384f;border:1.5px solid #8bd3ee}
+.lw-offer{position:relative;display:flex;align-items:center;gap:14px;background:url(ui/hf/shop_card.png) center/100% 100% no-repeat;border-radius:14px;padding:14px 16px;box-shadow:0 5px 14px rgba(10,45,70,.16);color:#12364d}
+.hf-new-tag{position:absolute;top:-4px;left:-4px;width:44px;height:auto;pointer-events:none}
+.lw-offer>img:not(.hf-new-tag){width:72px;height:66px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.18))}
+.lw-offer div{display:grid;gap:5px;flex:1}
+.lw-offer b{font-size:14px;color:#0e334a}
+.lw-offer small{display:block;color:#356078}
+.lw-kicker{color:#0e5780!important;font-size:11px;letter-spacing:.1em;font-weight:800;margin-top:12px!important}
+.lw-market-row{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:8px;margin-bottom:4px;background:rgba(255,255,255,.7);border:1px solid #a8ddef;color:#12364d}
+.lw-market-row b{color:#c0392b}
+@media(max-width:720px){.lw-raid-hint{font-size:9px}.eco-status{max-width:52%}}

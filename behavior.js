@@ -20,7 +20,7 @@ function seedDailyPatches(e){const zones=world.zones.filter(z=>z.light>=.40&&z.o
   for(const [x,y] of points){const q=nearestFree(x,y,18);if(blocked(q.x,q.y,18)||e.patches.some(p=>dist(q.x,q.y,p.x,p.y)<140))continue;e.patches.push({...q,id:e.patches.length+1,mass:75,phase:e.patches.length*1.9});if(e.patches.length>=13)break;}
 }
 function updateEveryday(dt){const e=ecologyState();if(e.map!==world.bgId)resetEveryday(true);const s=ecologyState();if(!s.enabled)return;if(!s.patches.length)seedDailyPatches(s);
-  for(const p of s.patches){const env=sampleEnv(p.x,p.y);p.mass=clamp(p.mass+dt*(.65+env.light*.8+Math.max(0,env.o2-40)*.008)*(world.disaster.active==='algalBloom'?1.8:1),0,100);}
+  for(const p of s.patches){const env=sampleEnv(p.x,p.y);p.mass=clamp(p.mass+dt*(.65+env.light*.8+Math.max(0,env.o2-40)*.008)*(world.disaster.active==='algalBloom'?1.8:1)*(window.LivingWorld?.active()?LivingWorld.map().food:1),0,100);}
   if(world.timeSec<s.nextScan)return;s.nextScan=world.timeSec+1.25;
   const byUid=new Map(world.fishes.map(f=>[f.uid,f]));
   for(const f of world.fishes){const a=fishDaily(f);const b=byUid.get(a.buddyUid);if(!b||b.everyday?.buddyUid!==f.uid){a.buddyUid=null;a.playUntil=0;}else if(a.playUntil>world.timeSec&&(!dailySocial(f)||!dailySocial(b)||dist(f.x,f.y,b.x,b.y)>450||['flee','dash','mob','grudge','hide','rest','o2','cool'].includes(f.intent)||['flee','dash','mob','grudge','hide','rest','o2','cool'].includes(b.intent))){a.playUntil=b.everyday.playUntil=0;}}

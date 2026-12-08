@@ -1,0 +1,103 @@
+/* Happy Fish Original Shop/Economy skin scoped to economy-mode & dialogs; Sandbox/LIVE untouched. */
+.eco-only,.eco-bar,.eco-status{display:none!important}
+.economy-mode .eco-only{display:inline-flex!important}
+.economy-mode .sandbox-only,.economy-mode [data-sandbox]{display:none!important}
+.economy-mode #btnDock{--tool-icon:url(ui/hf/icon_buyfish.png)}
+.economy-mode #btnAbyssDex{--tool-icon:url(ui/hf/icon_dex.png)}
+.economy-mode .eco-bar{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap;color:#e7f6ff;font-size:12px}
+.hf-coin-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 6px;border-radius:999px;background:linear-gradient(180deg,#1a4861,#0d2a3d);border:1.5px solid #f4c44e;box-shadow:inset 0 1px rgba(255,255,255,.25),0 2px 6px rgba(0,0,0,.35)}
+.hf-coin-pill img{width:20px;height:20px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.eco-bar strong{font-size:14px;color:#ffe67a;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.eco-bar small{white-space:nowrap;color:#b8e1da;font-size:11px}
+.hf-nav-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 9px!important;border-radius:999px!important;background:linear-gradient(180deg,#2c6278,#1a4254)!important;border:1px solid #75b9ce!important;color:#f2fbff!important;font-size:11.5px!important;font-weight:700!important;box-shadow:inset 0 1px rgba(255,255,255,.25),0 2px 4px rgba(0,0,0,.3)!important;cursor:pointer}
+.hf-nav-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.hf-nav-btn img{width:18px;height:18px;object-fit:contain;flex:none}
+.hf-nav-btn.hf-sell-trigger{background:linear-gradient(180deg,#3f9b42,#236e27)!important;border-color:#96e88f!important}
+.eco-bar .tide-noir-btn{background:linear-gradient(180deg,#523856,#332238)!important;border-color:#c68f94!important;color:#ffe2d5!important}
+.hf-dock-sell{background:linear-gradient(180deg,#44a347,#26742b)!important;border-color:#96e88f!important;color:#fff!important;border-radius:999px!important;padding:4px 10px!important;font-weight:700!important;align-items:center;gap:4px}
+
+/* Economy Fish Dock cards styled with Happy Fish NewShop_itemBorad */
+.economy-mode .fish-btn{min-height:112px;background:url(ui/hf/shop_card.png) center/100% 100% no-repeat!important;border:0!important;border-radius:10px!important;padding:7px 8px 6px!important;box-shadow:0 3px 8px rgba(4,16,28,.35);transition:transform .12s,filter .12s}
+.economy-mode .fish-btn:hover{transform:translateY(-2px);filter:brightness(1.04)}
+.economy-mode .fish-btn .fname{color:#12364d!important;font-weight:800!important;font-size:11.5px!important}
+.economy-mode .fish-btn .frole{color:#356078!important;font-weight:600!important}
+.economy-mode .fish-btn.is-poor,.economy-mode .fish-btn.is-full{opacity:.62}
+.eco-price{display:inline-flex;align-items:center;justify-content:center;gap:4px;margin-top:2px;padding:2px 8px;border-radius:999px;background:rgba(16,58,82,.88);border:1px solid #f4c44e;font-size:11px;font-weight:800;color:#ffe474}
+.eco-price img{width:13px;height:13px;object-fit:contain}
+.hf-sale-tag{position:absolute;left:5px;top:5px;padding:1px 5px;border-radius:999px;background:linear-gradient(180deg,#ff5b4d,#cc2117);color:#fff;font-size:9.5px;font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+
+/* Inspector sell box */
+.eco-sale{display:grid;gap:7px;background:linear-gradient(180deg,#1a4152,#13303e);border:1.5px solid #63a4b8;padding:9px 10px;border-radius:10px;font-size:11.5px}
+.eco-sale-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#dff3fb}
+.eco-sale-head b{color:#ffe474}
+.eco-sale-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.eco-sale button:disabled,.eco-status button:disabled{opacity:.45;cursor:not-allowed}
+
+/* Status widget */
+.eco-status{position:absolute;right:12px;top:12px;z-index:6;max-width:min(320px,50%);padding:8px 10px;background:#102b35eb;border:1px solid #6099a8;border-radius:10px;gap:5px;flex-direction:column;color:#dceeea;font-size:11px;pointer-events:auto;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.economy-mode:not(.zen):not(.live) .eco-status{display:flex!important}
+.eco-status button[hidden]{display:none!important}
+.eco-status #ecoRaid{font-weight:700;color:#ffe074}
+.eco-status #ecoNotice{color:#afd0cb}
+.eco-status-btns{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+.eco-status-btns button{flex:1 1 auto;padding:5px 8px;border-radius:8px;border:1px solid #68b0c4;background:linear-gradient(180deg,#1f4f63,#133443);color:#ecf8ff;font-size:11px;font-weight:700;cursor:pointer}
+.eco-status-btns button:hover:not(:disabled){filter:brightness(1.12)}
+.eco-status #ecoShelter.is-active{border-color:#38bdf8;background:linear-gradient(180deg,#0e6991,#0b4663);color:#e0f7ff;box-shadow:0 0 0 1px rgba(56,189,248,.35)}
+.eco-status #ecoSupport{border-color:#f4c44e;background:linear-gradient(180deg,#6e4e18,#49320c);color:#ffebb0}
+.eco-cost{color:#ffe074;font-size:10px;margin-left:auto;white-space:nowrap}
+
+/* Happy Fish Original Dialog Skin (CommonDialog_bg + 3D glossy buttons) */
+.eco-panel.hf-dialog{width:min(540px,92vw);max-height:84dvh;overflow:auto;background:linear-gradient(180deg,rgba(240,250,255,.88),rgba(218,242,253,.94)),url(ui/hf/dialog_bg.png) center/cover no-repeat!important;color:#14364b!important;border:3px solid #ffffff!important;border-radius:18px!important;padding:18px 20px!important;font-size:13px;line-height:1.5;box-shadow:0 18px 48px rgba(4,20,38,.65),inset 0 0 0 2px #8bd3ee!important}
+.eco-panel.hf-dialog::backdrop{background:rgba(4,18,32,.62);backdrop-filter:blur(3px)}
+.eco-panel.hf-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;margin-bottom:10px;border-bottom:2px solid rgba(56,143,184,.28)}
+.eco-panel.hf-dialog h2{display:flex;align-items:center;gap:8px;font-size:19px;margin:0;color:#0e3d59!important;text-shadow:0 1px 0 rgba(255,255,255,.85)}
+.hf-title-ico{width:28px;height:28px;object-fit:contain;flex:none}
+.eco-panel.hf-dialog p{margin:9px 0;color:#1b455f}
+.eco-panel.hf-dialog small{color:#3c6982}
+.hf-close{background:none!important;border:0!important;padding:0!important;box-shadow:none!important;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.hf-close img{width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+.hf-close:hover{transform:scale(1.07)}
+.eco-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+
+/* Glossy 3D Happy Fish Buttons */
+.hf-btn{display:inline-flex!important;align-items:center;justify-content:center;gap:5px;border:0!important;border-radius:999px!important;padding:7px 14px!important;min-height:32px;font-weight:800!important;font-size:12px!important;color:#ffffff!important;text-shadow:0 1px 2px rgba(0,0,0,.55)!important;background:url(ui/hf/btn_blue.png) center/100% 100% no-repeat!important;box-shadow:0 3px 6px rgba(8,28,48,.28)!important;cursor:pointer;transition:transform .1s,filter .12s}
+.hf-btn-green{background-image:url(ui/hf/btn_green.png)!important}
+.hf-btn-blue{background-image:url(ui/hf/btn_blue.png)!important}
+.hf-btn-yellow{background-image:url(ui/hf/btn_yellow.png)!important}
+.hf-btn-red{background-image:url(ui/hf/btn_red.png)!important}
+.hf-btn:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
+.hf-btn:active:not(:disabled){transform:translateY(1px)}
+.hf-btn:disabled{background-image:url(ui/hf/btn_gray.png)!important;opacity:.72!important;cursor:not-allowed}
+.hf-btn img{width:16px;height:16px;object-fit:contain}
+.hf-btn-sm{padding:4px 11px!important;min-height:26px;font-size:11px!important}
+
+/* Coin price chip */
+.hf-price-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(15,52,77,.9);border:1px solid #f4c44e;color:#ffe474;font-size:11.5px;white-space:nowrap}
+.hf-price-chip.inline{vertical-align:middle;margin-left:4px}
+.hf-price-chip img{width:15px;height:15px;object-fit:contain}
+
+/* Sell Fish Market Modal */
+.eco-panel.hf-dialog.hf-sell-dialog{width:min(780px,94vw)}
+.hf-sell-summary{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.72);border:1.5px solid #96d6ec;margin-bottom:10px;color:#12384f}
+.hf-warn-txt{color:#b91c1c!important;font-weight:700}
+.hf-sell-toolbar{display:grid;gap:8px;margin-bottom:12px}
+.hf-chip-row{display:flex;flex-wrap:wrap;gap:5px}
+.hf-chip{padding:4px 10px!important;border-radius:999px!important;border:1.5px solid #6db4cd!important;background:rgba(255,255,255,.82)!important;color:#174763!important;font-size:11px!important;font-weight:700!important;cursor:pointer}
+.hf-chip.active{background:url(ui/hf/btn_blue.png) center/100% 100% no-repeat!important;border-color:transparent!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.hf-sell-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.hf-sell-actions select{background:#fff!important;color:#14364b!important;border:1.5px solid #6db4cd!important;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:600}
+.hf-sell-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:9px;max-height:48dvh;overflow-y:auto;padding-right:2px}
+.hf-sell-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:10px 11px;border-radius:12px;background:url(ui/hf/shop_card.png) center/100% 100% no-repeat;box-shadow:0 4px 10px rgba(10,45,70,.16);color:#12364d}
+.hf-card-badge{position:absolute;right:8px;top:7px;padding:1px 7px;border-radius:999px;background:linear-gradient(180deg,#ff6a42,#d6281c);color:#fff;font-size:10px;font-weight:800;box-shadow:0 2px 4px rgba(0,0,0,.22)}
+.hf-sell-top{display:flex;align-items:center;gap:9px;min-width:0}
+.hf-sell-top img{width:52px;height:44px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
+.hf-sell-top>div{min-width:0;display:grid;gap:2px}
+.hf-sell-top b{font-size:12.5px;color:#0e334a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hf-sell-top small{font-size:10.5px;color:#356078}
+.hf-sell-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:4px;border-top:1px dashed rgba(45,112,148,.28)}
+.hf-sell-btns{display:flex;gap:4px}
+.hf-sell-empty{grid-column:1/-1;text-align:center;padding:24px;color:#356078;font-weight:600}
+
+.economy-mode.zen .eco-bar,.economy-mode.live .eco-bar{display:none!important}
+@media(max-width:1000px),(max-height:760px){.eco-status{top:auto;bottom:80px;right:8px;max-width:min(250px,50%);font-size:10px;padding:5px 7px}.economy-mode .eco-bar{gap:4px}.eco-bar strong{font-size:12px}.hf-nav-btn{padding:3px 7px!important;font-size:10.5px!important}.economy-mode .fish-btn{min-height:94px}}
+@media(max-height:440px){.eco-bar small{display:none}.eco-status{bottom:69px}}

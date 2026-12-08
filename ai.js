@@ -843,6 +843,8 @@
       const attacking=['hunt','grudge','mob','nip','bodyguard','duel'].includes(mode);
       if(!attacking){f.huntTarget=null;f.dashLeft=0;}
       if(mode!=='eggRaid' && f.everyday) f.everyday.raidEgg=null;
+      f.burstTimer = Math.max(0, (f.burstTimer || 0) - dt);
+      f.burstCd = Math.max(0, (f.burstCd || 0) - dt);
       if(Object.hasOwn(SPECIES_MODES,mode) && target){({spd,staminaRate,arrive}=executeSpecies(f,mode,target,spd,dt));}
       else if(LIFE_MODES.has(mode) && target){({spd,staminaRate,arrive}=executeEveryday(f,mode,target,spd,dt));}
       else if(mode==='air' && target){f.tx=target.x;f.ty=target.y;f.intent='air';spd*=1.1;arrive=true;}
@@ -875,14 +877,19 @@
           addPopup(target.x,target.y-24,curedIch?'🩺 Khỏi nấm!':'🩺 +20 HP','#6ee7b7');
         }
       }else if(mode==='raid' && target){
-        // Smooth Boss/Mimic Raid swooping: lunge in when biteCd ready, circle dynamically while recharging!
+        // Smooth Boss/Mimic/Mushroom Raid swooping + dodge burst on Boss windup!
         f.intent = 'raid';
         const ang = Math.atan2(f.y - target.y, f.x - target.x) + (f.uid % 2 ? 0.65 : -0.65);
-        const orbitR = f.biteCd <= 0.15 ? 78 : 195;
+        const bossWindup = (target.chargeWindup > 0) || (target.skillCd > 0 && target.skillCd < 0.72);
+        const orbitR = bossWindup ? 290 : (f.biteCd <= 0.15 ? 78 : 225);
         f.tx = target.x + Math.cos(ang) * orbitR;
         f.ty = target.y + Math.sin(ang) * orbitR * 0.72;
-        spd *= f.biteCd <= 0.15 ? 1.55 : 1.15;
-        staminaRate = 10;
+        if (bossWindup && dTo(target) < 280 && !f.exhausted && f.stamina >= 28 && f.burstTimer <= 0 && f.burstCd <= 0) {
+          f.burstTimer = 0.95; f.burstCd = 2.6; soundEffect('dash', f.x, f.y, size / 100);
+        }
+        const raidBurst = f.burstTimer > 0 && f.stamina > 8;
+        spd *= raidBurst ? 1.85 : (f.biteCd <= 0.15 ? 1.55 : 1.18);
+        staminaRate = raidBurst ? -32 : 10;
       }else if(mode==='rest'||mode==='hide'||mode==='shelter'){
         if(target){
           // Spread sheltering fish organically inside cave/kelp with gentle nervous sway instead of freezing on 1 pixel!
@@ -890,8 +897,12 @@
           const oy = mode==='shelter' ? (Math.cos(world.timeSec * 1.5 + f.uid) * 9) : 0;
           f.tx = target.x + ox; f.ty = target.y + oy; arrive = true;
         } else { f.tx = f.x; f.ty = f.y; arrive = true; }
-        spd*=mode==='shelter'?1.25:(mode==='hide'?.70:(f.exhausted?.50:.72));
-        staminaRate=mode==='shelter'?16:24;
+        if (mode === 'shelter' && !f.hiddenInCave && target && dTo(target) > 48 && !f.exhausted && f.stamina >= 24 && f.burstTimer <= 0 && f.burstCd <= 0) {
+          f.burstTimer = 1.25; f.burstCd = 2.5; soundEffect('dash', f.x, f.y, size / 100);
+        }
+        const shelBurst = mode === 'shelter' && f.burstTimer > 0 && f.stamina > 8;
+        spd*=shelBurst ? 1.98 : (mode==='shelter'?1.30:(mode==='hide'?.70:(f.exhausted?.50:.72)));
+        staminaRate=shelBurst ? -32 : (mode==='shelter'?14:24);
         if(target && dTo(target)<(target.r||48) && f.hunger>22 && env.o2>30 && world.nh3<50 && f.venomTimer<=0 && f.ichTimer<=0){
           f.hp=Math.min(f.maxHp,f.hp+3.4*dt);f.hunger=Math.max(0,f.hunger-.38*dt);
         }
@@ -928,7 +939,12 @@
             f.intent = 'baitball';
           } else if(refuge && len>45 && dTo(refuge)<240 && dist(refuge.x,refuge.y,target.x,target.y)>len+20){f.tx=refuge.x;f.ty=refuge.y;arrive=true;}
         }else if(refuge && len>45 && (f.p.group==='prey'||hasTrait(f,'plantStealth')) && dTo(refuge)<240 && dist(refuge.x,refuge.y,target.x,target.y)>len+20){f.tx=refuge.x;f.ty=refuge.y;arrive=true;}
-        spd*=hasTrait(f,'agileDodge')?1.65:1.38;staminaRate=-12;
+        if ((len < 200 || target.dashLeft > 0 || target.intent === 'dash') && !f.exhausted && f.stamina >= 28 && f.burstTimer <= 0 && f.burstCd <= 0) {
+          f.burstTimer = 1.15; f.burstCd = 2.8; soundEffect('dash', f.x, f.y, size / 100);
+        }
+        const fleeBurst = f.burstTimer > 0 && f.stamina > 8;
+        spd *= (hasTrait(f,'agileDodge')?1.65:1.38) * (fleeBurst ? 1.45 : 1);
+        staminaRate = fleeBurst ? -36 : -12;
       }else if(attacking && target){
         const d=dTo(target), strike=(size+fishSize(target))*.24+(hasTrait(f,'suctionStrike')?24:8);
         if(mode==='duel'){ f.stamina = Math.max(f.stamina, 55); f.exhausted = false; }
@@ -1058,7 +1074,10 @@
         }
         if(env.o2<28 && f.p.group!=='bottom' && !isCrawler(f))f.ty=WATER_TOP+22;
       }
-      if(f.exhausted){spd*=.65;staminaRate=Math.max(10,staminaRate);f.dashLeft=0;}
+      if(f.exhausted){spd*=.65;staminaRate=Math.max(10,staminaRate);f.dashLeft=0;f.burstTimer=0;}
+      if (f.burstTimer > 0 && f.stamina > 8 && !f.hiddenInCave && Math.random() < 0.42) {
+        world.particles.push({ x: f.x - Math.sign(f.vx || f.facing || 1) * 14, y: f.y + (Math.random() - 0.5) * 8, vx: -f.vx * 0.25, vy: -12, r: 2.2, kind: 'bubble', life: 0.35 });
+      }
       f.stamina=clamp(f.stamina+staminaRate*dt,0,100);
       // Pair cooldowns and minimum maturity with natural carrying capacity (now includes rare paired breeding for non-salmon predators!).
       const fast=hasTrait(f,'fastBreed');

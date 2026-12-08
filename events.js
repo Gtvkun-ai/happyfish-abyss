@@ -564,6 +564,11 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
     f.inkBlind = Math.max(f.inkBlind || 0, opts.blind);
   }
   if (f.hp <= 0) {
+    // Anti-wipe guard: preserve the last non-boss survivor so 1 event never empties a whole tank to 0 fish
+    if (!opts.allowWipe && world.fishes.filter(x => !x.isBoss).length <= 1) {
+      f.hp = 1;
+      return dmg;
+    }
     f.hp = 0;
     eventState.casualties = (eventState.casualties || 0) + 1;
     addPopup(f.x, f.y - 26, opts.killPopup || '💀 TỬ NẠN!', '#ef4444');
@@ -635,7 +640,7 @@ function applyBossEscapeConsequence(key, actor) {
       if (!f.hiddenInCave && !f.onDryRock) f.venomTimer = Math.max(f.venomTimer || 0, 9.0);
       damageFishFromEvent(f, f.maxHp * 0.25, { caveMult: 0.2, cause: `Nọc độc ${name}`, killPopup: '🐍 TRÚNG ĐỘC CHẾT!' });
     } else if (key === 'boss_witch') {
-      f.energy = Math.max(0, (f.energy ?? 100) - 65);
+      f.stamina = Math.max(0, (f.stamina ?? 100) - 65);
       damageFishFromEvent(f, f.maxHp * 0.25, { caveMult: 0.22, blind: 4.5, cause: `Lời nguyền ${name}`, killPopup: '🧙 NGUYỀN HỒN!' });
     } else if (key === 'boss_judge') {
       damageFishFromEvent(f, f.maxHp * 0.24, { caveMult: 0.2, cause: `Án trảm ${name}`, killPopup: '⚖️ ÁN TRẢM!' });
@@ -762,7 +767,8 @@ function handleBossVictory(boss, isTreasureJackpot = false) {
   for (const f of world.fishes) {
     f.hp = f.maxHp;
     f.hunger = Math.min(100, f.hunger + 45);
-    f.energy = 100;
+    f.stamina = 100;
+    f.exhausted = false;
     f.eventBleed = 0;
     f.inkBlind = 0;
     f.ichTimer = 0;
@@ -1026,8 +1032,8 @@ function updateEvents(dt) {
       }
       if (d < 138) {
         const coreStrength = 1 - d / 138;
-        f.energy = Math.max(0, (f.energy ?? 100) - 26 * coreStrength * dt);
-        damageFishFromEvent(f, Math.max(3.0, f.maxHp * 0.078) * coreStrength * dt, {
+        f.stamina = Math.max(0, (f.stamina ?? 100) - 28 * coreStrength * dt);
+        damageFishFromEvent(f, Math.max(3.0, f.maxHp * 0.072) * coreStrength * dt, {
           caveMult: 0.2,
           flash: 0.16,
           cause: 'Bị mắt xoáy nước nghiền nát',
@@ -1118,7 +1124,7 @@ function updateEvents(dt) {
         world.nh3 = Math.min(100, world.nh3 + 0.55 * dt);
         a.skillCd -= dt;
         if (a.skillCd <= 0) {
-          a.skillCd = 3.8;
+          a.skillCd = 4.8;
           playActorAnim(a, a.sp.hasExt ? 'ext' : 'eat', false);
           world.shockwaves.push({ x: a.x, y: a.y - 25, r: 16, maxR: 310, life: 0.75, maxLife: 0.75, color: '#a3e635' });
           addPopup(a.x, a.y - 80, '🍄 PHÁT TÁN BÀO TỬ ĐỘC!', '#bef264');
@@ -1131,7 +1137,7 @@ function updateEvents(dt) {
                 f.ichTimer = Math.max(f.ichTimer || 0, 10.5);
                 f.venomTimer = Math.max(f.venomTimer || 0, 5.0);
               }
-              damageFishFromEvent(f, Math.max(12, f.maxHp * 0.16), {
+              damageFishFromEvent(f, Math.max(9, f.maxHp * 0.11), {
                 caveMult: 0.18,
                 flash: 0.35,
                 cause: `Nhiễm bào tử ${a.name}`,
@@ -1177,13 +1183,13 @@ function updateEvents(dt) {
             const snapRange = 145;
             const targets = world.fishes.filter(f => !f.hiddenInCave && !f.onDryRock && !f.isBoss && Math.hypot(f.x - a.x, f.y - a.y) < snapRange);
             if (targets.length) {
-              a.attackCd = 1.65 * cdScale;
+              a.attackCd = 2.0 * cdScale;
               playActorAnim(a, 'eat', false);
               world.shake = Math.max(world.shake, 7);
               soundEffect('bite', a.x, a.y);
               for (const f of [...targets]) {
                 if (!world.fishes.includes(f)) continue;
-                const dmg = Math.max(18, f.maxHp * 0.28) * enrageMul;
+                const dmg = Math.max(12, f.maxHp * 0.19) * enrageMul;
                 f.vx += (f.x >= a.x ? 1 : -1) * 190;
                 damageFishFromEvent(f, dmg, {
                   caveMult: 0.25,
@@ -1230,12 +1236,12 @@ function updateEvents(dt) {
           for (const f of [...world.fishes]) {
             if (!world.fishes.includes(f) || f.onDryRock) continue;
             if (Math.hypot(f.x - a.x, f.y - a.y) < 132 && f.hitFlash <= 0) {
-              const dmg = Math.max(20, f.maxHp * 0.31) * enrageMul;
+              const dmg = Math.max(15, f.maxHp * 0.22) * enrageMul;
               f.vx += a.facing * 280;
               f.vy += (f.y >= a.y ? 1 : -1) * 150;
               damageFishFromEvent(f, dmg, {
                 caveMult: 0.24,
-                bleed: 5.0,
+                bleed: 4.5,
                 flash: 0.55,
                 cause: 'Bị Boss Cá Mập Hổ xé xác',
                 killPopup: '🦈 CÁ MẬP XÉ XÁC!',
@@ -1257,8 +1263,8 @@ function updateEvents(dt) {
           }
           a.skillCd -= dt;
           if (a.skillCd <= 0) {
-            a.skillCd = 3.2 * cdScale;
-            a.chargeWindup = 0.65;
+            a.skillCd = 4.1 * cdScale;
+            a.chargeWindup = 0.85;
             const candidates = world.fishes.filter(f => !f.hiddenInCave && !f.onDryRock && !f.isBoss);
             candidates.sort((u, v) => (u.hp / Math.max(1, u.maxHp)) - (v.hp / Math.max(1, v.maxHp)));
             a.lockTargetUid = candidates[0]?.uid || null;
@@ -1321,7 +1327,7 @@ function updateEvents(dt) {
         }
         a.skillCd -= dt;
         if (a.skillCd <= 0) {
-          const baseCd = a.subKind === 'angler' ? 3.5 : (a.subKind === 'dragon_rider' ? 3.2 : (a.subKind === 'judge' ? 4.8 : (a.subKind === 'witch' ? 3.8 : 3.6)));
+          const baseCd = a.subKind === 'angler' ? 4.6 : (a.subKind === 'dragon_rider' ? 4.4 : (a.subKind === 'judge' ? 5.4 : (a.subKind === 'witch' ? 4.8 : (a.subKind === 'naga' ? 4.8 : 5.0))));
           a.skillCd = baseCd * cdScale;
           playActorAnim(a, 'eat', false);
           world.shake = Math.max(world.shake, 10);
@@ -1350,7 +1356,7 @@ function updateEvents(dt) {
                     });
                     soundEffect('kill', jawX, jawY);
                   } else {
-                    const dmg = Math.max(16, f.maxHp * 0.26) * enrageMul;
+                    const dmg = Math.max(12, f.maxHp * 0.18) * enrageMul;
                     damageFishFromEvent(f, dmg, {
                       caveMult: 0.22,
                       flash: 0.45,
@@ -1381,7 +1387,7 @@ function updateEvents(dt) {
               if (!world.fishes.includes(f) || f.onDryRock) continue;
               const d = Math.hypot(f.x - a.x, f.y - a.y);
               if (d < 290) {
-                damageFishFromEvent(f, Math.max(14, f.maxHp * 0.20) * enrageMul, {
+                damageFishFromEvent(f, Math.max(10, f.maxHp * 0.13) * enrageMul, {
                   caveMult: 0.2,
                   flash: 0.4,
                   cause: 'Bị sóng âm ti của Phán Quan',
@@ -1400,7 +1406,7 @@ function updateEvents(dt) {
               const d = Math.hypot(f.x - a.x, f.y - a.y);
               if (d < 360) {
                 if (!f.hiddenInCave && f.intent !== 'shell') f.venomTimer = Math.max(f.venomTimer || 0, 6.5);
-                const dmg = Math.max(17, f.maxHp * (d < 160 ? 0.28 : 0.18)) * enrageMul;
+                const dmg = Math.max(12, f.maxHp * (d < 160 ? 0.19 : 0.12)) * enrageMul;
                 damageFishFromEvent(f, dmg, {
                   caveMult: 0.2,
                   flash: 0.45,
@@ -1420,19 +1426,19 @@ function updateEvents(dt) {
               if (!world.fishes.includes(f) || f.onDryRock) continue;
               const d = Math.hypot(f.x - a.x, f.y - a.y);
               if (d < 380) {
-                const hit = damageFishFromEvent(f, Math.max(13, f.maxHp * 0.20) * enrageMul, {
+                const hit = damageFishFromEvent(f, Math.max(10, f.maxHp * 0.13) * enrageMul, {
                   caveMult: 0.2,
                   blind: 3.0,
                   flash: 0.45,
                   cause: 'Bị Phù Thủy hút cạn sinh lực',
                   killPopup: '🧙 HÚT HỒN!',
                 });
-                if (hit > 0 && !f.hiddenInCave) drained += Math.round(a.maxHp * 0.028);
+                if (hit > 0 && !f.hiddenInCave) drained += Math.round(a.maxHp * 0.022);
               }
             }
             if (drained > 0) {
-              a.hp = Math.min(a.maxHp, a.hp + Math.min(Math.round(a.maxHp * 0.12), drained));
-              addPopup(a.x, a.y - 60, `🧙 HỒI +${Math.min(Math.round(a.maxHp * 0.12), drained)} HP`, '#c084fc');
+              a.hp = Math.min(a.maxHp, a.hp + Math.min(Math.round(a.maxHp * 0.10), drained));
+              addPopup(a.x, a.y - 60, `🧙 HỒI +${Math.min(Math.round(a.maxHp * 0.10), drained)} HP`, '#c084fc');
             }
           } else if (a.subKind === 'dragon_rider') {
             // Hellfire Meteor Rain: 3 fireballs across the tank!
@@ -1448,7 +1454,7 @@ function updateEvents(dt) {
                 if (!world.fishes.includes(f) || f.onDryRock) continue;
                 const dM = Math.hypot(f.x - fx, f.y - fy);
                 if (dM < 195) {
-                  damageFishFromEvent(f, Math.max(18, f.maxHp * 0.27) * (1 - dM / 250) * enrageMul, {
+                  damageFishFromEvent(f, Math.max(12, f.maxHp * 0.18) * (1 - dM / 250) * enrageMul, {
                     caveMult: 0.18,
                     flash: 0.45,
                     cause: 'Bị cầu lửa Kỵ Sĩ Hắc Long thiêu đốt',
@@ -1471,7 +1477,7 @@ function updateEvents(dt) {
                 const k = 0.45 + 0.55 * (1 - d / 340);
                 f.vx += ((f.x - a.x) / (d || 1)) * 260 * k;
                 f.vy += ((f.y - a.y) / (d || 1)) * 200 * k;
-                const dmg = Math.max(18, f.maxHp * 0.25) * k * enrageMul;
+                const dmg = Math.max(12, f.maxHp * 0.17) * k * enrageMul;
                 damageFishFromEvent(f, dmg, {
                   caveMult: 0.22,
                   blind: 3.5,

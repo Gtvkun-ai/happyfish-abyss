@@ -184,11 +184,28 @@
     }
   }
 
+  function setLoadingProgress(pct, text) {
+    const fill = document.getElementById('loadBarFill');
+    const st = document.getElementById('loadStatus');
+    if (fill) fill.style.width = clamp(pct, 5, 100) + '%';
+    if (st && text) st.textContent = text;
+  }
+  function hideLoadingOverlay() {
+    const ov = document.getElementById('loadingOverlay');
+    if (!ov || ov.dataset?.hidden) return;
+    if (ov.dataset) ov.dataset.hidden = '1';
+    ov.classList?.add('done');
+    setTimeout(() => { if (ov.style) ov.style.display = 'none'; }, 380);
+  }
+  setLoadingProgress(38, 'Đang khởi tạo đồ họa WebGL...');
+
   function resizeCanvases() {
     const rect = stageWrap.getBoundingClientRect();
-    const vw = Math.max(320, Math.floor(rect.width));
-    const vh = Math.max(260, Math.floor(rect.height));
-    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const vw = Math.max(240, Math.floor(rect.width));
+    const vh = Math.max(200, Math.floor(rect.height));
+    const isCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const maxDpr = isCoarse ? 1.5 : 2;
+    const dpr = Math.min(maxDpr, Math.max(1, window.devicePixelRatio || 1));
     world.vw = vw; world.vh = vh; world.dpr = dpr;
     stageWrap.style.setProperty('--stage-height', rect.height+'px');
     const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr);
@@ -207,6 +224,8 @@
     }
   }
   window.addEventListener('resize', resizeCanvases);
+  window.addEventListener('orientationchange', () => { setTimeout(resizeCanvases, 140); });
+  window.visualViewport?.addEventListener('resize', resizeCanvases);
 
   // Load bundled 20 fishes & 4 HD backgrounds (100% offline safe)
   function initBundle(onReady) {
@@ -223,8 +242,24 @@
     }
 
     const items = window.FISH_BUNDLE || [];
-    let remaining = items.length;
-    if (!remaining) return;
+    const total = items.length;
+    let remaining = total;
+    if (!remaining) {
+      setLoadingProgress(100, 'Không tìm thấy dữ liệu cá!');
+      hideLoadingOverlay();
+      return;
+    }
+    setLoadingProgress(44, `Đang giải mã 0/${total} loài cá Spine HD...`);
+
+    const finishOne = () => {
+      const done = total - remaining + 1;
+      setLoadingProgress(44 + Math.round((done / total) * 54), `Đang nạp sinh vật (${done}/${total})...`);
+      if (--remaining === 0) {
+        setLoadingProgress(100, 'Đại dương đã sẵn sàng!');
+        onReady();
+        hideLoadingOverlay();
+      }
+    };
 
     for (const entry of items) {
       const img = new Image();
@@ -252,8 +287,9 @@
           animData,
           crownAtt,
         };
-        if (--remaining === 0) onReady();
+        finishOne();
       };
+      img.onerror = finishOne;
       img.src = entry.sheetUrl;
     }
   }
@@ -311,6 +347,7 @@
         }
       });
       btn.addEventListener('mousemove', (e) => {
+        if (window.matchMedia?.('(pointer: coarse)').matches) return;
         tip.style.display = 'block';
         tip.style.left = Math.min(window.innerWidth - 275, e.clientX + 12) + 'px';
         tip.style.top = Math.max(10, e.clientY - 125) + 'px';
@@ -493,7 +530,8 @@
       }
     }
 
-    return { aggressionOffset: aggr, sizeGene: sizeG, speedGene: spdG, immuneGene: immG, tint, colorLabel, mutations };
+    const inheritMind = key => parent ? clamp(((parent.genes[key]??.5)+(mate.genes[key]??.5))*.5+(Math.random()-.5)*.18,0,1) : Math.random();
+    return { aggressionOffset: aggr, sizeGene: sizeG, speedGene: spdG, immuneGene: immG, curiosityGene: inheritMind('curiosityGene'), socialGene: inheritMind('socialGene'), tint, colorLabel, mutations };
   }
 
   function describeTemperament(aggr) {
@@ -801,6 +839,7 @@
       <div style="font-size:11px;color:#7dd3fc">Ý định: <b>${INTENT[f.intent]||''} ${INTENT_LABEL[f.intent]||f.intent}</b> · Dòng #${f.lineage}</div>
       <div style="font-size:11px;color:#7dd3fc">📍 ${local.zone} · ${local.temp.toFixed(1)}°C · O₂ ${Math.round(local.o2)}% · Sáng ${Math.round(local.light*100)}%</div>
       ${everydayInfo(f)?`<div style="font-size:11px;color:#a7f3d0">Đời sống: ${everydayInfo(f)}</div>`:''}
+      ${speciesInfo(f)?`<div style="font-size:11px;color:#a7f3d0">${speciesInfo(f)}</div>`:''}
       <div style="font-size:11px;color:#e879f9">Tính cách: <b>${describeTemperament(f.genes.aggressionOffset)}</b></div>
       <div style="font-size:11px;color:#93c5fd">Thiên phú gen: Cỡ <b>${Math.round(f.genes.sizeGene*100)}%</b> · Tốc <b>${Math.round(f.genes.speedGene*100)}%</b> · Kháng <b>${Math.round(f.genes.immuneGene*100)}%</b></div>
       <div style="font-size:11px;color:#cbd5e1">Trạng thái: <b>${stateTags}</b> · Hạ: <b>${f.kills}</b> · Tuổi: <b>${Math.floor(f.age)}s</b></div>
@@ -836,7 +875,13 @@
       if(world.selectedUid!==hit.uid) soundEffect('ui');
       world.selectedUid = hit.uid;
       updateSidebarUI();
-      if (world.tool === 'inspect') return;
+      if (world.tool === 'inspect') {
+        const appEl = document.querySelector('.app');
+        if (appEl && appEl.classList.contains('sidebar-hidden') && !appEl.classList.contains('zen')) {
+          window.toggleSidebar();
+        }
+        return;
+      }
     }
 
     if (world.tool === 'feed' || world.tool === 'meat') {
@@ -856,26 +901,71 @@
   }
 
   let dragState = null;
-  stageWrap.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    if (e.target.closest('.floating-tools') || e.target.closest('.minimap-wrap') || e.target.closest('.hint-pill') || e.target.closest('.live-legend') || e.target.closest('.live-ticker')) return;
-    dragState = {
-      id: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      lastX: e.clientX,
-      lastY: e.clientY,
-      dragged: false,
+  let pinchState = null;
+  let pointerGestureDirty = false;
+  const activePointers = new Map();
+
+  function getPinchMetrics() {
+    const pts = [...activePointers.values()];
+    if (pts.length < 2) return null;
+    const a = pts[0], b = pts[1];
+    return {
+      dist: Math.max(12, Math.hypot(a.x - b.x, a.y - b.y)),
+      midX: (a.x + b.x) * 0.5,
+      midY: (a.y + b.y) * 0.5,
     };
+  }
+
+  stageWrap.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target.closest?.('.floating-tools') || e.target.closest?.('.minimap-wrap') || e.target.closest?.('.hint-pill') || e.target.closest?.('.live-legend') || e.target.closest?.('.live-ticker') || e.target.closest?.('.rotate-hint')) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     stageWrap.setPointerCapture?.(e.pointerId);
+
+    if (activePointers.size === 1) {
+      pointerGestureDirty = false;
+      pinchState = null;
+      dragState = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        dragged: false,
+        threshold: e.pointerType === 'touch' ? 10 : 6,
+      };
+    } else if (activePointers.size >= 2) {
+      pointerGestureDirty = true;
+      dragState = null;
+      world.cam.followUid = null;
+      pinchState = getPinchMetrics();
+      stageWrap.style.cursor = 'grabbing';
+    }
   });
+
   stageWrap.addEventListener('pointermove', (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size >= 2) {
+      const next = getPinchMetrics();
+      if (next && pinchState) {
+        const rect = stageWrap.getBoundingClientRect();
+        const factor = clamp(next.dist / Math.max(12, pinchState.dist), 0.72, 1.38);
+        world.cam.x -= (next.midX - pinchState.midX) / world.cam.zoom;
+        world.cam.y -= (next.midY - pinchState.midY) / world.cam.zoom;
+        window.zoomCamera(factor, next.midX - rect.left, next.midY - rect.top);
+      }
+      pinchState = next;
+      return;
+    }
+
     if (!dragState || e.pointerId !== dragState.id) return;
     const dx = e.clientX - dragState.lastX;
     const dy = e.clientY - dragState.lastY;
     dragState.lastX = e.clientX;
     dragState.lastY = e.clientY;
-    if (!dragState.dragged && Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 6) {
+    if (!dragState.dragged && Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > (dragState.threshold || 6)) {
       dragState.dragged = true;
       world.cam.followUid = null;
       stageWrap.style.cursor = 'grabbing';
@@ -886,18 +976,42 @@
       clampCamera();
     }
   });
-  function endStageDrag(e) {
-    if (!dragState || e.pointerId !== dragState.id) return;
-    const wasDragged = dragState.dragged;
+
+  function endStagePointer(e, isCancel = false) {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.delete(e.pointerId);
+
+    if (activePointers.size >= 2) {
+      pinchState = getPinchMetrics();
+      return;
+    }
+    pinchState = null;
+
+    if (activePointers.size === 1) {
+      const [remId, pt] = activePointers.entries().next().value;
+      dragState = {
+        id: remId,
+        startX: pt.x,
+        startY: pt.y,
+        lastX: pt.x,
+        lastY: pt.y,
+        dragged: true,
+        threshold: 10,
+      };
+      return;
+    }
+
+    const wasDragged = !dragState || dragState.dragged || pointerGestureDirty;
     dragState = null;
+    pointerGestureDirty = false;
     stageWrap.style.cursor = '';
-    if (!wasDragged) {
+    if (!isCancel && !wasDragged) {
       const rect = stageWrap.getBoundingClientRect();
       handleTankClick(e.clientX - rect.left, e.clientY - rect.top);
     }
   }
-  stageWrap.addEventListener('pointerup', endStageDrag);
-  stageWrap.addEventListener('pointercancel', () => { dragState = null; stageWrap.style.cursor = ''; });
+  stageWrap.addEventListener('pointerup', (e) => endStagePointer(e, false));
+  stageWrap.addEventListener('pointercancel', (e) => endStagePointer(e, true));
 
   stageWrap.addEventListener('dblclick', (e) => {
     if (e.target.closest('.floating-tools') || e.target.closest('.minimap-wrap') || e.target.closest('.hint-pill')) return;
@@ -1037,7 +1151,7 @@
     world.kelps=[]; buildEnvironmentGeometry(); resetEveryday(true);
     for(const e of world.eggs) Object.assign(e, nurserySpot(e.x));
     world.plankton=[]; world.hatchRipples=[];
-    for(const f of world.fishes){f.onDryRock=false;f.nav=null;relocateFish(f);f.tx=f.x;f.ty=f.y;f.skel.x=f.x;f.skel.y=-f.y;f.skel.updateWorldTransform();}
+    for(const f of world.fishes){f.onDryRock=false;f.nav=null;f.homeCaveIdx=-1;relocateFish(f);f.tx=f.x;f.ty=f.y;f.skel.x=f.x;f.skel.y=-f.y;f.skel.updateWorldTransform();}
     for(const p of [...world.pellets,...world.corpses]){const q=nearestFree(p.x,p.y,3);p.x=q.x;p.y=q.y;p.onFloor=false;}
     const found = (window.BG_BUNDLE || []).find(b => b.id === id);
     if (found) addLog(`🖼️ Đổi nền bể: <b>${found.name}</b>.`, 'env');
@@ -1136,7 +1250,51 @@
     renderOverlayFX();
   }
 
+  window.toggleMobileFullscreen = async () => {
+    const doc = document;
+    const root = doc.documentElement;
+    const fsEl = doc.fullscreenElement || doc.webkitFullscreenElement;
+    try {
+      if (!fsEl) {
+        if (root.requestFullscreen) await root.requestFullscreen();
+        else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+        if (!world.live?.active && screen.orientation?.lock) {
+          screen.orientation.lock('landscape').catch(() => {});
+        }
+      } else {
+        if (doc.exitFullscreen) await doc.exitFullscreen();
+        else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+      }
+    } catch {}
+    setTimeout(resizeCanvases, 120);
+  };
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const b = document.getElementById('btnFullscreen');
+    if (b) {
+      b.classList.toggle('active', on);
+      b.textContent = on ? '🗗' : '⛶';
+      b.title = on ? 'Thoát toàn màn hình' : 'Toàn màn hình & xoay ngang';
+    }
+    setTimeout(resizeCanvases, 120);
+  });
+
+  function applyMobileStartupLayout() {
+    const params = new URLSearchParams(window.location.search || '');
+    if (params.get('live') === '1') return;
+    const isMobileLike = !!(window.matchMedia?.('(pointer: coarse)').matches) || window.innerWidth <= 960 || window.innerHeight <= 540;
+    if (!isMobileLike) return;
+    const app = document.querySelector('.app');
+    if (!app) return;
+    app.classList.add('sidebar-hidden', 'dock-hidden');
+    const bs = document.getElementById('btnSidebar');
+    if (bs) { bs.textContent = '▶ Hiện bảng'; bs.setAttribute('aria-expanded', 'false'); }
+    const bd = document.getElementById('btnDock');
+    if (bd) { bd.textContent = 'Thả cá ▴'; bd.setAttribute('aria-expanded', 'false'); }
+  }
+
   window.addEventListener("DOMContentLoaded",()=>{
+    applyMobileStartupLayout();
     resizeCanvases();
     window.initEventBundle?.();
     initBundle(()=>{buildDock();if(world.live?.active && window.loadLiveStarterPreset)loadLiveStarterPreset();else loadBalancedPreset();requestAnimationFrame(frame);});

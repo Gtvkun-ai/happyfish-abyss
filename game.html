@@ -2,7 +2,15 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#061322">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HappyFish">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/pwa-192.png">
+<link rel="apple-touch-icon" href="icons/pwa-192.png">
 <title>HappyFish Abyss — Mô Phỏng Bể Sinh Thái Khắc Nghiệt 2D</title>
 <style>
   :root {
@@ -23,12 +31,14 @@
     background: var(--bg); color: var(--text);
     font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
   }
   .app {
     display: grid;
     grid-template-rows: auto 1fr auto;
     grid-template-columns: 1fr 290px;
-    width: 100vw; height: 100vh;
+    width: 100vw; height: 100vh; height: 100dvh;
   }
   .topbar {
     grid-column: 1 / -1;
@@ -62,9 +72,12 @@
   .stage-wrap {
     position: relative; overflow: hidden; background: #061322;
     cursor: crosshair;
+    touch-action: none;
+    -webkit-touch-callout: none;
   }
   .stage-wrap > canvas {
     position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    touch-action: none;
   }
   #fxCanvas { pointer-events: none; }
   .floating-tools {
@@ -324,9 +337,135 @@
   .lhp-grid button { font-size: 11px; padding: 5px 7px; text-align: left; }
   .lhp-note { font-size: 10px; color: #94a3b8; line-height: 1.45; border-top: 1px solid rgba(148,163,184,.15); padding-top: 7px; }
 
+  /* Immediate Loading Overlay (visible on mobile 4G/Wi-Fi while ~30 MB bundles download) */
+  .loading-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 35%, #0e2d48 0%, #061322 72%, #030a14 100%);
+    transition: opacity .35s ease;
+  }
+  .loading-overlay.done { opacity: 0; pointer-events: none; }
+  .loading-card {
+    width: min(360px, calc(100vw - 32px));
+    padding: 22px 24px; border-radius: 16px; text-align: center;
+    background: rgba(8, 22, 34, 0.88);
+    border: 1px solid rgba(103, 232, 249, 0.28);
+    box-shadow: 0 20px 52px rgba(0, 0, 0, 0.6);
+  }
+  .loading-card img { width: 68px; height: 68px; object-fit: contain; margin-bottom: 8px; }
+  .loading-title { font-size: 18px; font-weight: 800; color: #f0f9ff; margin-bottom: 4px; }
+  .loading-sub { font-size: 12px; color: #94a3b8; margin-bottom: 14px; min-height: 18px; }
+  .loading-bar { width: 100%; height: 8px; background: #13263c; border-radius: 999px; overflow: hidden; border: 1px solid rgba(125,211,252,.2); }
+  .loading-bar-fill {
+    height: 100%; width: 18%; border-radius: 999px;
+    background: linear-gradient(90deg, #0284c7, #2dd4bf, #38bdf8);
+    background-size: 200% 100%;
+    animation: loadShimmer 1.6s linear infinite;
+    transition: width .22s ease;
+  }
+  @keyframes loadShimmer { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+
+  /* Portrait Mobile Rotate Hint (never shown in TikTok ?live=1 broadcast mode!) */
+  .rotate-hint {
+    display: none; position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+    transform: translateX(-50%); z-index: 90;
+    align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+    padding: 9px 14px; border-radius: 999px;
+    background: rgba(7, 22, 36, 0.94); backdrop-filter: blur(10px);
+    border: 1px solid rgba(56, 189, 248, 0.48);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    font-size: 12px; color: #e0f2fe;
+  }
+  .rotate-hint button { padding: 4px 10px; font-size: 11px; border-radius: 999px; white-space: nowrap; }
+  .rotate-hint.dismissed { display: none !important; }
+  @media (pointer: coarse) and (orientation: portrait) {
+    .app:not(.live) ~ .rotate-hint:not(.dismissed) { display: flex; }
+  }
+
+  /* Mobile Landscape & Touch Compact Optimization */
+  .sidebar-mobile-close { display: none; }
+  @media (pointer: coarse), (max-height: 540px) {
+    .topbar {
+      padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
+      gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    }
+    .topbar::-webkit-scrollbar { display: none; }
+    .brand { font-size: 12.5px; gap: 6px; white-space: nowrap; }
+    .brand small { font-size: 10.5px; }
+    .meters { flex-wrap: nowrap; gap: 4px; }
+    .meter { padding: 2px 7px; font-size: 10.5px; white-space: nowrap; }
+    .meter .bar-wrap { display: none; }
+    .controls { flex-wrap: nowrap; padding: 2px; }
+    .controls button { padding: 3px 7px; font-size: 11px; }
+
+    .floating-tools {
+      top: max(6px, env(safe-area-inset-top));
+      left: max(8px, env(safe-area-inset-left));
+      right: max(8px, env(safe-area-inset-right));
+      gap: 4px;
+    }
+    .primary-tools, .view-tools { padding: 3px; gap: 3px; border-radius: 9px; }
+    .floating-tools button, .more-tools summary { padding: 5px 8px; font-size: 11px; min-height: 29px; }
+    .tool-menu { max-height: min(320px, calc(100dvh - 88px)); width: min(320px, calc(100vw - 24px)); }
+
+    .hint-pill { display: none; }
+    .minimap-wrap {
+      bottom: max(6px, env(safe-area-inset-bottom));
+      right: max(8px, env(safe-area-inset-right));
+    }
+    #minimapCanvas { width: 112px; height: 63px; }
+
+    .dock-wrap { padding-bottom: env(safe-area-inset-bottom); }
+    .dock-tabs {
+      padding: 4px max(8px, env(safe-area-inset-right)) 2px max(8px, env(safe-area-inset-left));
+      flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+      -webkit-overflow-scrolling: touch; touch-action: pan-x;
+    }
+    .dock-tabs::-webkit-scrollbar { display: none; }
+    .dock-tab-group { flex-wrap: nowrap; flex-shrink: 0; }
+    .dock {
+      padding: 4px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+      gap: 6px; -webkit-overflow-scrolling: touch; touch-action: pan-x;
+    }
+    .fish-btn { width: 88px; padding: 4px; }
+    .fish-btn img { width: 54px; height: 30px; }
+    .fish-btn .fname { font-size: 9.5px; }
+    .fish-btn .frole { font-size: 8.5px; }
+  }
+
+  /* On low-height mobile landscape, render sidebar as a crisp slide-over drawer so the tank stays full-height! */
+  @media (max-height: 540px) {
+    .app:not(.zen):not(.live) {
+      grid-template-columns: minmax(0, 1fr) !important;
+      grid-template-rows: auto minmax(0, 1fr) auto !important;
+    }
+    .app.dock-hidden:not(.zen):not(.live) {
+      grid-template-rows: auto minmax(0, 1fr) 0 !important;
+    }
+    .app:not(.sidebar-hidden):not(.zen):not(.live) .sidebar {
+      position: fixed; top: 0; right: 0; bottom: 0; z-index: 45;
+      width: min(290px, 78vw);
+      padding-right: env(safe-area-inset-right);
+      border-left: 1px solid rgba(56, 189, 248, 0.35);
+      border-top: none;
+      box-shadow: -12px 0 36px rgba(0, 0, 0, 0.72);
+    }
+    .sidebar-mobile-close {
+      display: inline-block; padding: 2px 8px; font-size: 11px; margin-left: 6px;
+    }
+  }
+
 </style>
 </head>
 <body>
+<div class="loading-overlay" id="loadingOverlay" aria-live="polite">
+  <div class="loading-card">
+    <img src="icons/pwa-192.png" alt="HappyFish Abyss">
+    <div class="loading-title">🐟 HappyFish Abyss</div>
+    <div class="loading-sub" id="loadStatus">Đang tải hệ sinh thái đại dương...</div>
+    <div class="loading-bar"><div class="loading-bar-fill" id="loadBarFill"></div></div>
+  </div>
+</div>
 <div class="app">
   <header class="topbar">
     <div class="brand">
@@ -367,6 +506,7 @@
       <div class="view-tools">
         <button id="btnDock" onclick="toggleDock()" aria-expanded="true">Thả cá ▾</button>
         <button id="btnZen" onclick="toggleZen()" aria-pressed="false">Ngắm bể</button>
+        <button id="btnFullscreen" onclick="toggleMobileFullscreen()" title="Toàn màn hình & xoay ngang">⛶</button>
         <button id="btnLive" onclick="toggleLiveMode(true)" title="Chế độ xem toàn màn hình TikTok LIVE (phím L thoát, phím H mở bảng Host ẩn)">📡 Live</button>
         <details id="moreTools" class="more-tools">
           <summary title="Công cụ nâng cao">Công cụ <span aria-hidden="true">▾</span></summary>
@@ -449,7 +589,7 @@
 
   <aside class="sidebar">
     <div class="side-sec">
-      <h3>Soi Cá Thể <span id="inspHint" style="color:var(--muted);font-weight:500"></span></h3>
+      <h3>Soi Cá Thể <span><span id="inspHint" style="color:var(--muted);font-weight:500"></span><button class="sidebar-mobile-close" onclick="toggleSidebar()" title="Đóng bảng">✕</button></span></h3>
       <div id="inspectorBody" class="inspector-empty">Click trực tiếp vào bất kỳ con cá nào trong bể để xem HP, độ đói, đặc tính sinh tồn và số mạng hạ gục.</div>
     </div>
     <div class="side-sec">
@@ -483,6 +623,10 @@
     </div>
     <footer class="dock" id="fishDock"></footer>
   </section>
+</div>
+<div class="rotate-hint" id="rotateHint" role="status">
+  <span>📱 Xoay ngang màn hình để ngắm bể rộng nhất</span>
+  <button onclick="document.getElementById('rotateHint').classList.add('dismissed')">Để sau</button>
 </div>
 <div class="tooltip" id="tooltip"></div>
 
@@ -570,6 +714,7 @@
 <script src="maps.js"></script>
 <script src="ai.js"></script>
 <script src="behavior.js"></script>
+<script src="species_ai.js"></script>
 <script src="render.js"></script>
 <script src="life.js"></script>
 <script src="biome.js"></script>

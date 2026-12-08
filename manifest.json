@@ -1,0 +1,27 @@
+{
+  "name": "HappyFish Abyss — Bể Cá Sinh Thái 2D",
+  "short_name": "HappyFish",
+  "description": "Mô phỏng bể cá sinh thái đại dương 2D Spine HD với AI đời sống, 13 sự kiện đại dương, 3 Boss Raid và đấu trường Solo 1v1.",
+  "start_url": "./game.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#061322",
+  "theme_color": "#061322",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "icons/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

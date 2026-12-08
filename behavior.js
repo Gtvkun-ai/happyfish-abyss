@@ -6,13 +6,13 @@ Object.assign(INTENT,LIFE_INTENTS);
 Object.assign(INTENT_LABEL,{forage:'Tìm đám phù du',buddy:'Bơi cùng bạn',play:'Đuổi bắt vui',home:'Về chỗ quen',roam:'Khám phá địa điểm',surf:'Bơi ngược / thả trôi',guard:'Bảo vệ ổ trứng',eggRaid:'Rình ăn trứng',snooze:'Nghỉ ngơi'});
 const LIFE_MODES=new Set(Object.keys(LIFE_INTENTS));
 function ecologyState(){return world.everyday || (world.everyday={map:world.bgId,patches:[],nextScan:0,nextLog:0,enabled:true,stories:0});}
-function resetEveryday(keepBonds=false){const enabled=world.everyday?.enabled!==false;world.everyday={map:world.bgId,patches:[],nextScan:0,nextLog:0,enabled,stories:0};for(const f of world.fishes){const buddy=keepBonds?f.everyday?.buddyUid:null;delete f.everyday;if(buddy)fishDaily(f).buddyUid=buddy;}}
+function resetEveryday(keepBonds=false){const enabled=world.everyday?.enabled!==false;world.everyday={map:world.bgId,patches:[],nextScan:0,nextLog:0,enabled,stories:0};for(const f of world.fishes){const buddy=keepBonds?f.everyday?.buddyUid:null;delete f.everyday;resetSpeciesMind(f);if(buddy)fishDaily(f).buddyUid=buddy;}}
 function everydayLog(text){const e=ecologyState();if(world.timeSec<e.nextLog)return;e.nextLog=world.timeSec+5;e.stories++;addLog(text,'env');}
-function fishDaily(f){if(!f.everyday){const seed=((f.uid*2654435761)>>>0)/4294967296;f.everyday={style:seed<.34?'Tò mò':seed<.68?'Thích bạn bè':'Thích yên tĩnh',seed,buddyUid:null,playUntil:0,playCd:world.timeSec+2+seed*9,goal:null,home:null,visit:0,waitUntil:0,surfPhase:'up',surfUntil:0,surfCd:0,raidCd:0,nextPick:0,patchId:null};}return f.everyday;}
+function fishDaily(f){if(!f.everyday){const seed=((f.uid*2654435761)>>>0)/4294967296;const a=speciesState(f);f.everyday={style:a.social>.66?'Thích bạn bè':a.curiosity>.55?'Tò mò':'Thích yên tĩnh',seed,buddyUid:null,playUntil:0,playCd:world.timeSec+2+seed*9,goal:null,home:null,visit:0,waitUntil:0,surfPhase:'up',surfUntil:0,surfCd:0,raidCd:0,nextPick:0,patchId:null};}return f.everyday;}
 function dailyFloor(){return world.h-SAND_H-18;}
 function dailyPoint(f,x,y){return nearestFree(x,y,fishRadius(f));}
 function dailySwimmer(f){return !isCrawler(f)&&!hasTrait(f,'shrimpCleaner')&&!hasTrait(f,'amphibious')&&!hasTrait(f,'blindSonar')&&!hasTrait(f,'caveAmbush')&&!hasTrait(f,'territorial')&&!hasTrait(f,'spawningFrenzy')&&!f.isBoss&&!f.postSpawn&&!f.onDryRock;}
-function dailySocial(f){return dailySwimmer(f)&&!hunter(f)&&!hasTrait(f,'finNip')&&f.genes.aggressionOffset<22&&f.hp/f.maxHp>.62&&f.hunger>72&&f.stamina>55&&!f.wounded&&!f.exhausted&&!f.isFrenzy&&f.ichTimer<=0&&f.venomTimer<=0&&!f.memory?.alarm&&!f.memory?.grudge&&!(f.motherUid&&world.timeSec<f.nurseryUntil);}
+function dailySocial(f){return speciesProfile(f).school&&dailySwimmer(f)&&!hunter(f)&&!hasTrait(f,'finNip')&&f.genes.aggressionOffset<22&&f.hp/f.maxHp>.62&&f.hunger>72&&f.stamina>55&&!f.wounded&&!f.exhausted&&!f.isFrenzy&&f.ichTimer<=0&&f.venomTimer<=0&&!f.memory?.alarm&&!f.memory?.grudge&&!(f.motherUid&&world.timeSec<f.nurseryUntil);}
 function dailyFoodFish(f){return !isCrawler(f)&&!hasTrait(f,'blindSonar')&&!hasTrait(f,'plantGrazer')&&!hasTrait(f,'shrimpCleaner')&&!hasTrait(f,'amphibious')&&(f.p.group==='prey'||hasTrait(f,'algaeEater')||hasTrait(f,'planktonFeeder'));}
 function seedDailyPatches(e){const zones=world.zones.filter(z=>z.light>=.40&&z.o2>=0);let points=[];
   for(const z of zones){for(const offset of [-.48,.08,.52])points.push([z.x+z.rx*offset,z.y-z.ry*.14]);}
@@ -25,7 +25,7 @@ function updateEveryday(dt){const e=ecologyState();if(e.map!==world.bgId)resetEv
   const byUid=new Map(world.fishes.map(f=>[f.uid,f]));
   for(const f of world.fishes){const a=fishDaily(f);const b=byUid.get(a.buddyUid);if(!b||b.everyday?.buddyUid!==f.uid){a.buddyUid=null;a.playUntil=0;}else if(a.playUntil>world.timeSec&&(!dailySocial(f)||!dailySocial(b)||dist(f.x,f.y,b.x,b.y)>450||['flee','dash','mob','grudge','hide','rest','o2','cool'].includes(f.intent)||['flee','dash','mob','grudge','hide','rest','o2','cool'].includes(b.intent))){a.playUntil=b.everyday.playUntil=0;}}
   for(const f of world.fishes){const a=fishDaily(f);if(!dailySocial(f)||a.buddyUid)continue;const b=closest(world.fishes.filter(o=>o!==f&&o.id===f.id&&dailySocial(o)&&!fishDaily(o).buddyUid&&dist(f.x,f.y,o.x,o.y)<260&&lineClear(f.x,f.y,o.x,o.y,0)),o=>dist(f.x,f.y,o.x,o.y));if(!b)continue;a.buddyUid=b.uid;fishDaily(b).buddyUid=f.uid;everydayLog(`🐟 Hai cá ${f.p.vi} #${f.uid} &amp; #${b.uid} đã quen nhau.`);}
-  for(const f of world.fishes){const a=fishDaily(f),b=byUid.get(a.buddyUid);if(!b||f.uid>b.uid||!dailySocial(f)||!dailySocial(b)||a.playUntil>world.timeSec||world.timeSec<Math.max(a.playCd,b.everyday.playCd)||dist(f.x,f.y,b.x,b.y)>200||!lineClear(f.x,f.y,b.x,b.y,0))continue;const playful=a.style==='Thích bạn bè'||b.everyday.style==='Thích bạn bè';if(Math.random()>(playful?.55:.30))continue;
+  for(const f of world.fishes){const a=fishDaily(f),b=byUid.get(a.buddyUid);if(!b||f.uid>b.uid||!dailySocial(f)||!dailySocial(b)||a.playUntil>world.timeSec||world.timeSec<Math.max(a.playCd,b.everyday.playCd)||dist(f.x,f.y,b.x,b.y)>200||!lineClear(f.x,f.y,b.x,b.y,0))continue;const playful=(speciesState(f).social+speciesState(b).social)*.5;if(Math.random()>(.12+playful*.43))continue;
     const duration=5+Math.random()*4;a.playUntil=b.everyday.playUntil=world.timeSec+duration;a.playCd=b.everyday.playCd=world.timeSec+duration+18+Math.random()*15;a.playStart=b.everyday.playStart=world.timeSec;a.playAnnounced=b.everyday.playAnnounced=false;
   }
 }
@@ -34,19 +34,19 @@ function chooseDailyGoal(f,a,floorY){const r=fishRadius(f);const zone=f.p.zone;l
   for(let i=0;i<5;i++){const n=(i+a.visit+f.uid)%5;goals.push({x:world.w*(.12+n*.19),y:yFor(.2+((n*3+f.uid)%7)/10)});}
   if(zone!=='surface')for(const k of world.kelps)if(k.hp>35)goals.push({x:k.x,y:zone==='bottom'?floorY-42:k.y-kelpHeight(k)-48});
   if(zone!=='bottom')for(const z of world.zones)if(z.o2>=0&&z.light>.4)goals.push({x:z.x,y:zone==='surface'?yFor(.45):z.y});
-  const candidates=goals.map(q=>nearestFree(q.x,q.y,r)).filter(q=>!blocked(q.x,q.y,r)&&dist(f.x,f.y,q.x,q.y)>110&&dist(f.x,f.y,q.x,q.y)<(a.style==='Tò mò'?1000:a.style==='Thích yên tĩnh'?550:800));
+  const candidates=goals.map(q=>nearestFree(q.x,q.y,r)).filter(q=>!blocked(q.x,q.y,r)&&dist(f.x,f.y,q.x,q.y)>110&&dist(f.x,f.y,q.x,q.y)<(440+speciesState(f).curiosity*650));
   a.visit++;return candidates.length?candidates[(f.uid+a.visit*3)%candidates.length]:dailyPoint(f,f.x+f.facing*220,yFor(.5));
 }
 function dailyRaidEligible(f,isNight){return !f.isKeeper&&!f.isBoss&&!f.postSpawn&&!f.onDryRock&&!f.wounded&&!f.exhausted&&f.hunger<46&&(f.p.diet==='carnivore'||hasTrait(f,'finNip')||hasTrait(f,'scavenger'))&&(!hasTrait(f,'nocturnal')||isNight);}
 function everydayChoices(f,others,offer,ctx){const e=ecologyState();if(!e.enabled)return;const a=fishDaily(f),now=world.timeSec,{threat,hpRatio,floorY,isNight,hungry,oldIntent}=ctx;const d=o=>dist(f.x,f.y,o.x,o.y);if(f.onDryRock||f.postSpawn||f.isFrenzy||f.isBoss)return;
   // Explicit food patches with hysteresis (start < 74, finish >= 93) to prevent forage <-> roam ping-pong spam.
   const keepForage = a.foraging && f.hunger < 93;
-  if(dailyFoodFish(f)&&!f.exhausted&&(keepForage||f.hunger<74)){const old=e.patches.find(p=>p.id===a.patchId&&p.mass>3&&d(p)<1250);const p=old||closest(e.patches.filter(p=>p.mass>6&&d(p)<(hungry?1500:900)),p=>d(p)-p.mass*.8);if(p){a.patchId=p.id;a.foraging=true;offer('forage',hungry?101:f.hunger<58?69:46+(keepForage?6:0),p);}else{a.patchId=null;a.foraging=false;}}else a.foraging=false;
+  if(dailyFoodFish(f)&&!f.exhausted&&(keepForage||f.hunger<74)){const old=e.patches.find(p=>p.id===a.patchId&&p.mass>3&&d(p)<1250);const p=old||closest(e.patches.filter(p=>p.mass>6&&d(p)<(hungry?1500:900)),p=>d(p)-p.mass*.8+speciesRisk(f,p.x,p.y)*70);if(p){a.patchId=p.id;a.foraging=true;offer('forage',hungry?101:f.hunger<58?69:46+(keepForage?6:0),p);}else{a.patchId=null;a.foraging=false;}}else a.foraging=false;
   if(a.retreatUntil>now){const parent=others.find(o=>o.uid===a.retreatUid);if(parent&&d(parent)<170)offer('flee',121,parent);}
   // Nest defense is local and non-lethal: parents intercept, raiders remember the failed attempt.
   const egg=world.eggs.find(e=>e.health>0&&(e.parent.uid===f.uid||e.mate.uid===f.uid));
-  if(egg&&!isCrawler(f)&&!f.exhausted&&hpRatio>.58&&f.hunger>42&&!threat&&d(egg)<290){const raider=closest(others.filter(o=>o.everyday?.raidEgg===egg&&o.intent==='eggRaid'&&dist(o.x,o.y,egg.x,egg.y)<125&&fishSize(o)<fishSize(f)*1.25),d);if(raider)offer('guard',96,{egg,raider,x:raider.x,y:raider.y});}
-  if(dailyRaidEligible(f,isNight)&&now>=a.raidCd){const eggs=world.eggs.filter(q=>q.id!==f.id&&q.health>0&&d(q)<260&&(!isCrawler(f)||q.y>floorY-70)&&!blocked(q.x,q.y,fishRadius(f))&&!world.fishes.some(p=>(p.uid===q.parent.uid||p.uid===q.mate.uid)&&p.hp/p.maxHp>.55&&fishSize(p)>fishSize(f)*1.24&&dist(p.x,p.y,q.x,q.y)<90));const q=closest(eggs,d);if(q)offer('eggRaid',hungry?100:74,q);}
+  if(egg&&speciesEggCare(f)&&!isCrawler(f)&&!f.exhausted&&hpRatio>.58&&f.hunger>42&&!threat&&d(egg)<290){const raider=closest(others.filter(o=>o.everyday?.raidEgg===egg&&o.intent==='eggRaid'&&dist(o.x,o.y,egg.x,egg.y)<125&&fishSize(o)<fishSize(f)*1.25),d);if(raider)offer('guard',96,{egg,raider,x:raider.x,y:raider.y});}
+  if(dailyRaidEligible(f,isNight)&&now>=a.raidCd){const eggs=world.eggs.filter(q=>q.id!==f.id&&q.health>0&&d(q)<260&&(!isCrawler(f)||q.y>floorY-70)&&!blocked(q.x,q.y,fishRadius(f))&&!world.fishes.some(p=>(p.uid===q.parent.uid||p.uid===q.mate.uid)&&speciesEggCare(p)&&p.hp/p.maxHp>.55&&fishSize(p)>fishSize(f)*1.24&&dist(p.x,p.y,q.x,q.y)<90));const q=closest(eggs,d);if(q)offer('eggRaid',hungry?100:74,q);}
   if(threat||f.wounded||f.exhausted||f.hunger<62||!dailySwimmer(f)||f.ichTimer>0||f.venomTimer>0||window.isMajorDangerEvent?.())return;
   // Social role switches every 2.4 seconds, without damage, attack animation or hunger reward (hysteresis prevents buddy <-> roam ping-pong).
   const wasBuddy = oldIntent === 'buddy';
@@ -54,7 +54,7 @@ function everydayChoices(f,others,offer,ctx){const e=ecologyState();if(!e.enable
   // Same-species fish actively meet, rather than waiting for a chance collision.
   if(dailySocial(f)&&!a.buddyUid&&(wasBuddy?f.hunger>70:f.hunger>80)&&a.style!=='Thích yên tĩnh'&&(wasBuddy||now>(a.buddyCd||0))){const peer=closest(others.filter(o=>o.id===f.id&&dailySocial(o)&&!fishDaily(o).buddyUid&&d(o)<850&&d(o)>(wasBuddy?50:125)),d);if(peer){if(!wasBuddy)a.buddyCd=now+3.5;offer('buddy',44+(wasBuddy?6:0),dailyPoint(f,peer.x-peer.facing*((fishSize(f)+fishSize(peer))*.42+24),peer.y+(f.uid%2?1:-1)*24));}}
   // Current riding: an upstream leg followed by a low-effort downstream drift.
-  if(world.bgId==='601120'&&f.p.zone!=='bottom'&&f.stamina>50&&!hunter(f)&&now>=a.surfCd){const z=world.zones.find(q=>q.flowX>=45);if(z&&d(z)<650){if(!a.surfUntil){a.surfPhase='up';a.surfUntil=now+14;}
+  if(world.bgId==='601120'&&speciesProfile(f).school&&f.p.zone!=='bottom'&&f.stamina>50&&!hunter(f)&&now>=a.surfCd){const z=world.zones.find(q=>q.flowX>=45);if(z&&d(z)<650){if(!a.surfUntil){a.surfPhase='up';a.surfUntil=now+14;}
     if(now>=a.surfUntil){a.surfCd=now+30;a.surfUntil=0;}else{const up=dailyPoint(f,z.x-z.rx*.40,z.y-z.ry*.12),down=dailyPoint(f,z.x+z.rx*.62,z.y+z.ry*.06);if(a.surfPhase==='up'&&d(up)<55)a.surfPhase='down';if(a.surfPhase==='down'&&d(down)<65){a.surfCd=now+30;a.surfUntil=0;everydayLog(`🌊 ${f.p.vi} #${f.uid} vừa cưỡi dòng nước.`);}else offer('surf',31,{...(a.surfPhase==='up'?up:down),phase:a.surfPhase});}}}
   // Home and routes are persistent (not re-rolled each 33ms). Alternate exploration and pauses without repeating home-snooze in place.
   if(!a.home){const y=f.p.zone==='surface'?WATER_TOP+120:f.p.zone==='bottom'?floorY-45:clamp(f.y,WATER_TOP+90,floorY-80);const k=hasTrait(f,'plantStealth')?closest(world.kelps.filter(k=>k.hp>25),k=>Math.abs(k.x-f.x)):null;a.home=k?dailyPoint(f,k.x,k.y-kelpHeight(k)*.48):dailyPoint(f,f.x,y);}
@@ -64,7 +64,7 @@ function everydayChoices(f,others,offer,ctx){const e=ecologyState();if(!e.enable
   offer(a.goalMode||'roam',18+(oldIntent===a.goalMode?4:0),a.goal);
 }
 function executeEveryday(f,mode,target,spd,dt){const a=fishDaily(f),d=dist(f.x,f.y,target.x,target.y);let staminaRate=9,arrive=true;f.tx=target.x;f.ty=target.y;
-  if(mode==='forage'){spd*=.76;if(d<38&&lineClear(f.x,f.y,target.x,target.y,0)&&target.mass>0){const bite=Math.min(target.mass,3.3*dt);target.mass-=bite;f.hunger=Math.min(100,f.hunger+bite*1.7);if(f.biteCd<=0){f.biteCd=2.0;playEat(f);}}}
+  if(mode==='forage'){spd*=.76;if(d<38&&lineClear(f.x,f.y,target.x,target.y,0)&&target.mass>0){const bite=Math.min(target.mass,3.3*dt);target.mass-=bite;if(f.biteCd<=0)rememberSpeciesPlace(f,'food',target.x,target.y,.8);f.hunger=Math.min(100,f.hunger+bite*1.7);if(f.biteCd<=0){f.biteCd=2.0;playEat(f);}}}
   else if(mode==='buddy')spd*=.83;
   else if(mode==='play'){spd*=1.24;staminaRate=-3;if(!a.playAnnounced){a.playAnnounced=true;const b=world.fishes.find(o=>o.uid===a.buddyUid);if(b?.everyday){b.everyday.playAnnounced=true;everydayLog(`🫧 ${f.p.vi} #${f.uid} và #${b.uid} chơi đuổi bắt.`);}}}
   else if(mode==='surf'){spd*=target.phase==='up'?1.10:.28;staminaRate=target.phase==='up'?-3:17;}
@@ -76,4 +76,4 @@ function executeEveryday(f,mode,target,spd,dt){const a=fishDaily(f),d=dist(f.x,f
 }
 function everydayInfo(f){const a=f.everyday;if(!a||!ecologyState().enabled)return '';const b=world.fishes.find(o=>o.uid===a.buddyUid);return `${a.style}${b?` · Bạn bơi #${b.uid}`:''}${a.home?' · Có chỗ quen':''}`;}
 function renderDailyFood(ctx){if(!world.showAtmosphere||!ecologyState().enabled)return;ctx.save();for(const p of ecologyState().patches){if(p.mass<2)continue;const n=Math.ceil(p.mass/9);ctx.fillStyle='#c4edac';for(let i=0;i<n;i++){const angle=i*2.399+p.phase+world.timeSec*.08;const rad=8+(i*13%29);ctx.globalAlpha=.10+.17*p.mass/100;ctx.beginPath();ctx.arc(p.x+Math.cos(angle)*rad,p.y+Math.sin(angle)*rad*.62,1.3+(i%3)*.5,0,Math.PI*2);ctx.fill();}}ctx.restore();}
-window.toggleEveryday=()=>{const e=ecologyState();e.enabled=!e.enabled;const b=document.getElementById('btnEveryday');if(b){b.textContent=`🐟 Đời sống cá: ${e.enabled?'BẬT':'TẮT'}`;b.classList.toggle('active',e.enabled);b.setAttribute('aria-pressed',String(e.enabled));}if(!e.enabled)for(const f of world.fishes)delete f.everyday;};
+window.toggleEveryday=()=>{const e=ecologyState();e.enabled=!e.enabled;const b=document.getElementById('btnEveryday');if(b){b.textContent=`🐟 Đời sống cá: ${e.enabled?'BẬT':'TẮT'}`;b.classList.toggle('active',e.enabled);b.setAttribute('aria-pressed',String(e.enabled));}if(!e.enabled)for(const f of world.fishes){delete f.everyday;resetSpeciesMind(f);}else e.nextSpeciesScan=0;};

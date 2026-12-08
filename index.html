@@ -2,49 +2,61 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>HappyFish Web Export - 20 Fish</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#061322">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HappyFish">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/pwa-192.png">
+<link rel="apple-touch-icon" href="icons/pwa-192.png">
+<title>HappyFish Abyss — Đang vào bể cá...</title>
+<noscript><meta http-equiv="refresh" content="0;url=game.html"></noscript>
 <style>
-  body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 24px; }
-  h1 { margin-bottom: 6px; }
-  p.sub { color: #94a3b8; margin-top: 0; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px; }
-  .top { display: flex; gap: 12px; align-items: center; }
-  .thumb { width: 115px; height: 60px; object-fit: contain; background: radial-gradient(#1e3a5f, #0b192c); border-radius: 6px; }
-  .title { font-weight: 700; font-size: 14px; color: #f8fafc; }
-  .meta { font-size: 12px; color: #94a3b8; margin-top: 3px; }
-  .links { margin-top: 8px; font-size: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-  .links a { color: #38bdf8; text-decoration: none; background: #0f172a; padding: 2px 6px; border-radius: 4px; }
-  .sheet { margin-top: 8px; width: 100%; max-height: 110px; object-fit: contain; background: #0b1322; border-radius: 6px; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 35%, #0d2b45 0%, #061322 70%, #030a14 100%);
+    color: #e2e8f0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    display: grid; place-items: center;
+    overflow: hidden;
+  }
+  .card {
+    text-align: center; padding: 26px 32px; border-radius: 18px;
+    background: rgba(8, 23, 35, 0.86);
+    border: 1px solid rgba(103, 232, 249, 0.25);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    max-width: min(360px, calc(100vw - 32px));
+  }
+  .card img { width: 84px; height: 84px; object-fit: contain; margin-bottom: 10px; }
+  .card h1 { margin: 0 0 6px; font-size: 20px; color: #f0f9ff; }
+  .card p { margin: 0 0 16px; font-size: 13px; color: #94a3b8; }
+  .btn {
+    display: inline-block; padding: 10px 22px; border-radius: 999px;
+    background: linear-gradient(135deg, #0284c7, #0d9488);
+    color: #fff; font-weight: 700; font-size: 14px; text-decoration: none;
+    box-shadow: 0 6px 20px rgba(2, 132, 199, 0.4);
+  }
+  .sub { margin-top: 12px; font-size: 11px; }
+  .sub a { color: #7dd3fc; text-decoration: none; }
 </style>
+<script>
+  try {
+    location.replace('game.html' + (location.search || '') + (location.hash || ''));
+  } catch (e) {}
+</script>
 </head>
 <body>
-  <h1>20 Cá Đời Mới Giá Vàng (Spine 3.8.99 + PNG + Icon)</h1>
-  <p class="sub">Export từ Happy Fish v13.0.229 — Mỗi con gồm: Icon RGBA, Spine 3.8 JSON, Atlas (.png), và Sprite Sheet RGBA.</p>
-  <div class="grid" id="grid"></div>
-<script>
-const FISHES = [{"id": 1014681, "name": "White Redtail Wrasse", "coin": 1450000, "version": 20261130, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [248, 939], "icon": "icons/1014681.png", "json": "spine/1014681/1014681.json", "atlas": "spine/1014681/1014681.atlas", "png": "spine/1014681/1014681.png"}, {"id": 1014613, "name": "Red Dewdrop Helmet Fish", "coin": 2310000, "version": 20260920, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [448, 498], "icon": "icons/1014613.png", "json": "spine/1014613/1014613.json", "atlas": "spine/1014613/1014613.atlas", "png": "spine/1014613/1014613.png"}, {"id": 1014565, "name": "Sea Salt Banded Thicklip Fish", "coin": 2310000, "version": 20260831, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [1214, 123], "icon": "icons/1014565.png", "json": "spine/1014565/1014565.json", "atlas": "spine/1014565/1014565.atlas", "png": "spine/1014565/1014565.png"}, {"id": 1014405, "name": "Azure Wave Salmon", "coin": 2310000, "version": 20260427, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [253, 814], "icon": "icons/1014405.png", "json": "spine/1014405/1014405.json", "atlas": "spine/1014405/1014405.atlas", "png": "spine/1014405/1014405.png"}, {"id": 1014278, "name": "sea blue money fish", "coin": 2310000, "version": 20251229, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [479, 600], "icon": "icons/1014278.png", "json": "spine/1014278/1014278.json", "atlas": "spine/1014278/1014278.atlas", "png": "spine/1014278/1014278.png"}, {"id": 1014243, "name": "yellow spotted eel with shoulder tassel", "coin": 2310000, "version": 20251202, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [252, 1073], "icon": "icons/1014243.png", "json": "spine/1014243/1014243.json", "atlas": "spine/1014243/1014243.atlas", "png": "spine/1014243/1014243.png"}, {"id": 1014178, "name": "brown longitudinally banded helmet fishes", "coin": 2310000, "version": 20250922, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [254, 683], "icon": "icons/1014178.png", "json": "spine/1014178/1014178.json", "atlas": "spine/1014178/1014178.atlas", "png": "spine/1014178/1014178.png"}, {"id": 1014144, "name": "Pink Chinese Trumpet Fish", "coin": 2120000, "version": 20250901, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [387, 437], "icon": "icons/1014144.png", "json": "spine/1014144/1014144.json", "atlas": "spine/1014144/1014144.atlas", "png": "spine/1014144/1014144.png"}, {"id": 1014112, "name": "Purple zebra fin gobies", "coin": 2310000, "version": 20250804, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [1386, 127], "icon": "icons/1014112.png", "json": "spine/1014112/1014112.json", "atlas": "spine/1014112/1014112.atlas", "png": "spine/1014112/1014112.png"}, {"id": 1014078, "name": "Yellow golden line barb", "coin": 2030000, "version": 20250706, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [250, 669], "icon": "icons/1014078.png", "json": "spine/1014078/1014078.json", "atlas": "spine/1014078/1014078.atlas", "png": "spine/1014078/1014078.png"}, {"id": 1013877, "name": "Blue Jackson short leather fish", "coin": 2310000, "version": 20250124, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [511, 574], "icon": "icons/1013877.png", "json": "spine/1013877/1013877.json", "atlas": "spine/1013877/1013877.atlas", "png": "spine/1013877/1013877.png"}, {"id": 1013852, "name": "Green red checkered swallowtail", "coin": 2310000, "version": 20241230, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [1673, 126], "icon": "icons/1013852.png", "json": "spine/1013852/1013852.json", "atlas": "spine/1013852/1013852.atlas", "png": "spine/1013852/1013852.png"}, {"id": 1013648, "name": "Blue Akashic Short Snapper", "coin": 2310000, "version": 20240701, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [499, 536], "icon": "icons/1013648.png", "json": "spine/1013648/1013648.json", "atlas": "spine/1013648/1013648.atlas", "png": "spine/1013648/1013648.png"}, {"id": 1013617, "name": "purple mudskipper", "coin": 2120000, "version": 20240603, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [250, 1055], "icon": "icons/1013617.png", "json": "spine/1013617/1013617.json", "atlas": "spine/1013617/1013617.atlas", "png": "spine/1013617/1013617.png"}, {"id": 1013546, "name": "Pink Bourbon Fish", "coin": 2120000, "version": 20240401, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [242, 1166], "icon": "icons/1013546.png", "json": "spine/1013546/1013546.json", "atlas": "spine/1013546/1013546.atlas", "png": "spine/1013546/1013546.png"}, {"id": 1013504, "name": "draeming white leaf scorpion fish", "coin": 2030000, "version": 20240304, "speed": 5, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [648, 503], "icon": "icons/1013504.png", "json": "spine/1013504/1013504.json", "atlas": "spine/1013504/1013504.atlas", "png": "spine/1013504/1013504.png"}, {"id": 1013498, "name": "pink catfish", "coin": 1300000, "version": 20240204, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [127, 1512], "icon": "icons/1013498.png", "json": "spine/1013498/1013498.json", "atlas": "spine/1013498/1013498.atlas", "png": "spine/1013498/1013498.png"}, {"id": 1013427, "name": "blue sail dragon", "coin": 2310000, "version": 20231204, "speed": 7, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [499, 546], "icon": "icons/1013427.png", "json": "spine/1013427/1013427.json", "atlas": "spine/1013427/1013427.atlas", "png": "spine/1013427/1013427.png"}, {"id": 1013375, "name": "Orange silver water needlefish", "coin": 1770000, "version": 20230927, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [521, 246], "icon": "icons/1013375.png", "json": "spine/1013375/1013375.json", "atlas": "spine/1013375/1013375.atlas", "png": "spine/1013375/1013375.png"}, {"id": 1013174, "name": "Lemon yellow three-finned blennies", "coin": 2310000, "version": 20230403, "speed": 6, "spineVersion": "3.8.99", "animations": ["eat", "swim", "turn"], "size": [256, 760], "icon": "icons/1013174.png", "json": "spine/1013174/1013174.json", "atlas": "spine/1013174/1013174.atlas", "png": "spine/1013174/1013174.png"}];
-const grid = document.getElementById('grid');
-for (const f of FISHES) {
-  const el = document.createElement('div');
-  el.className = 'card';
-  el.innerHTML = `
-    <div class="top">
-      <img class="thumb" src="${f.icon}" alt="${f.name}">
-      <div>
-        <div class="title">${f.name}</div>
-        <div class="meta">ID: ${f.id} · Coin: ${f.coin.toLocaleString()}</div>
-        <div class="meta">Ver: ${f.version} · Anims: ${f.animations.join(', ')}</div>
-      </div>
-    </div>
-    <img class="sheet" src="${f.png}" alt="${f.id} sheet">
-    <div class="links">
-      <a href="${f.png}" target="_blank">Sheet (${f.size[0]}x${f.size[1]})</a>
-      <a href="${f.json}" target="_blank">JSON</a>
-      <a href="${f.atlas}" target="_blank">Atlas</a>
-    </div>`;
-  grid.appendChild(el);
-}
-</script>
+  <div class="card">
+    <img src="icons/1013479.png" alt="HappyFish Abyss">
+    <h1>🐟 HappyFish Abyss</h1>
+    <p>Đang mở bể cá sinh thái đại dương...</p>
+    <a class="btn" id="playLink" href="game.html">Vào Bể Cá Ngay</a>
+    <div class="sub"><a href="catalog.html">Xem danh sách 20 mẫu cá xuất (Catalog)</a></div>
+  </div>
+  <script>
+    const a = document.getElementById('playLink');
+    if (a) a.href = 'game.html' + (location.search || '') + (location.hash || '');
+  </script>
 </body>
 </html>

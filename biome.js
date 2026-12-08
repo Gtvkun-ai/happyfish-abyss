@@ -114,7 +114,7 @@
     const env = sampleEnv(e.x, e.y);
     const parentGroup = e.parent?.p?.group || 'prey';
     let style = 'sand';
-    if(parentGroup === 'predator' || env.zone.includes('Hang')) style = 'rock';
+    if((speciesEnabled()&&SPECIES_AI[e.id]?.parent)||parentGroup === 'predator' || env.zone.includes('Hang')) style = 'rock';
     else if(parentGroup === 'prey' && nearestKelpPoint(e.x) && Math.abs(nearestKelpPoint(e.x).x - e.x) < 120) style = 'kelp';
     else if(parentGroup === 'fighter') style = 'bubble';
     if(biomeName()==='601001' && style==='sand' && Math.random()<0.45) style = 'mud';

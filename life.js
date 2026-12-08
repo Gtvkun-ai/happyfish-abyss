@@ -16,7 +16,12 @@ function layEgg(parent,mate,growth,limit=38){
   // Preserve only genetic and family data, not Spine instances or live fish references.
   const inherit=f=>({uid:f.uid,generation:f.generation,lineage:f.lineage,p:{group:f.p.group},genes:{...f.genes,tint:[...f.genes.tint]}});
   const duration=(parent.p.group==='predator'?13:9)+Math.random()*4;
-  const spot=nurserySpot((parent.x+mate.x)*.5+(Math.random()-.5)*48);
+  let spot=nurserySpot((parent.x+mate.x)*.5+(Math.random()-.5)*48);
+  if(speciesEnabled()&&speciesProfile(parent).parent){
+    const owner=[parent,mate].find(f=>world.caves[f.homeCaveIdx]?.ownerUid===f.uid);
+    const c=owner&&world.caves[owner.homeCaveIdx];
+    if(c)spot=nearestFree(c.x+(Math.random()-.5)*Math.min(50,c.r),c.y,8);
+  }
   const egg={...spot,id:parent.id,parent:inherit(parent),mate:inherit(mate),motherUid:mother.uid,generation:Math.max(parent.generation,mate.generation)+1,growth,duration,progress:0,health:100,phase:Math.random()*6.28};
   world.eggs.push(egg);soundEffect('egg',egg.x,egg.y);
   return egg;
@@ -37,7 +42,7 @@ function updateNursery(dt){
     if(!baby)continue;
     const mother=world.fishes.find(f=>f.uid===e.motherUid);
     // Stylized nursery behavior for schooling/fighter fish, not for predators, crawlers or salmon.
-    if(mother && ['prey','fighter'].includes(baby.p.group) && !isCrawler(baby)){
+    if(mother && speciesNursery(baby)){
       baby.motherUid=mother.uid;baby.nurseryUntil=world.timeSec+34;
     }
     soundEffect('hatch',e.x,e.y);

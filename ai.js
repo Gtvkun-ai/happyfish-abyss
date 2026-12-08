@@ -272,7 +272,7 @@
       const free = !blocked(cx, cy, r);
       const clear = free && lineClear(f.x, f.y, cx, cy, r);
       const wallMargin = Math.min(cx, world.w - cx, cy - WATER_TOP, floorY - cy);
-      let score = dist(cx, cy, threat.x, threat.y) * 1.15 + Math.min(120, wallMargin) * 0.9 - Math.abs(off) * 38;
+      let score = dist(cx, cy, threat.x, threat.y) * 1.15 + Math.min(120, wallMargin) * 0.9 - Math.abs(off) * 38 - speciesRisk(f,cx,cy)*32;
       if (clear) score += 110;
       else if (!free) score -= 180;
       if (refuge && dist(cx, cy, refuge.x, refuge.y) < dist(f.x, f.y, refuge.x, refuge.y)) score += 45;
@@ -312,6 +312,7 @@
     const isNight = hrs < 6 || hrs >= 19;
 
     updateEveryday(dt);
+    updateSpeciesAI();
     const tickFish = [...world.fishes];
     const snapshot = tickFish.map(f=>({uid:f.uid,id:f.id,x:f.x,y:f.y,vx:f.vx,vy:f.vy,size:fishSize(f),onDryRock:f.onDryRock}));
     for (const f of tickFish) {
@@ -335,7 +336,7 @@
       f.panicTimer = Math.max(0, f.panicTimer - dt);
 
       // Hunger & Starvation (ambushers waiting motionless burn half as much energy!)
-      const ambushSave = oldIntent === 'ambush' && Math.hypot(f.vx, f.vy) < 28 ? 0.45 : 1;
+      const ambushSave = (oldIntent === 'ambush'||oldIntent==='shell'||oldIntent==='snooze') && Math.hypot(f.vx, f.vy) < 28 ? 0.45 : 1;
       const hungerDrain = (f.p.group === 'predator' ? 0.65 : f.p.group === 'support' ? 0.35 : 0.48) * (f.isFrenzy ? 1.4 : 1) * metabolism(f, env.temp) * ambushSave;
       f.hunger = Math.max(0, f.hunger - hungerDrain * dt);
       if (f.hunger <= 0) {
@@ -512,8 +513,8 @@
           offer('nursery',60,{x:mother.x-mother.facing*gap,y:mother.y+side*(12+f.uid%4*4),mother});
         }
       }
-      if(['prey','fighter'].includes(f.p.group) && !isCrawler(f) && f.hunger>70 && !threat && !f.wounded && !f.exhausted){
-        const egg=world.eggs.find(e=>e.motherUid===f.uid);
+      if(speciesEggCare(f) && f.hunger>70 && !threat && !f.wounded && !f.exhausted){
+        const egg=world.eggs.find(e=>e.parent.uid===f.uid||e.mate.uid===f.uid);
         if(egg)offer('nest',58,{x:egg.x,y:egg.y-65});
       }
       if(airTarget) offer('air',180,airTarget);
@@ -573,7 +574,7 @@
       }
       // Two-way symbiosis: Doctor Fish seeks sick patients AND non-crawler sick fish visit Doctor Fish (below flee/starvation!)
       if (hasTrait(f, 'doctorFish')) {
-        const patient = closest(others.filter(o => !hasTrait(o, 'doctorFish') && (o.ichTimer > 0 || o.venomTimer > 0 || o.hp / o.maxHp < 0.78) && dTo(o) < 440), o => dTo(o) - (o.ichTimer > 0 ? 160 : o.venomTimer > 0 ? 110 : 0));
+        const patient = closest(others.filter(o => !hasTrait(o, 'doctorFish') && (o.ichTimer > 0 || o.venomTimer > 0 || o.hp / o.maxHp < 0.78) && dTo(o) < 440), o => dTo(o) - (o.ichTimer > 0 ? 160 : o.venomTimer > 0 ? 110 : 0) - (speciesEnabled()&&f.speciesMind?.client===o.uid?18:0));
         if (patient) offer('heal', patient.ichTimer > 0 ? 132 : 102, patient);
       } else if (!isCrawler(f) && !hungry && (f.ichTimer > 0 || f.venomTimer > 0 || (f.wounded && f.p.group !== 'predator'))) {
         const doc = closest(others.filter(o => hasTrait(o, 'doctorFish') && dTo(o) < 340), dTo);
@@ -625,9 +626,9 @@
         const prey=held || closest(others.filter(huntable),o=>dTo(o)+(o.hp/o.maxHp)*22);
         if(prey) offer('hunt',bloodMoon?115:hungry?102:63+(f.isFrenzy?20:0),prey);
       }
-      if(hasTrait(f,'territorial') && world.caves[f.homeCaveIdx] && !f.exhausted){
+      if(hasTrait(f,'territorial') && world.caves[f.homeCaveIdx] && (!speciesEnabled()||world.caves[f.homeCaveIdx].ownerUid===f.uid) && !f.exhausted){
         const cave=world.caves[f.homeCaveIdx];
-        const intruder=closest(others.filter(o=>!knowsPoison(f,o) && dist(o.x,o.y,cave.x,cave.y)<120 && dTo(o)<185),dTo);
+        const intruder=closest(others.filter(o=>o.id!==f.id && !knowsPoison(f,o) && dist(o.x,o.y,cave.x,cave.y)<120 && dTo(o)<185),dTo);
         if(intruder) offer('hunt',79,intruder);
       }
       if(hasTrait(f,'finNip') && f.hunger<75 && !f.nipRetreat && !f.exhausted){
@@ -654,6 +655,7 @@
         if(food) offer(thief?'steal':'feed',hungry?111:thief?91:55,food);
       }
       everydayChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
+      speciesChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       const choice=choices.reduce((a,b)=>b.score>a.score?b:a);
       let mode=choice.mode, target=choice.target;
       let spd=f.p.spd*f.speedMul*(f.buffTimer>0?1.35:1)*(bloodMoon?1.35:1);
@@ -668,7 +670,8 @@
       const attacking=['hunt','grudge','mob','nip','bodyguard','duel'].includes(mode);
       if(!attacking){f.huntTarget=null;f.dashLeft=0;}
       if(mode!=='eggRaid' && f.everyday) f.everyday.raidEgg=null;
-      if(LIFE_MODES.has(mode) && target){({spd,staminaRate,arrive}=executeEveryday(f,mode,target,spd,dt));}
+      if(Object.hasOwn(SPECIES_MODES,mode) && target){({spd,staminaRate,arrive}=executeSpecies(f,mode,target,spd,dt));}
+      else if(LIFE_MODES.has(mode) && target){({spd,staminaRate,arrive}=executeEveryday(f,mode,target,spd,dt));}
       else if(mode==='air' && target){f.tx=target.x;f.ty=target.y;f.intent='air';spd*=1.1;arrive=true;}
       else if((mode==='cool' || mode==='o2') && target){
         f.tx=target.x;f.ty=target.y;f.intent=mode;spd*=1.15;arrive=true;
@@ -687,6 +690,7 @@
         f.tx=target.x;f.ty=target.y;f.intent='heal';spd*=1.28;
         if(dTo(target)<(size+fishSize(target))*.32+18 && f.biteCd<=0){
           f.biteCd=1.1;playEat(f);soundEffect('heal',target.x,target.y);
+          if(speciesEnabled())speciesState(f).client=target.uid;
           const curedIch=target.ichTimer>0;
           if(curedIch)target.ichTimer=0;
           if(target.venomTimer>0)target.venomTimer*=.4;
@@ -785,6 +789,7 @@
           if(mode==='duel') dmg*=0.85;
           if(target.inBaitBall) dmg*=0.75; // Bait Ball synchronized evasion reduces incoming damage 25%!
           if(hasTrait(target,'armored'))dmg*=.5;
+          if(target.intent==='shell'&&speciesEnabled())dmg*=.55;
           if(mode==='duel' && window.handleDuelHit?.(f, target, dmg)){
             target.hitFlash=.28; spawnBiteVfx(f,target,dmg,false,false);
             // Crisp anime clash recoil so Duelists exchange dynamic lunges instead of rubbing noses!
@@ -792,7 +797,7 @@
             target.vx += rx * 160; target.vy += ry * 110;
             f.vx -= rx * 120; f.vy -= ry * 85;
           } else {
-            target.hp-=dmg;target.hitFlash=.28;target.panicTimer=1.5;
+            target.hp-=dmg;rememberSpeciesPlace(target,'danger',target.x,target.y,1.5);rememberSpeciesPlace(f,'food',target.x,target.y,.8);target.hitFlash=.28;target.panicTimer=1.5;
             if(bloodMoon && dmg>0){ const ls=dmg*0.40; f.hp=Math.min(f.maxHp,f.hp+ls); if(ls>=3) addPopup(f.x,f.y-26,`🩸+${Math.round(ls)}`,'#fb7185'); }
             target.memory.alarm={uid:f.uid,until:world.timeSec+2};
             const dead=target.hp<=0;spawnBiteVfx(f,target,dmg,dead,nip);addPopup(target.x,target.y-22,`-${Math.round(dmg)}`,dead?'#ff4d6d':'#fde047');
@@ -804,14 +809,14 @@
       }else if(mode==='graze' && target){
         f.tx=target.x;f.ty=target.y-kelpHeight(target)*.4;arrive=true;
         if(dist(f.x,f.y,f.tx,f.ty)<32 && lineClear(f.x,f.y,f.tx,f.ty,0) && f.biteCd<=0 && target.hp>4){
-          const eaten=Math.min(23,target.hp);target.hp-=eaten;f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);grantFishExp(f,6);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
+          const eaten=Math.min(23,target.hp);rememberSpeciesPlace(f,'food',f.x,f.y);target.hp-=eaten;f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);grantFishExp(f,6);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
         }
       }else if(mode==='corpse' && target){
         f.tx=target.x;f.ty=target.y-6;arrive=true;
         if(dTo(target)<36 && lineClear(f.x,f.y,target.x,target.y,0) && f.biteCd<=0 && target.mass>0){
           const biteAmt=hasTrait(f,'sandSifter')?28:18;
           const eaten=Math.min(biteAmt,target.mass);
-          target.mass-=eaten;f.biteCd=.7;playEat(f);soundEffect('scavenge',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+eaten*1.4);
+          target.mass-=eaten;rememberSpeciesPlace(f,'food',f.x,f.y);f.biteCd=.7;playEat(f);soundEffect('scavenge',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+eaten*1.4);
           grantFishExp(f, 12);
           world.nh3=Math.max(0,world.nh3-eaten*(hasTrait(f,'sandSifter')?.22:.15));
           addPopup(f.x,f.y-18,hasTrait(f,'sandSifter')?'🦀 Dọn cát':'♻️ Dọn xác','#38bdf8');
@@ -820,7 +825,7 @@
         f.tx=target.x;f.ty=target.y+(mode==='steal'&&!target.onFloor?12:0);arrive=true;
         if(mode==='steal' && f.stamina>14){spd*=1.85;staminaRate=-22;}
         const idx=world.pellets.indexOf(target);
-        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);grantFishExp(f,target.type==='meat'?16:10);if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
+        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);rememberSpeciesPlace(f,'food',f.x,f.y);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);grantFishExp(f,target.type==='meat'?16:10);if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
       }else{
         f.wanderTimer-=dt;
         if(f.wanderTimer<=0||dist(f.x,f.y,f.tx,f.ty)<34||oldIntent!=='wander'){
@@ -886,7 +891,12 @@
       if(!f.postSpawn && !hasTrait(f,'spawningFrenzy') && f.breedCd<=0 && f.growth>=(predBreed?.95:.90) && f.hunger>threshold && f.hp/f.maxHp>(predBreed?.70:.5) && world.nh3<58 && (world.fishes.length+world.eggs.length)<(predBreed?40:38) && (!predBreed || predPop+pendingPredators()<5)){
         const mates=others.filter(o=>o.id===f.id && !o.postSpawn && o.growth>=(predBreed?.95:.90) && o.breedCd<=0 && o.hunger>threshold-8 && o.hp/o.maxHp>(predBreed?.70:.5) && dTo(o)<155 && lineClear(f.x,f.y,o.x,o.y,0));
         let mate=mates.find(o=>o.gender!==f.gender);
-        if(!mate && mates.length && hasTrait(f,'genderFlip')){f.gender=f.gender==='M'?'F':'M';mate=mates[0];addPopup(f.x,f.y-24,'⚧ Đổi giới!','#f472b6');}
+        if(!mate && mates.length && hasTrait(f,'genderFlip')){
+          // Only the dominant adult switches when no eligible opposite sex exists locally.
+          const group=world.fishes.filter(o=>o.id===f.id&&o.growth>=.9&&!o.postSpawn);
+          const dominant=group.reduce((a,b)=>fishSize(b)>fishSize(a)||(fishSize(b)===fishSize(a)&&b.uid<a.uid)?b:a,f);
+          if(!speciesEnabled()||(dominant===f&&!group.some(o=>o.gender!==f.gender)&&world.timeSec>=(f.genderFlipUntil||0))){f.gender=f.gender==='M'?'F':'M';f.genderFlipUntil=world.timeSec+120;mate=mates[0];addPopup(f.x,f.y-24,'⚧ Đổi giới!','#f472b6');}
+        }
         if(mate){
           const babyGrowth = predBreed ? .42 : .54;
           const baby=layEgg(f,mate,babyGrowth,predBreed?40:38);
@@ -911,7 +921,7 @@
       const dx=waypoint.x-f.x,dy=waypoint.y-f.y,d=Math.hypot(dx,dy)||1;
       const slow=arrive?Math.min(1,d/42):1;
       let tvx=dx/d*spd*slow,tvy=dy/d*spd*.75*slow;
-      const school=hasTrait(f,'schooling') && ['wander','roam','home','buddy','forage'].includes(mode);
+      const school=hasTrait(f,'schooling') && ['wander','roam','home','buddy','forage','rally','learnFood'].includes(mode);
       const boids=boidForce(f,school,snapshot,!!(f.split && f.split.until>world.timeSec), duelOpp ? duelOpp.uid : null);
       const weight=f.inBaitBall?.22:attacking?.12:mode==='raid'?.20:mode==='flee'?.65:mode==='snooze'?.25:mode==='forage'?.55:1;
       tvx+=boids.x*weight;

@@ -37,6 +37,7 @@ const FishAudio=(()=>{
   }
   function volume(key,value){if(!(key in volumes))return;volumes[key]=bound(Number(value)/100,0,1);applyVolumes();const label=document.getElementById('audio-'+key+'-value');if(label)label.textContent=Math.round(volumes[key]*100)+'%';}
   document.addEventListener('visibilitychange',()=>{hidden=document.hidden;applyVolumes();if(hidden)stopVoices();else if(enabled){ctx.resume().catch(()=>{});nextUpdate=0;}});
+  window.addEventListener('pointerdown',()=>{if(enabled&&ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{});},{passive:true});
   return {toggle,play,update,volume};
 })();
 function soundEffect(kind,x,y,size){return FishAudio.play(kind,x,y,size);}

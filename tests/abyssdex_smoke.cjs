@@ -13,19 +13,19 @@ const test=vm.runInContext(`(()=>{
  addLog=()=>{};soundEffect=()=>{};window.onLiveEcoEvent=()=>{};
  for(const e of FISH_BUNDLE){const p=e.profile;SPECIES[e.id]={...e,profile:{...p,bodyLength:({prey:52,fighter:84,bottom:76,predator:132,support:56})[p.group]*(p.scale/({prey:.36,fighter:.44,bottom:.39,predator:.48,support:.34})[p.group]),scale:.1}};}
  buildEnvironmentGeometry();world.disaster.cooldown=99999;
- ok(dexStats().seen===0,'fresh dex');ok(DEX_ENTRIES.length===26,'26 catalog entries');
+ ok(dexStats().seen===0,'fresh dex');ok(DEX_ENTRIES.length===36,'36 catalog entries');
  ok(DEX_ENTRIES.every(e=>DEX_LORE[e.id]&&DEX_LORE[e.id].obs.every(k=>DEX_OBSERVATIONS[k])&&SPECIES_AI[e.id]),'complete data and observation definitions');
  for(const id of Object.keys(SPECIES))spawnFish(+id);
- ok(dexStats().seen===26,'spawn auto discovery');ok(dexStats().obs===0,'no auto unlocking');
+ ok(dexStats().seen===36,'spawn auto discovery');ok(dexStats().obs===0,'no auto unlocking');
  const doc=world.fishes.find(f=>f.id===1014343);dexEvent(doc,'cure');dexEvent(doc,'cure');ok(dexStats().obs===1,'unique observation');ok(doc.dexHistory.filter(h=>h.label===DEX_OBSERVATIONS.cure[0]).length===1,'journal dedup');
  const mom=world.fishes.find(f=>f.id===1013648);const dad=spawnFish(1013648,mom.x+50,mom.y);mom.gender='F';dad.gender='M';mom.generation=4;dad.generation=4;const egg=layEgg(mom,dad,.54);ok(egg,'egg');ok(dexRecord(mom.id).eggs===1,'egg event');egg.progress=egg.duration;updateNursery(.033);const baby=world.fishes.find(f=>f.generation===5);ok(baby&&baby.dexParents.length===2,'actual hatch and parent data');ok(dexRecord(mom.id).hatched===1&&dexRecord(mom.id).maxGen===5,'hatch stats');
  const snail=world.fishes.find(f=>f.id===1013409);snail.intent='shell';dexScan();ok(dexRecord(snail.id).obs.shell,'observed shell');
  for(let i=0;i<240;i++){world.timeSec+=.033;updateFishAI(.033);updateNursery(.033);dexScan();}
  ok(world.fishes.every(f=>[f.x,f.y,f.hp,f.stamina].every(Number.isFinite)),'finite simulation');
- dexSave();const stored=JSON.parse(localStorage.getItem(DEX_KEY));const recovered=dexSanitize(stored);ok(Object.keys(recovered.species).length===26,'restore species');ok(recovered.species[1014343].obs.cure,'restore observations');
+ dexSave();const stored=JSON.parse(localStorage.getItem(DEX_KEY));const recovered=dexSanitize(stored);ok(Object.keys(recovered.species).length===36,'restore species');ok(recovered.species[1014343].obs.cure,'restore observations');
  ok(!dexSanitize({species:{999:{seen:true}}}).species[999],'reject unknown species');
  ok(dexEsc('<img onerror=x>')==='&lt;img onerror=x&gt;','safe html');
  dexSelected=1013648;dexUid=baby.uid;dexMode='individual';dexRenderDetail();ok(dexEl('dexDetail').innerHTML.includes('Nhật ký cá thể'),'individual html');dexMode='species';dexRenderDetail();ok(dexEl('dexDetail').innerHTML.includes('Nghiên cứu thực địa'),'species html');
- clearTank();ok(dexStats().seen===26,'clear tank preserves research');
+ clearTank();ok(dexStats().seen===36,'clear tank preserves research');
  return {...dexStats(),persistence:'PASS',journal:'PASS',html:'PASS',simulation:'PASS'};
 })()`,context,{timeout:30000});console.log(JSON.stringify(test,null,2));

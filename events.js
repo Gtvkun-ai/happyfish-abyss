@@ -550,9 +550,17 @@ window.triggerEvent = triggerEvent;
 function damageFishFromEvent(f, rawDmg, opts = {}) {
   if (!f || !world.fishes.includes(f) || f.isBoss || rawDmg <= 0) return 0;
   if (f.onDryRock && !opts.hitsDryRock) return 0;
+  if (hasTrait(f, 'cloakDazzle') && !opts.allowWipe && !opts.silentFlash && Math.random() < 0.25) {
+    addPopup(f.x, f.y - 22, '✨ Né Chiêu!', '#67e8f9');
+    return 0;
+  }
   let mult = 1;
   if (f.hiddenInCave) mult *= (opts.caveMult ?? 0.16);
   if (f.intent === 'shell') mult *= 0.32;
+  if (hasTrait(f, 'armored')) mult *= 0.65;
+  if (!hasTrait(f, 'bossTaunt') && world.fishes.some(t => t !== f && hasTrait(t, 'bossTaunt') && Math.hypot(t.x - f.x, t.y - f.y) < 170)) {
+    mult *= 0.72;
+  }
   if (f.onDryRock && opts.hitsDryRock) mult *= 0.35;
   const dmg = Math.max(0.25, rawDmg * mult);
   f.hp -= dmg;
@@ -560,7 +568,7 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
   if (opts.bleed && !f.hiddenInCave && f.intent !== 'shell') {
     f.eventBleed = Math.max(f.eventBleed || 0, opts.bleed);
   }
-  if (opts.blind && !f.hiddenInCave) {
+  if (opts.blind && !f.hiddenInCave && !hasTrait(f, 'clearSight')) {
     f.inkBlind = Math.max(f.inkBlind || 0, opts.blind);
   }
   if (f.hp <= 0) {
@@ -1021,7 +1029,8 @@ function updateEvents(dt) {
       if (d < wp.radius && d > 16) {
         const factor = Math.pow(1 - d / wp.radius, 1.15);
         const resist = clamp(fishSize(f) / 145, 0.32, 1.0);
-        const pull = (1 - resist * 0.46) * factor;
+        const curShield = hasTrait(f, 'currentShield') || world.fishes.some(b => b !== f && hasTrait(b, 'currentShield') && Math.hypot(b.x - f.x, b.y - f.y) < 150) ? 0.45 : 1.0;
+        const pull = (1 - resist * 0.46) * factor * curShield;
         const nx = dx / d, ny = dy / d;
         const tx = -ny * wp.dir, ty = nx * wp.dir;
         f.vx += (nx * 195 + tx * 315) * pull * dt;
@@ -1494,7 +1503,8 @@ function updateEvents(dt) {
         const dxF = a.x - f.x, dyF = a.y - f.y, dF = Math.hypot(dxF, dyF) || 1;
         if (dF < 168 && f.biteCd <= 0) {
           const evoMul = window.getEvoTier ? window.getEvoTier(f.level).dmgMul : 1;
-          const dmg = (f.p.group === 'predator' ? 16 : (f.p.group === 'fighter' ? 11 : 7)) * evoMul * (f.isBoss ? 1.7 : 1) * (f.buffTimer > 0 ? 1.35 : 1) * (0.85 + Math.random() * 0.3);
+          const execMul = hasTrait(f, 'executioner') && a.hp <= a.maxHp * 0.45 ? 1.35 : 1.0;
+          const dmg = (f.p.group === 'predator' ? 16 : (f.p.group === 'fighter' ? 11 : 7)) * evoMul * execMul * (f.isBoss ? 1.7 : 1) * (f.buffTimer > 0 ? 1.35 : 1) * (0.85 + Math.random() * 0.3);
           f.biteCd = 0.85 + Math.random() * 0.45;
           playEat(f);
           // Natural recoil bounce after striking Boss so allied fish swoop in & out dynamically!

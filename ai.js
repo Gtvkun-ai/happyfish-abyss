@@ -718,7 +718,7 @@
           if (dB < bestBD) { bestBD = dB; bossActor = cand; }
         }
         const canJoinRaid = bossActor && (((bossActor.kind === 'mimic' || bossActor.kind === 'mushroom') && !isCrawler(f)) || (!isCrawler(f) && (f.p.group === 'predator' || f.p.group === 'fighter' || f.ownerName)));
-        if (canJoinRaid) offer('raid', 152, bossActor);
+        if (canJoinRaid) offer('raid', hasTrait(f, 'bossTaunt') ? 160 : 152, bossActor);
       }
       // 2. Owner Bodyguard AI: viewer's strong predator/fighter intercepts bullies attacking smaller same-owner fish!
       if (f.ownerName && (f.p.group === 'predator' || f.p.group === 'fighter' || f.isBoss) && !f.exhausted && hpRatio > 0.35 && !window.isSirenPeaceActive?.()) {
@@ -978,8 +978,14 @@
           if(mode==='mob') dmg*=1.12;
           if(mode==='bodyguard'){ dmg*=1.22; if(oldIntent!=='bodyguard') addPopup(f.x,f.y-28,`🛡️ Bảo kê ${f.ownerName}!`,'#38bdf8'); }
           if(mode==='duel') dmg*=0.85;
+          if(hasTrait(f,'executioner') && target.hp < target.maxHp * 0.45) dmg *= 1.30;
+          if(hasTrait(f,'abyssalGulper') && fishSize(target) <= size * 0.65) dmg *= 1.25;
           if(target.inBaitBall) dmg*=0.75; // Bait Ball synchronized evasion reduces incoming damage 25%!
           if(hasTrait(target,'armored')){dmg*=.5;window.dexEvent?.(target,'armor');}
+          if(hasTrait(target,'cloakDazzle') && mode!=='duel' && Math.random()<0.28){
+            dmg = 0; target.vx += (target.x>=f.x?1:-1)*150; f.vx *= 0.4; f.vy *= 0.4;
+            addPopup(target.x, target.y - 24, '✨ Áo Choàng Né Đòn!', '#67e8f9');
+          }
           if(target.intent==='shell'&&speciesEnabled())dmg*=.55;
           if(mode==='duel' && window.handleDuelHit?.(f, target, dmg)){
             target.hitFlash=.28; spawnBiteVfx(f,target,dmg,false,false);
@@ -987,13 +993,18 @@
             const rx = (target.x - f.x) / (d || 1), ry = (target.y - f.y) / (d || 1);
             target.vx += rx * 160; target.vy += ry * 110;
             f.vx -= rx * 120; f.vy -= ry * 85;
-          } else {
+          } else if (dmg > 0) {
             target.hp-=dmg;window.dexEvent?.(f,nip?'nip':'strike');rememberSpeciesPlace(target,'danger',target.x,target.y,1.5);rememberSpeciesPlace(f,'food',target.x,target.y,.8);target.hitFlash=.28;target.panicTimer=1.5;
             if(bloodMoon && dmg>0){ const ls=dmg*0.40; f.hp=Math.min(f.maxHp,f.hp+ls); if(ls>=3) addPopup(f.x,f.y-26,`🩸+${Math.round(ls)}`,'#fb7185'); }
             target.memory.alarm={uid:f.uid,until:world.timeSec+2};
             const dead=target.hp<=0;spawnBiteVfx(f,target,dmg,dead,nip);addPopup(target.x,target.y-22,`-${Math.round(dmg)}`,dead?'#ff4d6d':'#fde047');
-            if(hasTrait(target,'venomThorns')){window.dexEvent?.(target,'venom');soundEffect('poison',f.x,f.y);f.venomTimer=4.5;f.memory.poison.set(target.id,world.timeSec+45);f.huntTarget=null;addPopup(f.x,f.y-26,'☠️ Nhớ loài độc 45s','#bef264');}
-            if(dead){f.hunger=Math.min(100,f.hunger+(nip?5:44));growFish(f,.06);f.hp=Math.min(f.maxHp,f.hp+Math.min(28,f.maxHp*.18));killFish(target,'bị ăn thịt',f);}
+            if(hasTrait(target,'venomThorns')||hasTrait(target,'stingAura')){const isJelly=hasTrait(target,'stingAura');window.dexEvent?.(target,'venom');soundEffect('poison',f.x,f.y);f.venomTimer=isJelly?3.8:4.5;f.memory.poison.set(target.id,world.timeSec+45);f.huntTarget=null;if(isJelly){f.vx*=0.35;f.vy*=0.35;}addPopup(f.x,f.y-26,isJelly?'🪼 Chích Tê!':'☠️ Nhớ loài độc 45s','#bef264');}
+            if(hasTrait(target,'puffGuard') && !dead){
+              const recoil=Math.min(12,target.maxHp*0.10); f.hp=Math.max(1,f.hp-recoil);
+              f.vx -= ((target.x-f.x)/(d||1))*175; f.hitFlash=0.25;
+              addPopup(target.x,target.y-26,'🐡 Phồng Gai!','#fde047');
+            }
+            if(dead){f.hunger=Math.min(100,f.hunger+(nip?5:44));growFish(f,.06);f.hp=Math.min(f.maxHp,f.hp+Math.min(hasTrait(f,'abyssalGulper')?42:28,f.maxHp*(hasTrait(f,'abyssalGulper')?0.26:0.18)));killFish(target,'bị ăn thịt',f);}
             else f.hunger=Math.min(100,f.hunger+(nip?2:5));
           }
         }
@@ -1071,6 +1082,14 @@
         if((hasTrait(f,'shrimpCleaner')||hasTrait(f,'algaeEater')||hasTrait(f,'planktonFeeder')||f.p.group==='prey') && f.hunger<78 && (f.hiddenInKelp||env.light>.45||world.disaster.active==='algalBloom')){
           if(!f.dexObserved?.has('microFeed'))window.dexEvent?.(f,'microFeed');const microRate=(hasTrait(f,'planktonFeeder')||hasTrait(f,'shrimpCleaner')||hasTrait(f,'algaeEater'))?2.6:1.35;
           f.hunger=Math.min(100,f.hunger+microRate*dt*(ecologyState().enabled&&dailyFoodFish(f)?.48:1));
+        }
+        if (hasTrait(f, 'stingAura')) world.nh3 = Math.max(0, world.nh3 - 0.35 * dt);
+        if (hasTrait(f, 'nurseryAura')) {
+          for (const fry of others) {
+            if (fry.age < 38 && fry.hp < fry.maxHp && dist(f.x, f.y, fry.x, fry.y) < 185) {
+              fry.hp = Math.min(fry.maxHp, fry.hp + 2.2 * dt);
+            }
+          }
         }
         if(env.o2<28 && f.p.group!=='bottom' && !isCrawler(f))f.ty=WATER_TOP+22;
       }

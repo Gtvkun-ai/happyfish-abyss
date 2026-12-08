@@ -13,7 +13,7 @@ const test=vm.runInContext(`(()=>{
  for(const e of FISH_BUNDLE){const p=e.profile;SPECIES[e.id]={...e,profile:{...p,bodyLength:({prey:52,fighter:84,bottom:76,predator:132,support:56})[p.group]*(p.scale/({prey:.36,fighter:.44,bottom:.39,predator:.48,support:.34})[p.group]),scale:.1}};}
  buildEnvironmentGeometry();world.disaster.cooldown=99999;
  for(const id of Object.keys(SPECIES))spawnFish(+id);
- ok(world.fishes.length===26,'spawn all');ok(Object.keys(SPECIES_AI).length===26,'profile coverage');ok(world.fishes.every(f=>SPECIES_AI[f.id]),'explicit profiles');
+ ok(world.fishes.length===36,'spawn all');ok(Object.keys(SPECIES_AI).length===36,'profile coverage');ok(world.fishes.every(f=>SPECIES_AI[f.id]),'explicit profiles');
  for(let i=0;i<420;i++){world.timeSec+=.033;updateFishAI(.033);updateNursery(.033)}
  ok(world.fishes.every(f=>[f.x,f.y,f.hp,f.stamina].every(Number.isFinite)),'finite all');
  const output={fish:world.fishes.length,seconds:world.timeSec,intents:[...new Set(world.fishes.map(f=>f.intent))]};

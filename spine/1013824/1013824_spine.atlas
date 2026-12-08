@@ -1,0 +1,159 @@
+1013824_spine.png
+size: 495,503
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+1
+  rotate: true
+  xy: 1, 382
+  size: 107, 159
+  orig: 177, 237
+  offset: 35, 39
+  index: -1
+2
+  rotate: false
+  xy: 144, 193
+  size: 66, 43
+  orig: 120, 95
+  offset: 27, 26
+  index: -1
+10001
+  rotate: true
+  xy: 212, 192
+  size: 30, 25
+  orig: 40, 35
+  offset: 5, 5
+  index: -1
+10002
+  rotate: true
+  xy: 426, 326
+  size: 26, 31
+  orig: 36, 41
+  offset: 5, 5
+  index: -1
+10003
+  rotate: false
+  xy: 426, 283
+  size: 39, 41
+  orig: 49, 51
+  offset: 5, 5
+  index: -1
+10004
+  rotate: false
+  xy: 370, 283
+  size: 54, 49
+  orig: 64, 59
+  offset: 5, 5
+  index: -1
+10005
+  rotate: true
+  xy: 199, 173
+  size: 17, 18
+  orig: 27, 28
+  offset: 5, 5
+  index: -1
+10006
+  rotate: true
+  xy: 370, 135
+  size: 146, 124
+  orig: 156, 134
+  offset: 5, 5
+  index: -1
+box
+  rotate: false
+  xy: 219, 173
+  size: 11, 11
+  orig: 10, 10
+  offset: 0, -1
+  index: -1
+crown/a_crown
+  rotate: true
+  xy: 144, 135
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+crown/crown1
+  rotate: true
+  xy: 440, 56
+  size: 56, 52
+  orig: 56, 52
+  offset: 0, 0
+  index: -1
+crown/crown2
+  rotate: true
+  xy: 162, 382
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+crown/crown3
+  rotate: false
+  xy: 162, 440
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+crown/crown4
+  rotate: true
+  xy: 382, 1
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+crown/crown5
+  rotate: false
+  xy: 382, 59
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+crown/crown6
+  rotate: false
+  xy: 437, 1
+  size: 56, 53
+  orig: 56, 53
+  offset: 0, 0
+  index: -1
+zm/2
+  rotate: false
+  xy: 1, 1
+  size: 141, 236
+  orig: 151, 246
+  offset: 5, 5
+  index: -1
+zm/3
+  rotate: false
+  xy: 239, 135
+  size: 129, 236
+  orig: 140, 246
+  offset: 6, 5
+  index: -1
+zm/4
+  rotate: true
+  xy: 144, 1
+  size: 132, 236
+  orig: 144, 247
+  offset: 6, 6
+  index: -1
+zm/5
+  rotate: true
+  xy: 239, 373
+  size: 129, 236
+  orig: 140, 246
+  offset: 5, 5
+  index: -1
+zm/6
+  rotate: true
+  xy: 1, 239
+  size: 141, 236
+  orig: 151, 246
+  offset: 5, 5
+  index: -1
+zui2
+  rotate: false
+  xy: 199, 135
+  size: 35, 36
+  orig: 43, 43
+  offset: 4, 3
+  index: -1

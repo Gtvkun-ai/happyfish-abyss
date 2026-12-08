@@ -17,7 +17,7 @@
   };
   const firstEvent = 'rescue_drifter';
   const fresh = () => ({cash:1500, earned:0, spent:0, sold:0, bought:0, wins:0, defeats:0, recovery:0, nextBill:30, nextEvent:firstEvent, lastSupport:-100, lastCast:-999, castDay:1, castsToday:0, marketDay:1, upgrades:{cave:0,filter:0,nest:0}});
-  let account = fresh(), ready = false, restoring = false, storageOK = true, lastSave = 0, noticeUntil = 0, lastUI = -1000;
+  let account = fresh(), ready = false, restoring = false, storageOK = true, lastSave = 0, noticeUntil = 0, statusUntil = 0, lastUI = -1000;
   let saveBlocked = false;
   const active = () => enabled && !world.live?.active;
   const fmt = n => Math.round(n).toLocaleString('vi-VN') + ' xu';
@@ -54,7 +54,7 @@
   }
   function capacity(){return 48+(window.LivingWorld?.map().capacity??0)+(world.biofilter||0)*.18+(world.bubbler?8:0)+Math.min(12,world.kelps.filter(k=>k.hp>25).length*1.5)+upgradeLevel('filter')*5;}
   function canAdd(id,growth=1){return !active()||restoring||((world.fishes.length+world.eggs.length<HARD_CAP)&&load()+weight(id,Math.max(1,growth))<=capacity()+.00001);}
-  function notice(s){const n=el('ecoNotice');if(n){n.textContent=s;noticeUntil=performance.now()+4200;} }
+  function notice(s){const now=performance.now(),n=el('ecoNotice');if(n){n.textContent=s;noticeUntil=now+5000;}statusUntil=Math.max(statusUntil,now+5000);el('ecoStatus')?.classList.remove('eco-idle-hide');}
   function reject(s){notice(s);addPopup(world.cam.x,WATER_TOP+48,s,'#fbbf24');return false;}
   function spend(n,what){if(!active()||restoring)return true;if(!ready)return false;if(account.cash<n)return reject('Thiếu '+fmt(n)+' · '+what);account.cash-=n;account.spent+=n;notice('−'+fmt(n)+' · '+what);refresh();return true;}
   function credit(n,what){account.cash+=n;account.earned+=n;notice('+'+fmt(n)+' · '+what);refresh();}
@@ -305,11 +305,12 @@
   }
   function tick(){if(!active()||!ready)return;
     if(world.timeSec>=account.nextBill){account.nextBill=world.timeSec+30;if(world.bubbler&&world.fishes.length){if(account.cash>=8){account.cash-=8;account.spent+=8;}else{world.bubbler=false;notice('Hết tiền vận hành máy sục O₂');}}}
-    if(account.marketDay!==world.dayCount){account.marketDay=world.dayCount;buildDock();}
+    if(account.marketDay!==world.dayCount){account.marketDay=world.dayCount;statusUntil=performance.now()+5000;buildDock();}
     if(window.Tides){const interest=Tides.accrue(account);if(interest)notice('Lãi vay hôm nay: '+fmt(interest));const collected=Tides.collect(account,seizeFish,notice);if(interest||collected){refresh();save();}}
   }
   function refresh(){if(!active())return;window.LivingWorld?.ui(account.nextEvent);window.FishMarket?.ui(account);window.Tides?.ui(account);renderSellModal(false);const n=el('ecoCash');if(n)n.textContent=fmt(account.cash);const l=el('ecoLoad');if(l)l.textContent=load().toFixed(1)+' / '+capacity().toFixed(1);
     const raid=el('ecoRaid');const cd=Math.max(0,Math.ceil(world.disaster.cooldown));if(raid){raid.textContent=world.eventState?.active ? (WORLD_EVENT_DEFS[world.eventState.active]?.short||'Sự kiện')+' · '+Math.ceil(world.eventState.timer)+'s' : (cd>35 ? '🌊 Biển ổn định · Biến động ~'+cd+'s' : '⚠️ Sắp có: '+(WORLD_EVENT_DEFS[account.nextEvent]?.short||'Biến cố')+' · '+cd+'s');}
+    const st=el('ecoStatus');if(st){const urgent=!!(world.eventState?.active||cd<=35||(!world.fishes.length&&!world.eggs.length));st.classList.toggle('eco-idle-hide',!(urgent||performance.now()<statusUntil));}
     const sh=el('ecoShelter');if(sh){const danger=!!(world.eventState?.active&&(isRaidEvent()||window.isMajorDangerEvent?.()));const on=!!world.eventState?.shelterOrder;sh.hidden=!danger;sh.classList.toggle('is-active',on);sh.disabled=!world.fishes.length||world.speed===0;sh.textContent=on?'⚔️ Tiếp chiến (Đang trú hang)':'🛡️ Gọi trú hang · 0 xu';}
     const help=el('ecoSupport');if(help){help.hidden=!isRaidEvent();help.disabled=!world.fishes.length||world.speed===0||world.timeSec-account.lastSupport<6||account.cash<25;help.textContent=world.timeSec-account.lastSupport<6?'Chi viện · '+Math.ceil(6-(world.timeSec-account.lastSupport))+'s':'⚡ Chi viện · 25 xu';}
     const aid=el('ecoRescueAid');if(aid){aid.hidden=world.eventState?.active!=='rescue_drifter';aid.disabled=world.speed===0||account.cash<20;}
@@ -345,7 +346,7 @@
   function startNew(){window.LivingWorld?.reset();window.FishMarket?.resetUI();window.Tides?.reset();stopActiveEvent(true);clearTank();account=fresh();world.timeSec=0;world.dayFloat=8/24;world.dayCount=1;world.nextFishUid=1;world.disaster.cooldown=120;for(const id of [1013409,1013895,1014613,1014613,1014565,1014565]){const f=spawnFish(id);if(f&&f.p.group==='prey')f.gender=world.fishes.filter(a=>a.id===id).length%2?'M':'F';}resetCameraView();addLog('🌊 Khởi đầu sinh tồn với 6 sinh vật và 1.500 xu. Gây giống từ Tiệm Mira; biển sẽ có biến động nhẹ đầu tiên sau 120 giây.','birth');}
   async function start(){if(!active())return false;const app=document.querySelector('.app');if(app){app.classList.add('economy-mode','dock-hidden');}let raw=null;try{raw=localStorage.getItem(KEY);}catch{storageOK=false;}
     if(raw){try{const s=decode(raw);if(s.event?.actors?.length&&!eventState.bundleReady){for(let i=0;i<100&&!eventState.bundleReady;i++)await new Promise(r=>setTimeout(r,50));}restore(s);notice('Đã tải bể cũ');}catch(e){console.warn('Tank save not loaded',e);saveBlocked=true;startNew();notice('Save cũ lỗi · chưa ghi đè. Có thể xuất bể mới hoặc nhập bản sao.');}}
-    else startNew();ready=true;buildDock();updateSidebarUI();refresh();save();return true;
+    else startNew();ready=true;statusUntil=Math.max(statusUntil,performance.now()+5000);buildDock();updateSidebarUI();refresh();save();return true;
   }
   function download(){if(!active()||!ready)return;const url=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='happyfish-tank.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   async function upload(file){if(!file||!active()||!ready)return;try{if(file.size>4e6)throw Error('File quá lớn');const s=validate(decode(await file.text()));if(!confirm('Nhập bể này sẽ thay thế bể hiện tại. Tiếp tục?'))return;const backup=decode(snapshot());try{restore(s);}catch(e){restore(backup);throw e;}saveBlocked=false;save();buildDock();refresh();notice('Đã nhập bể');}catch(e){reject('Không nhập được: '+e.message);}finally{if(el('ecoFile'))el('ecoFile').value='';}}

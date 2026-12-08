@@ -144,7 +144,14 @@
     for (const list of bySpecies.values()) {
       if (list.length <= 1) continue;
       list.sort((a, b) => (b.level || 1) - (a.level || 1) || (b.kills || 0) - (a.kills || 0) || (b.hp || 0) - (a.hp || 0));
-      for (const f of list.slice(1)) {
+      const keep = new Set();
+      const bestM = list.find(f => f.gender !== 'F');
+      const bestF = list.find(f => f.gender === 'F');
+      if (bestM) keep.add(bestM.uid);
+      if (bestF) keep.add(bestF.uid);
+      if (!keep.size) keep.add(list[0].uid);
+      for (const f of list) {
+        if (keep.has(f.uid)) continue;
         if (!f.favorite && f.kills < 2 && (f.level || 1) < 3 && !f.genes.colorLabel && !(f.genes.mutations?.length > 0)) set.add(f.uid);
       }
     }
@@ -157,7 +164,7 @@
     const list = world.fishes.filter(f => extraSet.has(f.uid));
     if (!list.length) return reject('Không có cá phổ thông dư thừa để bán nhanh');
     const total = list.reduce((s, f) => s + sellPrice(f), 0);
-    if (!confirm('Bán nhanh ' + list.length + ' cá phổ thông dư thừa (giữ lại mỗi loài ít nhất 1 con) thu về ' + fmt(total) + '?')) return false;
+    if (!confirm('Bán nhanh ' + list.length + ' cá phổ thông dư thừa (giữ lại ít nhất 1 cặp ♂+♀ mỗi loài) thu về ' + fmt(total) + '?')) return false;
     let soldN = 0, earned = 0;
     for (const f of list) {
       const v = sellPrice(f);

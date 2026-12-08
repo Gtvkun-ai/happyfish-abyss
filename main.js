@@ -48,6 +48,7 @@
     fishes: [],
     pellets: [],
     corpses: [],
+    treasures: [],
     bubbles: [],
     popups: [],
     biteEffects: [],
@@ -986,9 +987,101 @@
     }
   };
 
+  window.TREASURE_DEFS = {
+    shell:   { id: 'shell',   name: 'Sò Ngọc Hoàng Kim',  price: 18,  icon: 'ui/hf/gem_shell.png',   glow: '#fde047' },
+    crystal: { id: 'crystal', name: 'Tinh Thể San Hô',    price: 32,  icon: 'ui/hf/gem_crystal.png', glow: '#38bdf8' },
+    sapphire:{ id: 'sapphire',name: 'Lam Ngọc Đại Dương', price: 52,  icon: 'ui/hf/gem_common.png',  glow: '#60a5fa' },
+    star:    { id: 'star',    name: 'Mảnh Sao Vực Sâu',   price: 78,  icon: 'ui/hf/gem_star.png',    glow: '#c084fc' },
+    ruby:    { id: 'ruby',    name: 'Hồng Ngọc Hoàng Gia',price: 120, icon: 'ui/hf/gem_rare.png',    glow: '#f472b6' },
+    chest:   { id: 'chest',   name: 'Rương Kho Báu Biển', price: 195, icon: 'ui/hf/gem_chest.png',   glow: '#fbbf24' },
+  };
+  window.pickFishTreasure = (f) => {
+    if (!f) return 'shell';
+    const lv = f.level || 1, g = f.p?.group || 'prey';
+    if (g === 'predator' || lv >= 3 || (f.favorite && Math.random() < 0.45)) return Math.random() < 0.65 ? 'ruby' : 'star';
+    if (f.genes?.colorLabel || f.favorite || lv >= 2) return Math.random() < 0.55 ? 'star' : 'sapphire';
+    if (g === 'fighter') return Math.random() < 0.65 ? 'sapphire' : 'crystal';
+    if (g === 'bottom' || (f.generation || 0) >= 1) return Math.random() < 0.65 ? 'crystal' : 'shell';
+    return 'shell';
+  };
+  window.spawnTreasureDrop = (x, y, typeId = 'shell', fromName = '') => {
+    const def = window.TREASURE_DEFS[typeId] || window.TREASURE_DEFS.shell;
+    if (!Array.isArray(world.treasures)) world.treasures = [];
+    if (world.treasures.length >= 18) world.treasures.shift();
+    const drop = {
+      id: def.id,
+      x: clamp(x, 40, world.w - 40),
+      y: clamp(y, WATER_TOP + 24, world.h - SAND_H - 22),
+      vx: (Math.random() - 0.5) * 18,
+      vy: 14 + Math.random() * 12,
+      age: 0,
+      life: 95,
+      phase: Math.random() * 6.28,
+      fromName: String(fromName || '').slice(0, 24),
+    };
+    world.treasures.push(drop);
+    world.particles.push({ x: drop.x, y: drop.y, vx: (Math.random() - 0.5) * 40, vy: -30 - Math.random() * 25, r: 2.8, life: 0.45, kind: 'spark' });
+    return drop;
+  };
+  window.collectTreasure = (idx, collectorName = '') => {
+    if (!Array.isArray(world.treasures) || idx < 0 || idx >= world.treasures.length) return false;
+    const tr = world.treasures.splice(idx, 1)[0];
+    const def = window.TREASURE_DEFS[tr.id] || window.TREASURE_DEFS.shell;
+    window.FishEconomy?.addTreasure?.(def.id, 1);
+    soundEffect('ui');
+    for (let k = 0; k < 6; k++) {
+      world.particles.push({ x: tr.x, y: tr.y, vx: (Math.random() - 0.5) * 90, vy: -35 - Math.random() * 55, r: 2.5 + Math.random() * 1.5, life: 0.42, kind: 'spark' });
+    }
+    addPopup(tr.x, tr.y - 18, collectorName ? `✨ ${collectorName} nhặt ${def.name}` : `💎 +1 ${def.name} (${def.price} xu)`, def.glow);
+    return true;
+  };
+  window.updateTreasures = (dt) => {
+    if (!Array.isArray(world.treasures)) world.treasures = [];
+    // Happy well-fed adult fish periodically drop Happy Fish gems/treasures
+    for (const f of world.fishes) {
+      if (f.isBoss || f.isKeeper || f.growth < 0.72 || f.hiddenInCave || f.onDryRock || f.ichTimer > 0) continue;
+      if (typeof f.treasureCd !== 'number') f.treasureCd = (f.favorite ? 28 : 42) + Math.random() * 38;
+      if (f.hunger >= 60 && f.hp >= f.maxHp * 0.65) {
+        f.treasureCd -= dt * (f.favorite ? 1.3 : 1.0);
+        if (f.treasureCd <= 0) {
+          f.treasureCd = (f.favorite ? 46 : 64) + Math.random() * 34;
+          const tid = window.pickFishTreasure(f);
+          window.spawnTreasureDrop(f.x, f.y + 10, tid, f.name);
+        }
+      }
+    }
+    const floorY = world.h - SAND_H - 22;
+    for (let i = world.treasures.length - 1; i >= 0; i--) {
+      const tr = world.treasures[i];
+      tr.age += dt;
+      tr.life -= dt;
+      if (tr.life <= 0) { world.treasures.splice(i, 1); continue; }
+      if (tr.y < floorY) {
+        tr.x = clamp(tr.x + (tr.vx + Math.sin(tr.age * 2.4 + tr.phase) * 14) * dt, 36, world.w - 36);
+        tr.y = Math.min(floorY, tr.y + tr.vy * dt);
+        tr.vx *= Math.max(0, 1 - dt * 1.6);
+      }
+      // Support/bottom helper fish auto-collect drops older than 2.5s when swimming nearby
+      if (tr.age >= 2.5) {
+        const helper = world.fishes.find(f => !f.isBoss && !f.isKeeper && (f.p.group === 'support' || f.p.group === 'bottom') && Math.hypot(f.x - tr.x, f.y - tr.y) < 52);
+        if (helper) { window.collectTreasure(i, helper.p.vi); continue; }
+      }
+    }
+  };
+
   function handleTankClick(sx, sy) {
     if (world.live?.active) return;
     const { x, y } = screenToWorld(sx, sy);
+    // Tap any floating Happy Fish gem/treasure drop to collect immediately
+    if (Array.isArray(world.treasures) && world.treasures.length) {
+      const tapR = clamp(36 / Math.max(0.45, world.cam.zoom), 30, 68);
+      for (let i = world.treasures.length - 1; i >= 0; i--) {
+        if (Math.hypot(world.treasures[i].x - x, world.treasures[i].y - y) <= tapR) {
+          window.collectTreasure(i);
+          return;
+        }
+      }
+    }
     const hit = findFishAtWorld(x, y);
 
     if (hit && world.tool === 'poke') {
@@ -1316,6 +1409,7 @@
     world.eggs = []; world.hatchRipples = [];
     world.pellets = [];
     world.corpses = [];
+    world.treasures = [];
     world.biteEffects = [];
     world.particles = [];
     world.shockwaves = [];
@@ -1392,7 +1486,7 @@
     if (dt > 0) {
       // Substeps keep interception, bite cooldown and boids stable at 5x.
       const steps=Math.ceil(dt/.033), step=dt/steps;
-      for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);updateFishAI(step);updateNursery(step);window.updateEvents?.(step);window.updateArenaDuel?.(step);window.FishEconomy?.tick();}
+      for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);updateFishAI(step);updateNursery(step);window.updateTreasures?.(step);window.updateEvents?.(step);window.updateArenaDuel?.(step);window.FishEconomy?.tick();}
       uiTick += rawDt;
       if (uiTick > 0.25) { uiTick = 0; updateSidebarUI(); }
     }

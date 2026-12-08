@@ -164,3 +164,16 @@
   .app.economy-mode~.rotate-hint{bottom:84px;padding:5px 11px;font-size:11px}
 }
 @media(max-height:440px){.eco-bar small{display:none}.eco-status{bottom:6px;right:122px}}
+.hf-treasure-bag{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:rgba(16,42,60,.82);border:1px solid rgba(253,224,71,.34)}
+.hf-treasure-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.hf-treasure-head b{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#fef08a}
+.hf-treasure-head b img{width:20px;height:20px;object-fit:contain}
+.hf-treasure-head small{color:#bae6fd;font-size:11.5px}
+.hf-treasure-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:7px;margin-top:6px}
+.hf-treasure-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;background:rgba(8,26,38,.78);border:1px solid rgba(125,211,252,.2)}
+.hf-treasure-item img{width:30px;height:30px;object-fit:contain;flex-shrink:0}
+.hf-treasure-item>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.hf-treasure-item b{font-size:12px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hf-treasure-item small{font-size:11px;color:#fde68a}
+.cast-bait-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin-bottom:8px}
+.cast-upg-chip{border-color:#c084fc !important;color:#e9d5ff !important;background:rgba(88,28,135,.45) !important}

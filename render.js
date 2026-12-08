@@ -271,6 +271,45 @@ function renderOverlayFX() {
     fx.restore();
   }
 
+  // Floating Happy Fish gem/treasure drops (click to collect or auto-collected by helper fish)
+  if (Array.isArray(world.treasures) && world.treasures.length) {
+    if (!window._treasureImgs) window._treasureImgs = {};
+    for (const tr of world.treasures) {
+      const def = window.TREASURE_DEFS?.[tr.id] || window.TREASURE_DEFS?.shell;
+      if (!def) continue;
+      let img = window._treasureImgs[def.id];
+      if (!img) { img = new Image(); img.src = def.icon; window._treasureImgs[def.id] = img; }
+      const bob = Math.sin(world.timeSec * 3.4 + tr.phase) * 5;
+      const pulse = 0.82 + Math.sin(world.timeSec * 5.2 + tr.phase) * 0.18;
+      const fade = tr.life < 8 ? Math.max(0.25, tr.life / 8) : 1;
+      const tx = tr.x, ty = tr.y + bob;
+      fx.save();
+      fx.globalAlpha = fade;
+      const grad = fx.createRadialGradient(tx, ty, 3, tx, ty, 28 * pulse);
+      grad.addColorStop(0, def.glow + 'aa');
+      grad.addColorStop(0.55, def.glow + '33');
+      grad.addColorStop(1, def.glow + '00');
+      fx.fillStyle = grad;
+      fx.beginPath(); fx.arc(tx, ty, 28 * pulse, 0, Math.PI * 2); fx.fill();
+      if (img.complete && img.naturalWidth > 0) {
+        const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+        const h = 30, w = h * aspect;
+        fx.drawImage(img, tx - w * 0.5, ty - h * 0.5, w, h);
+      } else {
+        fx.fillStyle = def.glow;
+        fx.beginPath(); fx.arc(tx, ty, 10, 0, Math.PI * 2); fx.fill();
+      }
+      // Subtle sparkle star
+      const spA = Math.max(0, Math.sin(world.timeSec * 6.5 + tr.phase * 2));
+      if (spA > 0.3) {
+        fx.fillStyle = '#ffffff';
+        fx.globalAlpha = fade * spA * 0.9;
+        fx.beginPath(); fx.arc(tx + 9, ty - 9, 2.4, 0, Math.PI * 2); fx.fill();
+      }
+      fx.restore();
+    }
+  }
+
   // Bite fang arcs / chomp slash
   for (const b of world.biteEffects) {
     const t = 1 - Math.max(0, b.life / b.maxLife);

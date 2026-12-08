@@ -182,6 +182,7 @@
   function renderSellModal(force = false) {
     const dlg = el('ecoSellModal'), body = el('ecoSellBody');
     if (!active() || !dlg || !body || (!force && !dlg.open)) return;
+    if (!force && typeof document !== 'undefined' && document.activeElement?.tagName === 'SELECT' && dlg.contains?.(document.activeElement)) return;
     const locked = !!(world.eventState?.active && isRaidEvent());
     const d = window.FishMarket?.demand?.();
     const all = world.fishes.filter(f => !f.isBoss && !f.isKeeper);

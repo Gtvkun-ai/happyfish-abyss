@@ -1095,6 +1095,7 @@
   function handleTankClick(sx, sy) {
     const { x, y } = screenToWorld(sx, sy);
     if(window.LivingTerrain?.click(x))return;
+    if (window.handleEventClick?.(x, y, sx, sy)) return;
     if (world.live?.active) return;
     // Tap any floating Happy Fish gem/treasure drop to collect immediately
     if (Array.isArray(world.treasures) && world.treasures.length) {
@@ -1226,6 +1227,14 @@
     const dy = e.clientY - dragState.lastY;
     dragState.lastX = e.clientX;
     dragState.lastY = e.clientY;
+    const stepDist = Math.hypot(dx, dy);
+    if (stepDist > 1 && window.handleEventScrub) {
+      const rect = stageWrap.getBoundingClientRect();
+      if (window.handleEventScrub(e.clientX - rect.left, e.clientY - rect.top, stepDist)) {
+        dragState.dragged = true;
+        return;
+      }
+    }
     if (!dragState.dragged && Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > (dragState.threshold || 6)) {
       dragState.dragged = true;
       world.cam.followUid = null;

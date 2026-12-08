@@ -428,6 +428,7 @@ function renderOverlayFX() {
   fx.globalAlpha = 1;
   if (world.terrainDebug) renderTerrainDebug();
   fx.restore();
+  window.renderEventsScreen?.(fx);
 
   renderMinimap();
 }

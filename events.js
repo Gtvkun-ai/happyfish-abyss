@@ -256,7 +256,7 @@ function isMajorDangerEvent(key = eventState.active) {
   return ['boss_kraken', 'boss_angler', 'boss_shark', 'boss_judge', 'boss_naga', 'boss_witch', 'boss_dragon_rider', 'mushroom_plague', 'blood_moon', 'lightning_storm', 'deep_freeze', 'volcano_eruption', 'whirlpool'].includes(key);
 }
 function isBloodMoonActive() { return eventState.active === 'blood_moon'; }
-function isSirenPeaceActive() { return eventState.active === 'siren_song'; }
+function isSirenPeaceActive() { return eventState.active === 'siren_song' || !!window.FunEvents?.isPeaceActive?.(); }
 function getEventExpMultiplier() { return eventState.active === 'golden_rush' ? 3 : 1; }
 
 function initEventBundle() {
@@ -367,6 +367,7 @@ function stopActiveEvent(silent = false) {
   eventState.shelterOrder = false;
   eventState.rescueUid = null;
   eventState.rescueSaved = false;
+  window.FunEvents?.onStop?.();
   if (!silent && ended) {
     addLog(`✅ Kết thúc sự kiện <b>${ended.title}</b>.`, 'env');
   }
@@ -425,6 +426,7 @@ function triggerEvent(key, customCaller = null) {
   eventState.shelterOrder = false;
   eventState.rescueUid = null;
   eventState.rescueSaved = false;
+  window.FunEvents?.onStop?.();
 
   const camX = clamp(world.cam.x || world.w * 0.5, 420, world.w - 420);
   const floorY = world.h - SAND_H - 22;
@@ -657,6 +659,8 @@ function triggerEvent(key, customCaller = null) {
     ensureSubSprites();
     eventState.sub = createSubState(floorY);
     soundEffect('splash');
+  } else {
+    window.FunEvents?.onTrigger?.(key, camX, floorY);
   }
 
   const callerTag = customCaller ? ` (${customCaller})` : '';
@@ -1346,6 +1350,8 @@ function updateEvents(dt) {
         addLog(`🚢 <b>Tàu Ngầm Du Lịch rời bể!</b> Điểm bể <b>${sub.appeal}</b> · Thu <b>+${sub.totalEarned} xu</b> và để lại quà kỷ niệm dưới đáy.`, 'birth');
       }
     }
+  } else {
+    window.FunEvents?.update?.(dt, floorY);
   }
 
   // Update weather & ambient particles
@@ -2305,6 +2311,7 @@ function renderEventsFront(ctx) {
     ctx.fillText(pillText, sub.x, py + 12);
     ctx.restore();
   }
+  window.FunEvents?.renderWorld?.(ctx);
 
   // 4. Unified Raid HP Bar + Enrage / Shark Lock-On Reticle + Bleed/Ink markers
   for (const f of world.fishes) {

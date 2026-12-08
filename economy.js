@@ -492,8 +492,8 @@
   function nextEvent(){
     if(!active())return null;
     const key=account.nextEvent;
-    const peacefulPool=['submarine_tour','rescue_drifter','biolum_night','whale_fall','golden_rush','siren_song'];
-    const naturePool=['deep_freeze','whirlpool','lightning_storm','volcano_eruption','blood_moon'];
+    const peacefulPool=['submarine_tour','ocean_band','bottle_drift','rescue_drifter','biolum_night','whale_fall','golden_rush','siren_song'];
+    const naturePool=['diver_thief','ink_octopus','reef_crab','deep_freeze','whirlpool','lightning_storm','volcano_eruption','blood_moon'];
     const canBoss=(world.dayCount||1)>=2&&load()>=12;
     const r=Math.random();
     const pickPool=!canBoss?(r<.55?peacefulPool:naturePool):(r<.28?RAID_BOSS_KEYS:(r<.65?naturePool:peacefulPool));

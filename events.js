@@ -564,11 +564,6 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
     f.inkBlind = Math.max(f.inkBlind || 0, opts.blind);
   }
   if (f.hp <= 0) {
-    // Anti-wipe guard: preserve the last non-boss survivor so 1 event never empties a whole tank to 0 fish
-    if (!opts.allowWipe && world.fishes.filter(x => !x.isBoss).length <= 1) {
-      f.hp = 1;
-      return dmg;
-    }
     f.hp = 0;
     eventState.casualties = (eventState.casualties || 0) + 1;
     addPopup(f.x, f.y - 26, opts.killPopup || '💀 TỬ NẠN!', '#ef4444');
@@ -606,8 +601,8 @@ function applyBossEscapeConsequence(key, actor) {
 
   const executedNames = [];
   const exposedVictims = victims.filter(f => !f.hiddenInCave && !f.onDryRock);
-  // Execute 1–2 fish if tank has 2+ fish (never force-wipe an empty/last survivor solely via escape)
-  const maxExec = snapshot.length >= 7 ? (key === 'treasure_mimic' ? 1 : 2) : (snapshot.length >= 2 ? 1 : 0);
+  // Execute 1–2 exposed/weak fish on Boss escape failure (can wipe remaining fish!)
+  const maxExec = snapshot.length >= 7 ? (key === 'treasure_mimic' ? 1 : 2) : (snapshot.length >= 1 ? 1 : 0);
   const execPool = exposedVictims.length ? exposedVictims : victims;
   for (let i = 0; i < Math.min(maxExec, execPool.length); i++) {
     const v = execPool[i];

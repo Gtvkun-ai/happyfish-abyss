@@ -542,13 +542,27 @@
       let airTarget=null;
       if (hasTrait(f, 'amphibious')) {
         const rock = closest(world.dryRocks,r=>dist(f.x,f.y,r.x,r.y));
-        const needAir = (f.onDryRock?world.o2:env.o2) < 36 || f.panicTimer > 0 || f.hp < f.maxHp * 0.45;
-        if(rock && needAir && !f.onDryRock) airTarget=nearestFree(rock.x,rock.y+rock.h*.95+fishRadius(f)+5,fishRadius(f));
+        const critAir = (f.onDryRock ? world.o2 : env.o2) < 24;
+        const canHop = world.timeSec >= (f.dryRockCd || 0) || critAir;
+        if (!f.onDryRock && canHop && f.panicTimer > 0) f.airUntil = Math.max(f.airUntil || 0, world.timeSec + 2.6);
+        const needAir = (f.onDryRock ? world.o2 : env.o2) < 36 || (!f.onDryRock && canHop && (f.panicTimer > 0 || (f.airUntil || 0) > world.timeSec || f.hp < f.maxHp * 0.45));
+        if(rock && needAir && !f.onDryRock && canHop) airTarget=nearestFree(rock.x,rock.y+rock.h*.95+fishRadius(f)+8,fishRadius(f));
         if (rock && airTarget && !f.onDryRock && dist(f.x,f.y,airTarget.x,airTarget.y)<30) {
           f.onDryRock = true;window.dexEvent?.(f,'dry');
+          f.airUntil = 0;
+          f.dryRockMinUntil = world.timeSec + 3.0;
           addPopup(f.x, f.y - 20, '💨 Nhảy lên bờ!', '#38bdf8');
-        } else if (f.onDryRock && !needAir && world.o2 > 48 && Math.random() < dt * 0.25) {
-          f.onDryRock = false;relocateFish(f);
+        } else if (f.onDryRock && world.timeSec >= (f.dryRockMinUntil || 0) && !needAir && world.o2 > 48 && Math.random() < dt * 0.25) {
+          f.onDryRock = false;
+          f.panicTimer = 0;
+          f.airUntil = 0;
+          f.dryRockCd = world.timeSec + 5.0;
+          const r = fishRadius(f);
+          const waterSpot = rock ? nearestFree(rock.x + (rock.x < world.w * .5 ? 1 : -1) * (rock.w * .32 + r), rock.y + rock.h + r + 26, r) : null;
+          if (waterSpot && !blocked(waterSpot.x, waterSpot.y, r)) { f.x = waterSpot.x; f.y = waterSpot.y; f.nav = null; }
+          else relocateFish(f);
+          f.vx = (rock && rock.x < world.w * .5 ? 1 : -1) * 55;
+          f.vy = 45;
         }
         if (f.onDryRock && rock) {
           f.x += (rock.x - f.x) * 3.5 * dt;

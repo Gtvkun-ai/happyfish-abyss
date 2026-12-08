@@ -101,7 +101,21 @@ function speciesPlan(f,a,p,ctx){
     case 'doctor':
       if(!a.home){const z=closest(world.zones.filter(z=>z.light>.45&&z.o2>=0),safeCost);a.home=z?point(z.x,z.y):point(world.w*.5,WATER_TOP+(floorY-WATER_TOP)*.45);}
       set('station',a.home,12);break;
-    case 'shore':{const rock=closest(world.dryRocks,d);if(rock)set('bank',point(rock.x+shift*.32,rock.y+rock.h*.95+fishRadius(f)+18),9);break;}
+    case 'shore':{
+      const rock=closest(world.dryRocks,d);
+      if(rock){
+        a.shoreStep=(a.shoreStep||0)+1;
+        if(a.shoreStep%3===0){
+          // Every 3rd trip, roam out along the upper sunlit reef before circling back to shore
+          const outDir=rock.x<world.w*.5?1:-1;
+          set('patrol',point(clamp(rock.x+outDir*(260+a.curiosity*320),90,world.w-90),WATER_TOP+140+(a.shoreStep%4)*48),9);
+        }else{
+          const side=(a.shoreStep%2===0?1:-1)*rock.w*(.22+(a.shoreStep%5)*.08);
+          set('bank',point(rock.x+side,rock.y+rock.h*.98+fishRadius(f)+22),9);
+        }
+      }
+      break;
+    }
     case 'night':
       if(!isNight){const q=shelter(f,floorY);if(q)set('patrol',point(q.x,q.y),12);}else set('sift',point(f.x+dir*280,floorY-12),8);break;
     case 'cold':{const q=findCoolRefuge(f);if(q&&sampleEnv(q.x,q.y).temp<sampleEnv(f.x,f.y).temp-.2)set('patrol',point(q.x,q.y),10);break;}
@@ -127,8 +141,13 @@ function speciesChoices(f,others,offer,ctx){
     if(p.tier>=2&&f.hunger<74&&f.hunger>30){const food=closest(a.places.filter(q=>q.kind==='food'&&q.weight>.45&&q.until>now&&d(q)>75&&d(q)<650&&speciesRisk(f,q.x,q.y)<1.8),q=>d(q)-q.weight*55);if(food&&(!a.goal||a.mode!=='learnFood'||now>=a.until))speciesSetGoal(f,a,'learnFood',speciesPoint(f,food.x,food.y),7);}
     if(!isCrawler(f)&&speciesRisk(f,f.x,f.y)>2.5&&(!a.goal||a.mode!=='learnAvoid')){const q=speciesPoint(f,f.x+(f.x<world.w/2?1:-1)*230,f.y+(f.y>floorY-230?-110:80));if(q&&speciesRisk(f,q.x,q.y)<speciesRisk(f,f.x,f.y))speciesSetGoal(f,a,'learnAvoid',q,6);}
   }
-  if(now>=a.nextPlan&&(!a.goal||now>=a.until||(d(a.goal)<30&&a.mode!=='station'))){a.nextPlan=now+1.2+a.curiosity;if(a.mode==='learnFood'&&a.goal&&d(a.goal)<30){const q=a.places.find(q=>q.kind==='food'&&dist(q.x,q.y,a.goal.x,a.goal.y)<100);if(q)q.weight*=.55;}a.goal=null;a.mode=null;speciesPlan(f,a,p,ctx);}
-  if(a.goal&&a.mode&&now<a.until&&d(a.goal)>20){const score=({sift:30,browse:32,station:40,patrol:32,bank:38,run:61,learnFood:50,learnAvoid:57})[a.mode]||30;offer(a.mode,score,a.goal);}
+  if(a.goal&&a.mode&&a.mode!=='station'&&d(a.goal)<=22){
+    if(a.mode==='learnFood'){const q=a.places.find(q=>q.kind==='food'&&dist(q.x,q.y,a.goal.x,a.goal.y)<100);if(q)q.weight*=.55;}
+    a.goal=null;a.mode=null;
+    a.nextPlan=Math.max(a.nextPlan,now+1.4+a.curiosity);
+  }
+  if(now>=a.nextPlan&&(!a.goal||now>=a.until)){a.nextPlan=now+1.2+a.curiosity;a.goal=null;a.mode=null;speciesPlan(f,a,p,ctx);}
+  if(a.goal&&a.mode&&now<a.until&&d(a.goal)>22){const score=({sift:30,browse:32,station:40,patrol:32,bank:38,run:61,learnFood:50,learnAvoid:57})[a.mode]||30;offer(a.mode,score,a.goal);}
   else if(a.mode==='station'&&a.home)offer('station',39,a.home);
 }
 function executeSpecies(f,mode,target,spd,dt){

@@ -28,16 +28,16 @@ const SPECIES_AI = Object.freeze({
   1014343:{tier:3,role:'Trạm vệ sinh cộng sinh',style:'doctor',curiosity:.45,social:0,memory:5},
   1013788:{tier:2,role:'Đàn ăn tảo',style:'algae',curiosity:.5,social:.65,memory:3,school:true},
   1013405:{tier:2,role:'Đàn ăn phù du',style:'school',curiosity:.55,social:.8,memory:3,school:true},
-  1014595:{tier:4,role:'Săn nuốt chửng tầng sâu',style:'stalk',curiosity:.3,social:0,memory:6},
-  1014252:{tier:4,role:'Phục kích kết liễu',style:'cave',curiosity:.25,social:0,memory:6},
-  1013423:{tier:4,role:'Tanker giáp cổ đại',style:'territory',curiosity:.3,social:0,memory:5},
-  1013129:{tier:4,role:'Đấu sĩ áo choàng né đòn',style:'rival',curiosity:.55,social:0,memory:6},
-  1013918:{tier:3,role:'Trinh sát xuyên bóng tối',style:'sonar',curiosity:.65,social:.7,memory:6,school:true},
-  1013626:{tier:3,role:'Phồng gai tự vệ',style:'school',curiosity:.45,social:.6,memory:4,school:true},
-  1014184:{tier:3,role:'Bầy cá đáy gai độc',style:'bottom',curiosity:.45,social:.85,memory:4,school:true},
-  1014690:{tier:3,role:'Vây rộng chắn sóng xoáy',style:'grazer',curiosity:.5,social:.3,memory:4},
-  1013064:{tier:3,role:'Hộ vệ tầng mặt',style:'surface',curiosity:.4,social:0,memory:2},
-  1013824:{tier:3,role:'Bảo mẫu giữ ổ rong',style:'kelp',curiosity:.35,social:.55,memory:4,parent:true}
+  1014595:{tier:4,role:'Rình mồi bằng ánh sáng',style:'stalk',curiosity:.3,social:0,memory:6},
+  1014252:{tier:4,role:'Phục kích hốc đá',style:'cave',curiosity:.25,social:0,memory:6},
+  1013423:{tier:4,role:'Hóa thạch giáp dày',style:'territory',curiosity:.3,social:0,memory:5},
+  1013129:{tier:4,role:'Xòe màng đánh lạc hướng',style:'rival',curiosity:.55,social:0,memory:6},
+  1013918:{tier:3,role:'Nhìn xuyên tầng tối',style:'sonar',curiosity:.65,social:.7,memory:6,school:true},
+  1013626:{tier:3,role:'Đàn phồng gai tự vệ',style:'school',curiosity:.45,social:.6,memory:4,school:true},
+  1014184:{tier:3,role:'Bầy sục đáy có độc',style:'bottom',curiosity:.45,social:.85,memory:4,school:true},
+  1014690:{tier:3,role:'Giữ thăng bằng dòng xiết',style:'grazer',curiosity:.5,social:.3,memory:4},
+  1013064:{tier:3,role:'Trôi tầng mặt chích tê',style:'surface',curiosity:.4,social:0,memory:2},
+  1013824:{tier:3,role:'Bám rong quanh ổ trứng',style:'kelp',curiosity:.35,social:.55,memory:4,parent:true}
 });
 const AI_FALLBACK={tier:1,role:'Sinh tồn cơ bản',style:'basic',curiosity:.4,social:0,memory:0};
 const SPECIES_MODES={shell:'🐚',sift:'🦀',browse:'🌿',station:'🩺',patrol:'🧭',rally:'🐟',yieldRank:'↘️',run:'🌊',learnFood:'🧠',learnAvoid:'🧠',bank:'🪨'};

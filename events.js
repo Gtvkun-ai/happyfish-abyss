@@ -430,7 +430,27 @@ function triggerEvent(key, customCaller = null) {
 
   const camX = clamp(world.cam.x || world.w * 0.5, 420, world.w - 420);
   const floorY = world.h - SAND_H - 22;
-  const raidHp = window.FishEconomy?.active() ? Math.round(270 + Math.min(36,FishEconomy.load())*10) : Math.round(330 + Math.min(28, world.fishes.length) * 23);
+  // Wealth + Tank Power Boss Scaling: rich & stacked tanks face genuinely tougher Raids!
+  let bossHpMul = 1, bossDmgMul = 1, threatLabel = '';
+  if (window.FishEconomy?.active?.()) {
+    const acc = FishEconomy.account?.() || {};
+    const cash = Math.max(0, Number(acc.cash) || 0);
+    let gemVal = 0;
+    for (const [gid, gqty] of Object.entries(acc.treasures || {})) {
+      gemVal += Math.max(0, Number(gqty) || 0) * (window.getTreasureDef?.(gid)?.price || 25);
+    }
+    const wealth = cash + gemVal * 0.85;
+    const wealthBonus = Math.min(1.15, Math.sqrt(Math.max(0, wealth - 1500) / 11000));
+    const eliteCnt = world.fishes.filter(f => !f.isBoss && ((f.level || 1) >= 3 || f.p.group === 'predator')).length;
+    const dayBonus = Math.min(0.32, Math.max(0, (world.dayCount || 1) - 2) * 0.045);
+    const powerBonus = Math.min(0.45, eliteCnt * 0.045) + dayBonus;
+    bossHpMul = +(1 + wealthBonus + powerBonus).toFixed(2);
+    bossDmgMul = +(1 + Math.min(0.65, (wealthBonus + powerBonus) * 0.48)).toFixed(2);
+    if (isRaidEvent(key) && bossHpMul > 1.08) threatLabel = ` · ☠️ Đe dọa x${bossHpMul.toFixed(2)}`;
+  }
+  eventState.bossDmgMul = isRaidEvent(key) ? bossDmgMul : 1;
+  const baseRaidHp = window.FishEconomy?.active() ? Math.round(290 + Math.min(40, FishEconomy.load()) * 11) : Math.round(330 + Math.min(28, world.fishes.length) * 23);
+  const raidHp = Math.round(baseRaidHp * bossHpMul);
 
   if (key === 'boss_kraken') {
     const a = createEventActor(1014598, {
@@ -664,8 +684,8 @@ function triggerEvent(key, customCaller = null) {
   }
 
   const callerTag = customCaller ? ` (${customCaller})` : '';
-  addLog(`🌟 <b>SỰ KIỆN: ${def.title}${callerTag}</b> — ${def.msg}`, def.kind === 'blessing' ? 'birth' : 'kill');
-  addPopup(camX, WATER_TOP + 54, `${def.title}!`, def.accent);
+  addLog(`🌟 <b>SỰ KIỆN: ${def.title}${callerTag}${threatLabel}</b> — ${def.msg}`, def.kind === 'blessing' ? 'birth' : 'kill');
+  addPopup(camX, WATER_TOP + 54, `${def.title}!${threatLabel}`, def.accent);
   const mt = document.getElementById('moreTools');
   if (mt && mt.open) mt.open = false;
   window.onLiveWorldEvent?.(key, def, customCaller);
@@ -681,6 +701,7 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
     return 0;
   }
   rawDmg=window.LivingWorld?.counter(f,rawDmg,opts)??rawDmg;
+  if (isRaidEvent() && (eventState.bossDmgMul || 1) > 1) rawDmg *= eventState.bossDmgMul;
   let mult = 1;
   const caveProtected = !window.LivingTerrain && !!(f.hiddenInCave && !opts.bypassCave && !opts.allowWipe);
   const caveLv = window.FishEconomy?.upgradeLevel?.('cave') || 0;

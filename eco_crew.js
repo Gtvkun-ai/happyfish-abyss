@@ -5,23 +5,23 @@
     starfish: {
       id: 'starfish',
       name: 'Sao Biển Hồng',
-      icon: 'ui/pets/starfish_0.png',
+      icon: 'ui/pets/starfish_2.png',
       price: 280,
-      role: 'Bám đáy nuốt sạch chất thải & bón phân nuôi Rạn sống gần đó'
+      role: 'Bám đáy nuốt chất thải & bón phân Rạn sống (cần ăn cám/thịt & nghỉ hồi thể lực)'
     },
     seahorse: {
       id: 'seahorse',
       name: 'Cá Ngựa Lam Gom Ngọc',
       icon: 'ui/pets/seahorse_0.png',
       price: 360,
-      role: 'Chủ động bơi khắp bể gom mọi viên Ngọc & Rương rơi về Kho ngọc'
+      role: 'Chủ động bơi gom Ngọc & Rương rơi về Kho ngọc (cần ăn cám & nghỉ hồi thể lực)'
     },
     dolphin: {
       id: 'dolphin',
       name: 'Cá Heo Vàng Sục O₂',
       icon: 'ui/pets/dolphin_0.png',
       price: 420,
-      role: 'Bơi tạo dòng sục +0.65 O₂/giây tự nhiên, đỡ tốn tiền máy sục khí'
+      role: 'Bơi tạo dòng sục +0.65 O₂/giây tự nhiên (cần ăn thịt/cám & nghỉ hồi thể lực)'
     }
   };
   const PET_IDS = Object.keys(PET_DEFS);
@@ -62,7 +62,7 @@
     const floorY = world.h - SAND_H - 18;
     const cx = clamp(world.cam.x || world.w * 0.5, 220, world.w - 220);
     const y = id === 'starfish' ? floorY - 12 : (id === 'dolphin' ? clamp(WATER_TOP + 220, WATER_TOP + 120, floorY - 220) : clamp(world.h * 0.55, WATER_TOP + 140, floorY - 120));
-    const actor = { id, x: cx + (Math.random() - 0.5) * 260, y, dir: Math.random() < 0.5 ? 1 : -1, frameT: 0, cd: 0.4, phase: Math.random() * 6.28 };
+    const actor = { id, x: cx + (Math.random() - 0.5) * 260, y, dir: Math.random() < 0.5 ? 1 : -1, frameT: 0, cd: 0.4, phase: Math.random() * 6.28, hunger: 85, stamina: 95, resting: false };
     petActors.set(id, actor);
     return actor;
   }
@@ -294,12 +294,57 @@
       }
     }
 
-    // 3. Update Owned Ecosystem Helper Pets
+    // 3. Update Owned Ecosystem Helper Pets (now with real hunger, food-eating & stamina like real fish!)
     syncActors();
     for (const pet of petActors.values()) {
       ensureSprites();
-      pet.frameT += dt * 5.5;
+      if (typeof pet.hunger !== 'number') pet.hunger = 85;
+      if (typeof pet.stamina !== 'number') pet.stamina = 95;
+      pet.frameT += dt * (pet.resting ? 2.5 : 5.5);
       pet.cd -= dt;
+
+      // Passive metabolism
+      pet.hunger = Math.max(0, pet.hunger - (pet.resting ? 0.28 : 0.62) * dt);
+      if (pet.hunger < 18 || pet.stamina < 12) pet.resting = true;
+      else if (pet.resting && pet.hunger >= 32 && pet.stamina >= 48) pet.resting = false;
+
+      // Actively eat dropped food pellets / meat when hungry (< 65)
+      let ateFood = false;
+      if (pet.hunger < 65 && Array.isArray(world.pellets) && world.pellets.length) {
+        let bestP = null, bestPD = 340;
+        for (const p of world.pellets) {
+          const d = Math.hypot(p.x - pet.x, p.y - pet.y);
+          if (d < bestPD) { bestPD = d; bestP = p; }
+        }
+        if (bestP) {
+          const dx = bestP.x - pet.x, dy = bestP.y - pet.y, len = Math.max(1, Math.hypot(dx, dy));
+          pet.dir = dx >= 0 ? 1 : -1;
+          const fSpd = pet.id === 'starfish' ? 68 : 165;
+          pet.x = clamp(pet.x + (dx / len) * fSpd * dt, 50, world.w - 50);
+          pet.y = pet.id === 'starfish' ? floorY - 12 : clamp(pet.y + (dy / len) * fSpd * dt, WATER_TOP + 60, floorY - 16);
+          if (len < 42 || (pet.id === 'starfish' && Math.abs(bestP.x - pet.x) < 42 && bestP.y > floorY - 85)) {
+            const idx = world.pellets.indexOf(bestP);
+            if (idx >= 0) world.pellets.splice(idx, 1);
+            pet.hunger = Math.min(100, pet.hunger + (bestP.kind === 'meat' ? 38 : 28));
+            pet.stamina = Math.min(100, pet.stamina + 24);
+            fxPuffs.push({ x: pet.x, y: pet.y - 14, col: '#fde047', r: 4, life: 0.55, max: 0.55 });
+            soundEffect('eat', pet.x, pet.y);
+          }
+          ateFood = true;
+        }
+      }
+
+      if (ateFood) continue;
+
+      if (pet.resting) {
+        // Resting & slowly recovering stamina (faster when not starving)
+        pet.stamina = Math.min(100, pet.stamina + (pet.hunger >= 25 ? 7.5 : 3.0) * dt);
+        pet.x += pet.dir * 16 * dt;
+        if (pet.x < 90) { pet.x = 90; pet.dir = 1; }
+        else if (pet.x > world.w - 90) { pet.x = world.w - 90; pet.dir = -1; }
+        if (pet.id === 'starfish') pet.y = floorY - 12;
+        continue;
+      }
 
       if (pet.id === 'starfish') {
         pet.y = floorY - 12;
@@ -311,19 +356,21 @@
         if (target) {
           pet.dir = target.x >= pet.x ? 1 : -1;
           pet.x = clamp(pet.x + pet.dir * 52 * dt, 70, world.w - 70);
+          pet.stamina = Math.max(0, pet.stamina - 1.8 * dt);
           if (Math.hypot(target.x - pet.x, target.y - pet.y) < 52) {
             const idx = world.wastes.indexOf(target);
             if (idx >= 0) world.wastes.splice(idx, 1);
             world.nh3 = Math.max(0, world.nh3 - 0.9);
+            pet.hunger = Math.min(100, pet.hunger + 14); // eating waste feeds starfish too!
             fertilizeNearestReef(pet.x, 4, 0.025);
           }
         } else {
+          pet.stamina = Math.min(100, pet.stamina + 2.5 * dt);
           pet.x += pet.dir * 26 * dt;
           if (pet.x < 85) { pet.x = 85; pet.dir = 1; }
           else if (pet.x > world.w - 85) { pet.x = world.w - 85; pet.dir = -1; }
         }
       } else if (pet.id === 'seahorse') {
-        // Actively hunts and collects ANY dropped treasure/gem anywhere in the tank!
         let target = null, bestD = Infinity;
         if (Array.isArray(world.treasures)) {
           for (const tr of world.treasures) {
@@ -337,23 +384,27 @@
           pet.dir = dx >= 0 ? 1 : -1;
           pet.x = clamp(pet.x + (dx / len) * 185 * dt, 50, world.w - 50);
           pet.y = clamp(pet.y + (dy / len) * 185 * dt, WATER_TOP + 60, floorY - 20);
+          pet.stamina = Math.max(0, pet.stamina - 2.6 * dt);
+          pet.hunger = Math.max(0, pet.hunger - 0.55 * dt);
           if (len < 42) {
             const idx = world.treasures.indexOf(target);
             if (idx >= 0) window.collectTreasure?.(idx, 'Cá Ngựa Lam');
           }
         } else {
+          pet.stamina = Math.min(100, pet.stamina + 3.2 * dt);
           pet.x += pet.dir * 58 * dt;
           if (pet.x < 120) { pet.x = 120; pet.dir = 1; }
           else if (pet.x > world.w - 120) { pet.x = world.w - 120; pet.dir = -1; }
           pet.y = clamp(world.h * 0.55 + Math.sin(world.timeSec * 1.4 + pet.phase) * 90, WATER_TOP + 100, floorY - 90);
         }
       } else if (pet.id === 'dolphin') {
-        // Patrols mid-water creating shimmering O2 bubbles naturally!
         pet.x += pet.dir * 135 * dt;
         if (pet.x < 150) { pet.x = 150; pet.dir = 1; }
         else if (pet.x > world.w - 150) { pet.x = world.w - 150; pet.dir = -1; }
         pet.y = clamp(WATER_TOP + 230 + Math.sin(world.timeSec * 1.6 + pet.phase) * 95, WATER_TOP + 110, floorY - 210);
         world.o2 = Math.min(100, world.o2 + 0.65 * dt);
+        pet.stamina = Math.max(0, pet.stamina - 1.9 * dt);
+        pet.hunger = Math.max(0, pet.hunger - 0.45 * dt);
         if (pet.cd <= 0) {
           pet.cd = 0.24;
           if (Array.isArray(world.bubbles) && world.bubbles.length < 180) {
@@ -402,14 +453,23 @@
       const im = frames && frames[Math.floor(pet.frameT) % frames.length];
       ctx.save();
       ctx.translate(pet.x, pet.y);
-      // Dolphin & Seahorse sprites face right (+x) or left — dolphin faces right, seahorse faces left
       const flip = pet.id === 'dolphin' ? (pet.dir < 0 ? -1 : 1) : (pet.id === 'seahorse' ? (pet.dir > 0 ? -1 : 1) : 1);
       ctx.scale(flip, 1);
+      if (pet.resting) ctx.globalAlpha = 0.72;
       const w = pet.id === 'dolphin' ? 108 : (pet.id === 'seahorse' ? 56 : 64);
       const h = pet.id === 'dolphin' ? 72 : (pet.id === 'seahorse' ? 76 : 56);
       if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -w * 0.5, -h * 0.5, w, h);
       else { ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
+      if (pet.resting || (pet.hunger ?? 100) < 42 || (pet.stamina ?? 100) < 30) {
+        ctx.save();
+        ctx.font = 'bold 11px system-ui,sans-serif';
+        ctx.textAlign = 'center';
+        const tag = (pet.hunger ?? 100) < 25 ? '🍽️ Đói!' : (pet.resting ? '💤 Nghỉ hồi sức' : `⚡ ${Math.round(pet.stamina || 0)}%`);
+        ctx.fillStyle = (pet.hunger ?? 100) < 25 ? '#fca5a5' : '#fde68a';
+        ctx.fillText(tag, pet.x, pet.y - (pet.id === 'seahorse' ? 44 : 38));
+        ctx.restore();
+      }
     }
 
     // 4. Cleaning / sifting sparkles

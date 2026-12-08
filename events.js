@@ -61,9 +61,9 @@ const WORLD_EVENT_DEFS = {
     title: '❄️ KỶ BĂNG HÀ',
     short: 'Kỷ Băng Hà',
     kind: 'disaster',
-    dur: 24,
+    dur: 18,
     accent: '#38bdf8',
-    msg: 'Rồng Băng hạ nhiệt xuống 5°C! Cá không chịu lạnh ngoài hang sẽ bị cóng chết dần — mau trú ẩn!'
+    msg: 'Rồng Băng hạ nhiệt xuống 10°C làm cá bơi chậm và tê cóng gần mặt băng — cho cá xuống sâu hoặc trú hang!'
   },
   volcano_eruption: {
     title: '🌋 MẠCH NGẦM NÚI LỬA',
@@ -1079,29 +1079,25 @@ function updateEvents(dt) {
 
   // Environmental impacts per event (genuinely lethal outside shelters, counterable with Burst Sprint & Caves)
   if (key === 'deep_freeze') {
-    world.temp = Math.max(5, world.temp - 6.5 * dt);
+    world.temp = Math.max(10, world.temp - 4.5 * dt);
+    const heatResist = Math.max(0.4, 1 - (window.FishEconomy?.upgradeLevel?.('filter') || 0) * 0.2);
     for (const f of [...world.fishes]) {
       if (!world.fishes.includes(f) || hasTrait(f, 'coldLover')) continue;
       if (!(f.burstTimer > 0 && f.stamina > 8)) {
-        f.vx *= Math.max(0.60, 1 - 0.95 * dt);
-        f.vy *= Math.max(0.60, 1 - 0.95 * dt);
+        f.vx *= Math.max(0.78, 1 - 0.35 * dt);
+        f.vy *= Math.max(0.78, 1 - 0.35 * dt);
       }
       if (!f.hiddenInCave && !f.onDryRock) {
-        if (f.y < WATER_TOP + 240) {
-          f.vy += 28 * dt;
-          damageFishFromEvent(f, Math.max(2.0, f.maxHp * 0.035) * dt, {
-            caveMult: 0.15,
-            flash: 0.14,
-            cause: 'Chết cóng trên mặt băng',
-            killPopup: '❄️ CHẾT CÓNG!',
-          });
-        } else if (world.temp < 14) {
-          damageFishFromEvent(f, Math.max(0.6, f.maxHp * 0.009) * dt, {
-            caveMult: 0.15,
-            silentFlash: true,
-            cause: 'Hạ thân nhiệt Kỷ Băng Hà',
-            killPopup: '❄️ ĐÓNG BĂNG!',
-          });
+        const chillFloor = f.maxHp * 0.24;
+        if (f.y < WATER_TOP + 200) {
+          f.vy += 36 * dt;
+          if (f.hp > chillFloor) {
+            const raw = Math.min(f.hp - chillFloor, Math.max(0.8, f.maxHp * 0.015) * heatResist * dt);
+            if (raw > 0) damageFishFromEvent(f, raw, { caveMult: 0.15, flash: 0.12, cause: 'Cóng lạnh gần mặt băng' });
+          }
+        } else if (world.temp < 14 && f.hp > f.maxHp * 0.32) {
+          const raw = Math.min(f.hp - f.maxHp * 0.32, Math.max(0.25, f.maxHp * 0.004) * heatResist * dt);
+          if (raw > 0) damageFishFromEvent(f, raw, { caveMult: 0.15, silentFlash: true, cause: 'Tê cóng Kỷ Băng Hà' });
         }
       }
     }
@@ -1684,18 +1680,23 @@ function updateEvents(dt) {
           spawnLightningBolt(clamp(a.x + (Math.random() - 0.5) * 280, 120, world.w - 120), floorY);
           if (Math.random() < 0.38) spawnLightningBolt(clamp(world.cam.x + (Math.random() - 0.5) * 720, 120, world.w - 120), floorY);
         } else if (key === 'deep_freeze') {
-          a.skillCd = 5.0;
-          world.shockwaves.push({ x: a.x, y: a.y, r: 18, maxR: 320, life: 0.8, maxLife: 0.8, color: '#7dd3fc' });
-          addPopup(a.x, a.y - 65, '❄️ HÀN KHÍ XUYÊN XƯƠNG!', '#bae6fd');
+          a.skillCd = 6.2;
+          const heatResist = Math.max(0.4, 1 - (window.FishEconomy?.upgradeLevel?.('filter') || 0) * 0.2);
+          world.shockwaves.push({ x: a.x, y: a.y, r: 18, maxR: 240, life: 0.8, maxLife: 0.8, color: '#7dd3fc' });
+          addPopup(a.x, a.y - 65, '❄️ HÀN KHÍ LẠNH BUỐT!', '#bae6fd');
           for (const f of [...world.fishes]) {
             if (!world.fishes.includes(f) || hasTrait(f, 'coldLover')) continue;
-            if (Math.hypot(f.x - a.x, f.y - a.y) < 320) {
-              damageFishFromEvent(f, Math.max(7, f.maxHp * 0.11), {
-                caveMult: 0.15,
-                flash: 0.35,
-                cause: 'Bị Rồng Băng thổi cóng chết',
-                killPopup: '❄️ BĂNG PHONG CHẾT!',
-              });
+            if (Math.hypot(f.x - a.x, f.y - a.y) < 240) {
+              const safeFloor = f.maxHp * 0.18;
+              const dmg = Math.max(3, f.maxHp * 0.06) * heatResist;
+              const capped = f.hp > safeFloor ? Math.min(dmg, Math.max(0, f.hp - safeFloor)) : 0;
+              if (capped > 0) {
+                damageFishFromEvent(f, capped, {
+                  caveMult: 0.15,
+                  flash: 0.28,
+                  cause: 'Bị Rồng Băng thổi tê cóng',
+                });
+              }
             }
           }
         } else if (key === 'volcano_eruption') {

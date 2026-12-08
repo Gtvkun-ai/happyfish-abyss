@@ -135,21 +135,21 @@
   .economy-mode .brand-crest{width:24px;height:24px}
   .economy-mode .brand-copy>span{font-size:13.5px}
   .economy-mode .controls{order:1;margin-left:auto}
-  .economy-mode .eco-bar{order:2;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:5px;padding-bottom:1px}
-  .economy-mode .eco-bar::-webkit-scrollbar{display:none}
+  .economy-mode .eco-bar{order:2;width:100%;flex-wrap:wrap;overflow:visible;gap:3px 4px;padding-bottom:0}
   .economy-mode .eco-bar>*{flex-shrink:0}
-  .economy-mode .hf-coin-pill{padding:2px 8px 2px 5px}
-  .economy-mode .hf-coin-pill img{width:16px;height:16px}
-  .economy-mode .eco-bar strong{font-size:12px}
-  .economy-mode .hf-nav-btn{padding:3px 8px!important;font-size:10.5px!important;gap:4px}
-  .economy-mode .hf-nav-btn img{width:14px;height:14px}
+  .economy-mode .hf-coin-pill{padding:2px 7px 2px 4px}
+  .economy-mode .hf-coin-pill img{width:15px;height:15px}
+  .economy-mode .eco-bar strong{font-size:11.5px}
+  .economy-mode .eco-bar small{font-size:10px}
+  .economy-mode .hf-nav-btn{padding:2.5px 6px!important;font-size:10px!important;gap:3px;white-space:nowrap}
+  .economy-mode .hf-nav-btn img{width:13px;height:13px}
   .economy-mode .meters{order:3;width:100%;gap:8px;font-size:10.5px}
   .economy-mode #btnLive{display:none!important}
-  .economy-mode .floating-tools{top:6px;left:6px;right:6px;gap:4px}
-  .economy-mode .primary-tools,.economy-mode .view-tools{padding:2px 3px;gap:2px}
-  .economy-mode .floating-tools button,.economy-mode .more-tools>summary{min-height:27px;font-size:10px;padding:2px 5px;gap:3px}
-  .economy-mode .primary-tools>button::before,.economy-mode .view-tools>button::before,.economy-mode .more-tools>summary::before{width:15px;height:15px}
-  .economy-mode #btnFullscreen::after{font-size:10px}
-  .app.economy-mode~.rotate-hint{bottom:82px;padding:5px 11px;font-size:11px}
+  .economy-mode .floating-tools{top:6px;left:6px;right:6px;gap:3px}
+  .economy-mode .primary-tools,.economy-mode .view-tools{padding:2px;gap:2px}
+  .economy-mode .floating-tools button,.economy-mode .more-tools>summary{min-height:25px;font-size:9.5px;padding:2px 4px;gap:2px}
+  .economy-mode .primary-tools>button::before,.economy-mode .view-tools>button::before,.economy-mode .more-tools>summary::before{width:13px;height:13px}
+  .economy-mode #btnFullscreen::after{font-size:9.5px}
+  .app.economy-mode~.rotate-hint{bottom:84px;padding:5px 11px;font-size:11px}
 }
 @media(max-height:440px){.eco-bar small{display:none}.eco-status{bottom:6px;right:122px}}

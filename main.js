@@ -103,9 +103,11 @@
   }
   function resetCameraView() {
     world.cam.followUid = null;
-    world.cam.zoom = clamp(Math.max(coverCamZoom() * 1.03, 0.70), minCamZoom(), maxCamZoom());
+    const isPortrait = world.vw < world.vh;
+    const baseZoom = isPortrait ? coverCamZoom() : Math.max(coverCamZoom() * 1.03, 0.70);
+    world.cam.zoom = clamp(baseZoom, minCamZoom(), maxCamZoom());
     world.cam.x = world.w * 0.5;
-    world.cam.y = world.h * 0.54;
+    world.cam.y = isPortrait ? world.h * 0.5 : world.h * 0.54;
     clampCamera();
   }
   window.zoomCamera = (factor, sx = world.vw * 0.5, sy = world.vh * 0.5) => {
@@ -199,6 +201,7 @@
   }
   setLoadingProgress(38, 'Đang khởi tạo đồ họa WebGL...');
 
+  let lastPortrait = null;
   function resizeCanvases() {
     const rect = stageWrap.getBoundingClientRect();
     const vw = Math.max(240, Math.floor(rect.width));
@@ -207,6 +210,9 @@
     const maxDpr = isCoarse ? 1.5 : 2;
     const dpr = Math.min(maxDpr, Math.max(1, window.devicePixelRatio || 1));
     world.vw = vw; world.vh = vh; world.dpr = dpr;
+    const nowPortrait = vw < vh;
+    const orientedChanged = lastPortrait !== null && lastPortrait !== nowPortrait;
+    lastPortrait = nowPortrait;
     stageWrap.style.setProperty('--stage-height', rect.height+'px');
     const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr);
     for (const c of [bgCanvas, glCanvas, fxCanvas]) {
@@ -218,6 +224,8 @@
     renderer.camera.update();
     if (!world.terrainMap) {
       buildEnvironmentGeometry();
+      resetCameraView();
+    } else if (orientedChanged) {
       resetCameraView();
     } else {
       clampCamera();

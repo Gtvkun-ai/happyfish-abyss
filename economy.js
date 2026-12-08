@@ -153,7 +153,7 @@
       if (!keep.size) keep.add(list[0].uid);
       for (const f of list) {
         if (keep.has(f.uid)) continue;
-        if (!f.favorite && f.kills < 2 && (f.level || 1) < 3 && !f.genes.colorLabel && !(f.genes.mutations?.length > 0)) set.add(f.uid);
+        if (!f.favorite && f.kills < 2 && (f.level || 1) < 3 && !f.genes.colorLabel) set.add(f.uid);
       }
     }
     return set;

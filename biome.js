@@ -337,37 +337,9 @@
     updateBiomePolish(dt);
   };
 
-  // Kelp now bends gently when fish pass through the thicket.
+  // Delegate reef/kelp rendering to Living Reef (terrain/reef/*.png)
   drawKelp = function(ctx, k, alpha){
-    if(k.hp < 3) return;
-    const h = k.height * k.hp / 100;
-    const w = k.width * (.55 + .45 * k.hp / 100);
-    const img = TERRAIN_IMAGES.kelp;
-    if (!img.complete || !img.naturalWidth) return;
-    let bend = Math.sin(world.timeSec * .8 + k.phase) * .065;
-    for(const f of world.fishes){
-      const dy = (k.y - f.y);
-      if(dy < 18 || dy > h + 25) continue;
-      const dx = f.x - k.x;
-      const range = Math.max(28, w * .42);
-      if(Math.abs(dx) > range) continue;
-      const push = (1 - Math.abs(dx)/range) * (f.vx > 0 ? .17 : -.17) * clamp(fishSize(f)/82, .5, 1.25);
-      bend += push;
-    }
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(k.x, k.y);
-    ctx.transform(1, 0, bend, 1, 0, 0);
-    ctx.drawImage(img, -w / 2, -h, w, h);
-    // subtle edge sheen
-    ctx.globalAlpha = alpha * 0.12;
-    ctx.strokeStyle = '#dfffea';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(0, -h*.95);
-    ctx.quadraticCurveTo(w*.08, -h*.55, -w*.02, -h*.08);
-    ctx.stroke();
-    ctx.restore();
+    if (window.Reef?.draw(ctx, k, alpha)) return;
   };
 
   function drawCaustics(ctx){

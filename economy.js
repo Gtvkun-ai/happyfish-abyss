@@ -125,7 +125,7 @@
     account.sold++; credit(value, 'Bán ' + f.p.vi); addLog('💰 Đã bán <b>' + f.p.vi + '</b> · ' + fmt(value), 'birth'); updateSidebarUI(); save();
     return true;
   }
-  let sellFilter = 'all', sellSort = 'priceDesc', lastSellKey = '';
+  let sellFilter = 'all', sellSort = 'priceDesc', keepPairs = 1, lastSellKey = '';
   function demandMatch(f) {
     const d = window.FishMarket?.demand?.();
     if (!d) return null;
@@ -145,10 +145,11 @@
       if (list.length <= 1) continue;
       list.sort((a, b) => (b.level || 1) - (a.level || 1) || (b.kills || 0) - (a.kills || 0) || (b.hp || 0) - (a.hp || 0));
       const keep = new Set();
-      const bestM = list.find(f => f.gender !== 'F');
-      const bestF = list.find(f => f.gender === 'F');
-      if (bestM) keep.add(bestM.uid);
-      if (bestF) keep.add(bestF.uid);
+      let mCnt = 0, fCnt = 0;
+      for (const f of list) {
+        if (f.gender === 'F' && fCnt < keepPairs) { keep.add(f.uid); fCnt++; }
+        else if (f.gender !== 'F' && mCnt < keepPairs) { keep.add(f.uid); mCnt++; }
+      }
       if (!keep.size) keep.add(list[0].uid);
       for (const f of list) {
         if (keep.has(f.uid)) continue;
@@ -164,7 +165,7 @@
     const list = world.fishes.filter(f => extraSet.has(f.uid));
     if (!list.length) return reject('Không có cá phổ thông dư thừa để bán nhanh');
     const total = list.reduce((s, f) => s + sellPrice(f), 0);
-    if (!confirm('Bán nhanh ' + list.length + ' cá phổ thông dư thừa (giữ lại ít nhất 1 cặp ♂+♀ mỗi loài) thu về ' + fmt(total) + '?')) return false;
+    if (!confirm('Bán nhanh ' + list.length + ' cá phổ thông dư thừa (giữ lại tối đa ' + keepPairs + ' cặp ♂+♀ mỗi loài) thu về ' + fmt(total) + '?')) return false;
     let soldN = 0, earned = 0;
     for (const f of list) {
       const v = sellPrice(f);
@@ -193,7 +194,7 @@
     }).filter(Boolean).sort((a, b) => b.price - a.price);
     const trTotalQty = trEntries.reduce((s, x) => s + x.qty, 0);
     const trTotalVal = trEntries.reduce((s, x) => s + x.qty * x.price, 0);
-    const key = JSON.stringify([sellFilter, sellSort, locked, account.cash, trEntries.map(x => [x.id, x.qty]), all.map(f => [f.uid, Math.round(f.hp), f.level, !!f.favorite, f.name, sellPrice(f)])]);
+    const key = JSON.stringify([sellFilter, sellSort, keepPairs, locked, account.cash, trEntries.map(x => [x.id, x.qty]), all.map(f => [f.uid, Math.round(f.hp), f.level, !!f.favorite, f.name, sellPrice(f)])]);
     if (!force && lastSellKey === key) return;
     lastSellKey = key;
     const totalVal = all.reduce((s, f) => s + sellPrice(f), 0);
@@ -267,6 +268,11 @@
             <option value="levelDesc" ${sellSort === 'levelDesc' ? 'selected' : ''}>Cấp cao → thấp</option>
             <option value="hpAsc" ${sellSort === 'hpAsc' ? 'selected' : ''}>Máu yếu trước</option>
           </select>
+          <select aria-label="Số cặp giữ lại" title="Số cặp ♂+♀ giữ lại mỗi loài khi bán dư thừa" onchange="FishEconomy.setKeepPairs(this.value)">
+            <option value="1" ${keepPairs === 1 ? 'selected' : ''}>Giữ 1 cặp ♂♀</option>
+            <option value="2" ${keepPairs === 2 ? 'selected' : ''}>Giữ 2 cặp ♂♀</option>
+            <option value="3" ${keepPairs === 3 ? 'selected' : ''}>Giữ 3 cặp ♂♀</option>
+          </select>
           <button type="button" class="hf-btn hf-btn-yellow" ${locked || !extras.length ? 'disabled' : ''} onclick="FishEconomy.sellExtras()">Bán dư thừa (${extras.length}) · +${fmt(extrasVal)}</button>
         </div>
       </div>
@@ -281,6 +287,7 @@
   }
   function setSellFilter(g) { sellFilter = g || 'all'; renderSellModal(true); }
   function setSellSort(s) { sellSort = s || 'priceDesc'; renderSellModal(true); }
+  function setKeepPairs(n) { keepPairs = clamp(Math.floor(Number(n) || 1), 1, 3); renderSellModal(true); }
   function sellOneDirect(uid) { const ok = sell(uid, true); if (ok) renderSellModal(true); return ok; }
   function recovery(){
     if(!active()||!ready||world.fishes.length||world.eggs.length||world.eventState?.active)return reject('Chỉ cứu trợ khi không còn cá, trứng hoặc sự kiện');
@@ -569,5 +576,5 @@
   }
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>5000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot};
+  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,setKeepPairs,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot};
 })();

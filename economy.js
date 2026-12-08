@@ -203,12 +203,13 @@
         f.genes.colorLabel ? '🎨 ' + f.genes.colorLabel : null,
         f.genes.mutations?.length && !f.genes.colorLabel ? '🧬 ' + f.genes.mutations[0] : null,
       ].filter(Boolean).join(' · ');
+      const safeName = String(f.name ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       return `<article class="hf-sell-card">
         ${dm ? `<span class="hf-card-badge">${dm.label}</span>` : ''}
         <div class="hf-sell-top">
           <img src="${f.sp?.iconUrl || ''}" alt="${f.p.vi}">
           <div>
-            <b>${f.name}</b>
+            <b>${safeName}</b>
             <small>${f.p.vi} · Lv.${f.level || 1} · ${f.gender === 'F' ? '♀ Cái' : '♂ Đực'}</small>
             <small class="hf-hp-line">HP ${hpPct}%${tags ? ' · ' + tags : ''}</small>
           </div>
@@ -216,6 +217,7 @@
         <div class="hf-sell-foot">
           <span class="hf-price-chip"><img src="ui/hf/coin.png" alt=""><b>${fmt(val)}</b></span>
           <div class="hf-sell-btns">
+            <button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" title="Đặt tên cá" onclick="renameFish(${f.uid})">✏️</button>
             <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="selectFish(${f.uid});document.getElementById('ecoSellModal').close()">Soi</button>
             <button type="button" class="hf-btn hf-btn-green hf-btn-sm" ${locked ? 'disabled' : ''} onclick="FishEconomy.sellOneDirect(${f.uid})">Bán</button>
           </div>
@@ -350,5 +352,5 @@
   function manualSave(){if(saveBlocked&&confirm('Save cũ không đọc được. Ghi đè bằng bể hiện tại? Hành động này không hoàn tác.'))saveBlocked=false;if(save())notice('Đã lưu bể');else reject('Không thể lưu. Hãy xuất JSON.');}
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>5000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,setSellFilter,setSellSort,spend,credit,recovery,markCast,rescueAid,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,download,upload,notice,refresh,account:()=>({...account}),snapshot};
+  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,spend,credit,recovery,markCast,rescueAid,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,download,upload,notice,refresh,account:()=>({...account}),snapshot};
 })();

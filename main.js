@@ -804,13 +804,47 @@
   }
 
   let uiTick = 0;
+  const escHtml = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  window.renameFish = (uid, newName) => {
+    const f = world.fishes.find(x => x.uid === uid);
+    if (!f) return false;
+    if (newName === undefined) {
+      const dlg = document.getElementById('fishRenameModal');
+      const inp = document.getElementById('fishRenameInput');
+      const uidEl = document.getElementById('fishRenameUid');
+      const spEl = document.getElementById('fishRenameSpecies');
+      if (!dlg || !inp || !uidEl) return false;
+      uidEl.value = String(uid);
+      inp.value = f.name || '';
+      if (spEl) spEl.textContent = `${f.p.vi} · F${f.generation}`;
+      if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal();
+      inp.focus();
+      inp.select?.();
+      return true;
+    }
+    const cleaned = String(newName).replace(/[<>]/g, '').trim().slice(0, 24);
+    if (!cleaned) {
+      window.FishEconomy?.notice?.('Tên cá không được để trống');
+      return false;
+    }
+    f.name = cleaned;
+    f.customNamed = true;
+    if (f.uid === f.lineage && world.lineages.has(f.lineage)) {
+      world.lineages.get(f.lineage).name = cleaned;
+    }
+    addPopup(f.x, f.y - 26, `🏷️ ${cleaned}`, '#bae6fd');
+    updateSidebarUI();
+    window.FishEconomy?.renderSellModal?.(true);
+    window.FishEconomy?.save?.();
+    return true;
+  };
   function updateSidebarUI() {
     // Leaderboard
     const sorted = [...world.fishes].sort((a, b) => (b.kills * 100 + b.age) - (a.kills * 100 + a.age)).slice(0, 5);
     const lb = document.getElementById('leaderList');
     lb.innerHTML = sorted.length ? sorted.map(f =>
       `<div class="leader-item" onclick="selectFish(${f.uid})">
-        <span>${f.kills >= 2 ? '👑 ' : ''}${f.name} · F${f.generation}</span>
+        <span>${f.kills >= 2 ? '👑 ' : ''}${escHtml(f.name)} · F${f.generation}</span>
         <span style="color:#94a3b8">💀${f.kills} · ${Math.floor(f.age)}s</span>
       </div>`
     ).join('') : '<div style="color:var(--muted)">Chưa có cá nào trong bể</div>';
@@ -856,8 +890,8 @@
         <img src="${f.sp.iconUrl}">
         <div style="flex:1;min-width:0">
           <div class="insp-name" style="display:flex;align-items:center;justify-content:space-between;gap:4px">
-            <span>${f.name} · F${f.generation} <span class="badge ${rCls}">${rTxt}</span></span>
-            <button onclick="toggleFollowFish(${f.uid})" style="padding:2px 6px;font-size:10px;border-radius:6px;${world.cam.followUid === f.uid ? 'background:#0284c7;border-color:#7dd3fc;color:#fff' : ''}">${world.cam.followUid === f.uid ? '🎥 Đang theo' : '🎥 Theo dõi'}</button>
+            <span>${escHtml(f.name)} · F${f.generation} <span class="badge ${rCls}">${rTxt}</span></span>
+            <span style="display:inline-flex;gap:3px;flex-shrink:0"><button onclick="renameFish(${f.uid})" title="Đặt tên cá" style="padding:2px 6px;font-size:10px;border-radius:6px">✏️</button><button onclick="toggleFollowFish(${f.uid})" style="padding:2px 6px;font-size:10px;border-radius:6px;${world.cam.followUid === f.uid ? 'background:#0284c7;border-color:#7dd3fc;color:#fff' : ''}">${world.cam.followUid === f.uid ? '🎥 Đang theo' : '🎥 Theo dõi'}</button></span>
           </div>
           <div style="color:var(--muted);font-size:11px">${f.p.vi} · ${f.p.role} · Giới: ${f.gender} · Cỡ: ${Math.round(fishSize(f))} px</div>
         </div>

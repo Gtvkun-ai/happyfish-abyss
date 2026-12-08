@@ -76,6 +76,7 @@ function buildEnvironmentGeometry() {
   const previous = new Map(same ? world.kelps.map(k => [k.key, k]) : []), owners = same ? world.caves.map(c => c.ownerUid) : [];
   const w = world.w, h = world.h, floor = h - SAND_H - 18, s = mapScale(), waterH = floor - WATER_TOP;
   world.terrainMap = world.bgId;
+  if(window.LivingTerrain)for(const c of world.caves)if(c.site)c.site.ownerUid=c.ownerUid;
   world.terrain = [];
   world.colliders = [];
   world.caves = [];
@@ -87,7 +88,7 @@ function buildEnvironmentGeometry() {
     return o;
   }
 
-  m.caves.forEach(([nx, width], i) => {
+  if(!window.LivingTerrain) m.caves.forEach(([nx, width], i) => {
     const x = w * nx, cw = width * s, ch = cw * .49, y = h - 4 - ch;
     const isSmallCrevice = (i === 1);
     const limit = isSmallCrevice ? 22 * s : Infinity;
@@ -118,6 +119,7 @@ function buildEnvironmentGeometry() {
   addSolid(bx + bw * .10, by + bh * .43, bw * .80, bh * .55, 'Bờ cạn');
   world.dryRocks = [{ x: bx + bw * .50, y: by + bh * .42, w: bw, h: bh }];
 
+  window.LivingTerrain?.build(m,hadTerrain);
   if(window.Reef){if(hadTerrain)Reef.move();else Reef.starter(m);} else {
   world.kelps = m.kelps.map((nx, i) => {
     const key = 'map-' + i, old = previous.get(key);

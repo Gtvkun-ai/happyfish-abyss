@@ -242,6 +242,7 @@ function renderOverlayFX() {
   applyCamera2D(fx);
 
   renderTerrainFront();
+  window.LivingTerrain?.overlay(fx);
   window.renderBiomeFront?.(fx);
   renderPlankton(fx,true);
 
@@ -449,7 +450,7 @@ function renderMinimap() {
   // Ledges, Kelps & Caves
   ctx.fillStyle = 'rgba(148, 163, 184, 0.38)';
   for (const o of world.terrain) {
-    if (o.type === 'ledge') ctx.fillRect(o.x * sx, (o.y + o.h * 0.4) * sy, Math.max(4, o.w * sx), Math.max(2, o.h * 0.35 * sy));
+    if (o.type === 'ledge'||o.livingId) ctx.fillRect(o.x * sx, (o.y + o.h * 0.4) * sy, Math.max(4, o.w * sx), Math.max(2, o.h * 0.35 * sy));
   }
   for (const k of world.kelps) {
     const kh = (k.height * k.hp / 100) * sy;
@@ -482,6 +483,7 @@ function renderMinimap() {
 
 // Terrain depth and debug overlay
 function drawTerrainSprite(ctx, o, alpha = 1) {
+  if(o.livingId){window.LivingTerrain?.draw(ctx,o,alpha);return;}
   const img = TERRAIN_IMAGES[o.type];
   if (!img?.complete || !img.naturalWidth) return;
   ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(img, o.x, o.y, o.w, o.h); ctx.restore();

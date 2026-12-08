@@ -1088,8 +1088,9 @@
   };
 
   function handleTankClick(sx, sy) {
-    if (world.live?.active) return;
     const { x, y } = screenToWorld(sx, sy);
+    if(window.LivingTerrain?.click(x))return;
+    if (world.live?.active) return;
     // Tap any floating Happy Fish gem/treasure drop to collect immediately
     if (Array.isArray(world.treasures) && world.treasures.length) {
       const tapR = clamp(36 / Math.max(0.45, world.cam.zoom), 30, 68);
@@ -1198,6 +1199,7 @@
   });
 
   stageWrap.addEventListener('pointermove', (e) => {
+    if(window.LivingTerrain){const rect=stageWrap.getBoundingClientRect();LivingTerrain.pointer(screenToWorld(e.clientX-rect.left,e.clientY-rect.top).x);}
     if (!activePointers.has(e.pointerId)) return;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -1438,6 +1440,7 @@
     world.lineages.clear();
     world.popups = [];
     world.kelps = [];
+    window.LivingTerrain?.reset();
     if(window.Reef){world.terrainMap=null;Reef.reset();}
     buildEnvironmentGeometry();
     world.o2 = 88;
@@ -1513,6 +1516,7 @@
 
     window.FishEconomy?.frame();
     window.Reef?.frame();
+    window.LivingTerrain?.frame();
     window.dexFrame?.();
     window.updateLiveSystem?.(rawDt);
     updateCamera(rawDt);
@@ -1541,6 +1545,7 @@
     } catch {}
     setTimeout(resizeCanvases, 120);
   };
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')window.LivingTerrain?.cancel();});
   document.addEventListener('fullscreenchange', () => {
     const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
     const b = document.getElementById('btnFullscreen');

@@ -743,6 +743,8 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     }
 
     if (nowSec - lastUse < 12) return; // 12s anti-spam cooldown per viewer
+    const terrainResult=window.LivingTerrain?.liveCommand(rawText);
+    if(terrainResult!=null){if(terrainResult){liveState.chatCd.set(ownerKey,nowSec);pushLiveToast('🪨','Khán giả vừa hỗ trợ địa hình!','good');}return;}
     const reefResult=window.Reef?.liveCommand(rawText);
     if(reefResult!=null){if(reefResult){liveState.chatCd.set(ownerKey,nowSec);pushLiveToast('🌱','Khán giả vừa trồng sinh vật nền!','good');}return;}
 
@@ -1328,6 +1330,9 @@ window.simulateTikTok = (kind) => {
     chatbuff:   { event: 'chat',   data: { nickname: user, comment: '!buff' } },
     chatatk:    { event: 'chat',   data: { nickname: user, comment: '!danh' } },
     chatheal:   { event: 'chat',   data: { nickname: user, comment: '!cuu' } },
+    terraincave:{event:'chat',data:{nickname:user,comment:'!hang'}},
+    terrainstone:{event:'chat',data:{nickname:user,comment:'!da'}},
+    terrainrepair:{event:'chat',data:{nickname:user,comment:'!suahang'}},
     reefkelp: {event:'chat',data:{nickname:user,comment:'!rong'}},
     reefcoral: {event:'chat',data:{nickname:user,comment:'!sanho'}},
     reefanemone: {event:'chat',data:{nickname:user,comment:'!haiquy'}},

@@ -617,9 +617,9 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
   }
   rawDmg=window.LivingWorld?.counter(f,rawDmg,opts)??rawDmg;
   let mult = 1;
-  const caveProtected = !!(f.hiddenInCave && !opts.bypassCave && !opts.allowWipe);
+  const caveProtected = !window.LivingTerrain && !!(f.hiddenInCave && !opts.bypassCave && !opts.allowWipe);
   const caveLv = window.FishEconomy?.upgradeLevel?.('cave') || 0;
-  if (f.hiddenInCave) mult *= (opts.caveMult ?? 0.16) * (isRaidEvent() && !opts.allowWipe ? 0.45 : 1) * (1 - caveLv * 0.12);
+  if (f.hiddenInCave) {if(window.LivingTerrain){if(!opts.bypassCave)mult*=Math.max(opts.caveMult??0,LivingTerrain.cover(f))*(1-caveLv*.07);}else mult *= (opts.caveMult ?? 0.16) * (isRaidEvent() && !opts.allowWipe ? 0.45 : 1) * (1 - caveLv * 0.12);}
   if (f.intent === 'shell') mult *= 0.32;
   if(isRaidEvent()&&!opts.allowWipe)mult*=1-(window.Reef?.shelter(f)||0);
   if (hasTrait(f, 'armored')) mult *= 0.65;
@@ -678,6 +678,7 @@ function applyBossEscapeConsequence(key, actor) {
   }
 
   window.FishEconomy?.defeat();
+  window.LivingTerrain?.raidDamage();
   // Undefeated Boss or Awakened Mimic exacts a brutal price!
   world.shake = 18;
   eventState.flashAlpha = 0.58;

@@ -72,6 +72,7 @@ function addSolid(x, y, w, h, label, maxRadius = null) { world.colliders.push({ 
 
 function buildEnvironmentGeometry() {
   const m = MAPS[world.bgId] || MAPS['601051'], same = world.terrainMap === world.bgId;
+  const hadTerrain = !!world.terrainMap;
   const previous = new Map(same ? world.kelps.map(k => [k.key, k]) : []), owners = same ? world.caves.map(c => c.ownerUid) : [];
   const w = world.w, h = world.h, floor = h - SAND_H - 18, s = mapScale(), waterH = floor - WATER_TOP;
   world.terrainMap = world.bgId;
@@ -117,6 +118,7 @@ function buildEnvironmentGeometry() {
   addSolid(bx + bw * .10, by + bh * .43, bw * .80, bh * .55, 'Bờ cạn');
   world.dryRocks = [{ x: bx + bw * .50, y: by + bh * .42, w: bw, h: bh }];
 
+  if(window.Reef){if(hadTerrain)Reef.move();else Reef.starter(m);} else {
   world.kelps = m.kelps.map((nx, i) => {
     const key = 'map-' + i, old = previous.get(key);
     return {
@@ -127,6 +129,7 @@ function buildEnvironmentGeometry() {
     };
   });
   for (const k of previous.values()) if (k.key?.startsWith('extra-')) { k.x = k.nx * w; k.y = h - 2; world.kelps.push(k); }
+  }
   for (const [name, nx, ny, rx, ry, temp, o2, light, flowX, flowY] of m.zones) {
     world.zones.push({ name, x: nx * w, y: WATER_TOP + ny * waterH, rx: rx * w, ry: ry * waterH, temp, o2, light, flowX, flowY });
   }

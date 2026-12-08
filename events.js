@@ -621,6 +621,7 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
   const caveLv = window.FishEconomy?.upgradeLevel?.('cave') || 0;
   if (f.hiddenInCave) mult *= (opts.caveMult ?? 0.16) * (isRaidEvent() && !opts.allowWipe ? 0.45 : 1) * (1 - caveLv * 0.12);
   if (f.intent === 'shell') mult *= 0.32;
+  if(isRaidEvent()&&!opts.allowWipe)mult*=1-(window.Reef?.shelter(f)||0);
   if (hasTrait(f, 'armored')) mult *= 0.65;
   if (!hasTrait(f, 'bossTaunt') && world.fishes.some(t => t !== f && hasTrait(t, 'bossTaunt') && Math.hypot(t.x - f.x, t.y - f.y) < 170)) {
     mult *= 0.72;
@@ -741,11 +742,12 @@ function applyBossEscapeConsequence(key, actor) {
     }
   }
 
+  window.Reef?.raidDamage(key);
   let ecoNote = '';
   if (key === 'boss_kraken') {
     world.nh3 = Math.min(100, world.nh3 + 24);
     world.o2 = Math.max(8, world.o2 - 22);
-    if (Array.isArray(world.kelps)) {
+    if (!window.Reef && Array.isArray(world.kelps)) {
       let cut = 0;
       for (const k of world.kelps) {
         if (k.growth > 0.25 && cut < 3) { k.growth = Math.max(0.22, k.growth - 0.35); cut++; }

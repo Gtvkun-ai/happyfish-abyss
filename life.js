@@ -31,7 +31,8 @@ function updateNursery(dt){
     const e=world.eggs[i], env=sampleEnv(e.x,e.y);
     const nestLv = window.FishEconomy?.upgradeLevel?.('nest') || 0;
     const nestProtect = 1 - nestLv * 0.25;
-    e.health-=dt*(Math.max(0,25-env.o2)*.45+Math.max(0,world.nh3-55)*.16)*nestProtect;
+    const reefNest=window.Reef?.nursery(e)||0;
+    e.health-=dt*(Math.max(0,25-env.o2)*.45+Math.max(0,world.nh3-55)*.16)*nestProtect*(1-reefNest);
     if(e.health<=0){
       world.eggs.splice(i,1);
       if(!world.fishes.some(f=>f.lineage===e.parent.lineage)&&!world.eggs.some(a=>a.parent.lineage===e.parent.lineage)){const l=world.lineages.get(e.parent.lineage);if(l)l.ended=world.timeSec;}
@@ -40,7 +41,7 @@ function updateNursery(dt){
     const nurses = world.fishes.filter(f => hasTrait(f, 'nurseryAura') && Math.hypot(f.x - e.x, f.y - e.y) < 240);
     const nurseBoost = nurses.length ? 1.55 : 1.0;
     if (nurses.length) e.health = Math.min(100, e.health + 1.5 * dt);
-    e.progress+=dt*clamp((env.temp-12)/11,.35,1.25)*(env.o2<25?.35:1)*nurseBoost*(1+nestLv*.16)*(window.Tides?.weather().egg??1)*(window.LivingWorld?.active()?LivingWorld.map().egg:1);
+    e.progress+=dt*clamp((env.temp-12)/11,.35,1.25)*(env.o2<25?.35:1)*nurseBoost*(1+nestLv*.16)*(1+reefNest)*(window.Tides?.weather().egg??1)*(window.LivingWorld?.active()?LivingWorld.map().egg:1);
     if(e.progress<e.duration)continue;
     world.eggs.splice(i,1); // release reservation before spawning
     const baby=spawnFish(e.id,e.x,e.y-12,e.growth,false,e.parent,e.mate,false,true);

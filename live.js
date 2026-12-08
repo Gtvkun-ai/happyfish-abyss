@@ -743,6 +743,8 @@ function handleTikTokEvent(msg, allowBroadcast = false) {
     }
 
     if (nowSec - lastUse < 12) return; // 12s anti-spam cooldown per viewer
+    const reefResult=window.Reef?.liveCommand(rawText);
+    if(reefResult!=null){if(reefResult){liveState.chatCd.set(ownerKey,nowSec);pushLiveToast('🌱','Khán giả vừa trồng sinh vật nền!','good');}return;}
 
     const isSolo = /^(!?solo|!thachdau|thách đấu)\b/.test(rawText);
     if (isSolo && window.startArenaDuel) {
@@ -1326,6 +1328,9 @@ window.simulateTikTok = (kind) => {
     chatbuff:   { event: 'chat',   data: { nickname: user, comment: '!buff' } },
     chatatk:    { event: 'chat',   data: { nickname: user, comment: '!danh' } },
     chatheal:   { event: 'chat',   data: { nickname: user, comment: '!cuu' } },
+    reefkelp: {event:'chat',data:{nickname:user,comment:'!rong'}},
+    reefcoral: {event:'chat',data:{nickname:user,comment:'!sanho'}},
+    reefanemone: {event:'chat',data:{nickname:user,comment:'!haiquy'}},
     cheer1:     { event: 'chat',   data: { nickname: user, comment: '1' } },
     cheer2:     { event: 'chat',   data: { nickname: user, comment: '2' } },
     follow:     { event: 'follow', data: { nickname: user } },

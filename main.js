@@ -1381,6 +1381,7 @@
     window.FishEconomy?.save();
   };
   window.addKelp = () => {
+    if(window.Reef)return Reef.plant('kelp');
     if(window.FishEconomy?.active()&&!FishEconomy.spend(FishEconomy.COST.kelp,'Trồng rong'))return;
     // Pick an open sand spot near camera without planting inside a cave or low reef rock
     let kx = clamp(world.cam.x + (Math.random() - 0.5) * 420, 90, world.w - 90);
@@ -1412,7 +1413,7 @@
     if(!MAPS[id] || world.bgId===id) return;
     if(window.FishEconomy?.active()){if(world.eventState?.active){document.getElementById('bgSelect').value=world.bgId;FishEconomy.notice('Không đổi bản đồ trong sự kiện');return;}if(!FishEconomy.spend(100,'Đổi bản đồ')){document.getElementById('bgSelect').value=world.bgId;return;}}
     soundEffect('map'); world.bgId = id;document.getElementById('bgSelect').value=id;
-    world.kelps=[]; buildEnvironmentGeometry(); resetEveryday(true);
+    if(!window.Reef)world.kelps=[]; buildEnvironmentGeometry(); resetEveryday(true);
     for(const e of world.eggs) Object.assign(e, nurserySpot(e.x));
     world.plankton=[]; world.hatchRipples=[];
     for(const f of world.fishes){f.onDryRock=false;f.nav=null;f.homeCaveIdx=-1;relocateFish(f);f.tx=f.x;f.ty=f.y;f.skel.x=f.x;f.skel.y=-f.y;f.skel.updateWorldTransform();}
@@ -1437,6 +1438,7 @@
     world.lineages.clear();
     world.popups = [];
     world.kelps = [];
+    if(window.Reef){world.terrainMap=null;Reef.reset();}
     buildEnvironmentGeometry();
     world.o2 = 88;
     world.nh3 = 6;
@@ -1510,6 +1512,7 @@
     }
 
     window.FishEconomy?.frame();
+    window.Reef?.frame();
     window.dexFrame?.();
     window.updateLiveSystem?.(rawDt);
     updateCamera(rawDt);

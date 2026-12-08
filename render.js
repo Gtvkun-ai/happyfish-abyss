@@ -451,9 +451,9 @@ function renderMinimap() {
   for (const o of world.terrain) {
     if (o.type === 'ledge') ctx.fillRect(o.x * sx, (o.y + o.h * 0.4) * sy, Math.max(4, o.w * sx), Math.max(2, o.h * 0.35 * sy));
   }
-  ctx.fillStyle = 'rgba(22, 163, 74, 0.48)';
   for (const k of world.kelps) {
     const kh = (k.height * k.hp / 100) * sy;
+    ctx.fillStyle=window.Reef&&!Reef.isPlant(k)?(Reef.defs[k.reefType]?.kind==='coral'?'rgba(247,152,151,.7)':'rgba(185,157,244,.7)'):'rgba(22,163,74,.48)';
     ctx.fillRect(k.x * sx - 2, k.y * sy - kh, 4, kh);
   }
   ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
@@ -487,6 +487,7 @@ function drawTerrainSprite(ctx, o, alpha = 1) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(img, o.x, o.y, o.w, o.h); ctx.restore();
 }
 function drawKelp(ctx, k, alpha) {
+  if (window.Reef?.draw(ctx,k,alpha))return;
   if (k.hp < 3) return;
   const h = k.height * k.hp / 100, w = k.width * (.55 + .45 * k.hp / 100), img = TERRAIN_IMAGES.kelp;
   if (!img.complete || !img.naturalWidth) return;

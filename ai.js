@@ -98,7 +98,8 @@
     const algaeEaters = world.fishes.filter(x => hasTrait(x, 'algaeEater')).length;
     const bloomSuppress = Math.max(0.25, 1 - algaeEaters * 0.38);
     const bioMass = world.fishes.reduce((s, f) => s + (f.onDryRock ? 0 : fishSize(f) / 100 * metabolism(f, world.temp)), 0);
-    const kelpTotal = world.kelps.reduce((s, k) => s + (k.hp > 25 ? k.hp / 100 : 0), 0);
+    const reefTotals=window.Reef?.totals();
+    const kelpTotal = reefTotals?.photo ?? world.kelps.reduce((s, k) => s + (k.hp > 25 ? k.hp / 100 : 0), 0);
     const tempPenalty = Math.max(0, world.temp - 22) * 0.10;
     const bloomNightDrain = (dis.active === 'algalBloom' && !isDay) ? 2.8 * bloomSuppress : 0;
     const heatDrain = dis.active === 'heatwave' ? 0.65 : 0;
@@ -122,7 +123,7 @@
     const gobyCount = world.fishes.filter(x => hasTrait(x, 'algaeCleaner')).length;
     const bioClean = (world.biofilter / 100) * 0.45;
     const crewClean = snailCount * 0.12 + shrimpCount * 0.08 + crabCount * 0.24 + gobyCount * 0.13 + algaeEaters * 0.08;
-    const kelpClean = kelpTotal * 0.12 + bioClean + crewClean + filterLv * 0.16;
+    const kelpClean = (reefTotals?.clean ?? kelpTotal) * 0.12 + bioClean + crewClean + filterLv * 0.16;
     const pelletRotLoad = Math.min(1.65, Math.max(0, staleLoad - 6) * 0.018);
     world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + pelletRotLoad - kelpClean * (window.LivingWorld?.active()?LivingWorld.map().clean:1)) * dt));
 
@@ -341,7 +342,7 @@
 
     // Regenerate kelp slowly when NH3 & Snails provide nutrients
     const snailFert = world.fishes.filter(x => hasTrait(x, 'snailGrazer')).length * 0.22;
-    for (const k of world.kelps) {
+    if(window.Reef)Reef.tick(dt);else for (const k of world.kelps) {
       k.hp = Math.min(100, k.hp + (0.38 + world.nh3 * 0.02 + snailFert) * dt);
     }
 
@@ -861,7 +862,7 @@
         if(victim) offer('nip',hungry?98:55,victim);
       }
       if(hasTrait(f,'plantGrazer') && f.hunger<65){
-        const plant=closest(world.kelps.filter(k=>k.hp>4),k=>dist(f.x,f.y,k.x,k.y-kelpHeight(k)*.40));
+        const plant=closest(world.kelps.filter(k=>k.hp>0&&(!window.Reef||Reef.isPlant(k))),k=>dist(f.x,f.y,k.x,k.y-kelpHeight(k)*.40));
         if(plant) offer('graze',hungry?110:85,plant);
       }
       if(f.hunger<90){
@@ -1077,8 +1078,8 @@
         }
       }else if(mode==='graze' && target){
         f.tx=target.x;f.ty=target.y-kelpHeight(target)*.4;arrive=true;
-        if(dist(f.x,f.y,f.tx,f.ty)<32 && lineClear(f.x,f.y,f.tx,f.ty,0) && f.biteCd<=0 && target.hp>4){
-          const eaten=Math.min(23,target.hp);window.dexEvent?.(f,'graze');rememberSpeciesPlace(f,'food',f.x,f.y);target.hp-=eaten;f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);grantFishExp(f,6);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
+        if(dist(f.x,f.y,f.tx,f.ty)<32 && lineClear(f.x,f.y,f.tx,f.ty,0) && f.biteCd<=0 && target.hp>0){
+          const eaten=window.Reef?Reef.bite(target,23):Math.min(23,target.hp);if(!window.Reef)target.hp-=eaten;window.dexEvent?.(f,'graze');rememberSpeciesPlace(f,'food',f.x,f.y);f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);grantFishExp(f,6);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
         }
       }else if(mode==='corpse' && target){
         f.tx=target.x;f.ty=target.y-6;arrive=true;

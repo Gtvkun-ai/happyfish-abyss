@@ -693,21 +693,31 @@
       if(hasTrait(f,'blindSonar') && !isNight) offer('hide',hungry?85:150,shelter(f,floorY,true));
       // 1. Collective Disaster Shelter: fish huddle inside caves & kelp thickets during deadly storms & Bosses!
       const evAct = world.eventState?.active;
-      const bossThreat = (evAct === 'boss_shark' || evAct === 'boss_kraken' || evAct === 'boss_angler' || (evAct === 'treasure_mimic' && world.eventState?.actors?.[0]?.chestPhase === 'mimic'));
-      const stormDanger = (evAct === 'lightning_storm' || evAct === 'whirlpool' || evAct === 'volcano_eruption' || (evAct === 'deep_freeze' && !hasTrait(f, 'coldLover')) || (bossThreat && (f.p.group === 'prey' || f.p.group === 'support' || hpRatio < 0.42)));
-      if (stormDanger && !hungry && !isCrawler(f) && !f.isBoss) {
+      const bossThreat = (evAct === 'boss_shark' || evAct === 'boss_kraken' || evAct === 'boss_angler'
+        || evAct === 'boss_judge' || evAct === 'boss_naga' || evAct === 'boss_witch' || evAct === 'boss_dragon_rider' || evAct === 'mushroom_plague'
+        || (evAct === 'treasure_mimic' && world.eventState?.actors?.[0]?.chestPhase === 'mimic'));
+      const markedByJudge = world.eventState?.actors?.some(a => a.judgeTargetUid === f.uid);
+      const stormDanger = (markedByJudge || evAct === 'lightning_storm' || evAct === 'whirlpool' || evAct === 'volcano_eruption'
+        || (evAct === 'deep_freeze' && !hasTrait(f, 'coldLover'))
+        || (bossThreat && (f.p.group === 'prey' || f.p.group === 'support' || hpRatio < 0.42)));
+      if (stormDanger && (!hungry || markedByJudge) && !isCrawler(f) && !f.isBoss) {
         const safeSpot = getRefuge() || (evAct === 'whirlpool' && world.eventState.whirlpool
           ? nearestFree(f.x + Math.sign(f.x - world.eventState.whirlpool.x || 1) * 320, floorY - 60, fishRadius(f))
           : null);
         if (safeSpot) {
-          const shelScore = (f.p.group === 'prey' || f.p.group === 'support' || hpRatio < 0.65) ? 128 : (evAct === 'deep_freeze' || evAct === 'lightning_storm' ? 92 : 68);
+          const shelScore = markedByJudge ? 195 : ((f.p.group === 'prey' || f.p.group === 'support' || hpRatio < 0.65) ? 128 : (evAct === 'deep_freeze' || evAct === 'lightning_storm' ? 92 : 68));
           offer('shelter', shelScore, safeSpot);
         }
       }
-      // 1b. Native Boss / Mimic Raid Allied AI: smooth swooping & lunging without fighting events.js!
-      if (window.isRaidEvent?.() && world.eventState?.actors?.[0] && !f.onDryRock && !f.exhausted && hpRatio > 0.30) {
-        const bossActor = world.eventState.actors[0];
-        const canJoinRaid = (bossActor.kind === 'mimic' && !isCrawler(f)) || (!isCrawler(f) && (f.p.group === 'predator' || f.p.group === 'fighter' || f.ownerName));
+      // 1b. Native Boss / Mimic / Mushroom Raid Allied AI: targets closest living threat smoothly!
+      if (window.isRaidEvent?.() && world.eventState?.actors?.length && !f.onDryRock && !f.exhausted && hpRatio > 0.30 && !markedByJudge) {
+        let bossActor = null, bestBD = 1e9;
+        for (const cand of world.eventState.actors) {
+          if (!cand || cand.hp <= 0) continue;
+          const dB = Math.hypot(cand.x - f.x, cand.y - f.y);
+          if (dB < bestBD) { bestBD = dB; bossActor = cand; }
+        }
+        const canJoinRaid = bossActor && (((bossActor.kind === 'mimic' || bossActor.kind === 'mushroom') && !isCrawler(f)) || (!isCrawler(f) && (f.p.group === 'predator' || f.p.group === 'fighter' || f.ownerName)));
         if (canJoinRaid) offer('raid', 152, bossActor);
       }
       // 2. Owner Bodyguard AI: viewer's strong predator/fighter intercepts bullies attacking smaller same-owner fish!

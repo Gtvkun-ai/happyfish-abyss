@@ -81,6 +81,46 @@ const WORLD_EVENT_DEFS = {
     accent: '#22d3ee',
     msg: 'Mắt xoáy nghiền nát thể lực và xé máu cá bị cuốn vào tâm! Hãy núp hang đá tránh lực hút!'
   },
+  boss_dragon_rider: {
+    title: '🔥 BOSS RAID: KỴ SĨ HẮC LONG',
+    short: 'Kỵ Sĩ Hắc Long',
+    kind: 'boss',
+    dur: 35,
+    accent: '#fb923c',
+    msg: 'Kỵ Sĩ Hắc Long càn quét mặt bể, thả mưa cầu lửa nung sôi nước! Không hạ kịp sẽ thiêu rụi cả bể!'
+  },
+  boss_judge: {
+    title: '⚖️ BOSS RAID: PHÁN QUAN ÂM TI',
+    short: 'Phán Quan Âm Ti',
+    kind: 'boss',
+    dur: 36,
+    accent: '#c084fc',
+    msg: 'Phán Quan Âm Ti mở Sổ Sinh Tử điểm danh! Cá bị khóa phải trốn hang hoặc dồn 55 sát thương ngắt chiêu trong 4s!'
+  },
+  boss_naga: {
+    title: '🐍 BOSS RAID: THẦN RẮN NAGA',
+    short: 'Thần Rắn Naga',
+    kind: 'boss',
+    dur: 36,
+    accent: '#34d399',
+    msg: 'Thần Rắn Naga phun sương nọc độc & siết cuộn! Rất cần Cá Bác Sĩ giải độc hoặc dồn sát thương hạ gấp!'
+  },
+  boss_witch: {
+    title: '🧙 BOSS RAID: PHÙ THỦY NGUYỀN RỦA',
+    short: 'Phù Thủy Bóng Đêm',
+    kind: 'boss',
+    dur: 34,
+    accent: '#a855f7',
+    msg: 'Phù Thủy Bóng Đêm gieo bùa hút máu hồi sinh chính nó! Phải dồn burst nhanh trước khi cả bể kiệt quệ!'
+  },
+  mushroom_plague: {
+    title: '🍄 ĐẠI DỊCH NẤM ĐỘC BÀO TỬ',
+    short: 'Nấm Độc Bào Tử',
+    kind: 'boss',
+    dur: 34,
+    accent: '#a3e635',
+    msg: '3 cụm Nấm Độc mọc lên từ đáy cát phát tán nấm da & nọc độc! Phá sạch toàn bộ trước khi bùng dịch toàn bể!'
+  },
   siren_song: {
     title: '🧜‍♀️ KHÚC HÁT HẢI YÊU SIREN',
     short: 'Khúc Hát Siren',
@@ -115,9 +155,9 @@ const WORLD_EVENT_DEFS = {
   }
 };
 
-const RAID_BOSS_KEYS = ['boss_kraken', 'boss_angler', 'boss_shark'];
+const RAID_BOSS_KEYS = ['boss_kraken', 'boss_angler', 'boss_shark', 'boss_judge', 'boss_naga', 'boss_witch', 'boss_dragon_rider', 'mushroom_plague'];
 const DRAMATIC_DISASTER_KEYS = [
-  'boss_kraken', 'boss_angler', 'boss_shark', 'treasure_mimic',
+  'boss_kraken', 'boss_angler', 'boss_shark', 'boss_judge', 'boss_naga', 'boss_witch', 'boss_dragon_rider', 'mushroom_plague', 'treasure_mimic',
   'blood_moon', 'lightning_storm', 'deep_freeze', 'volcano_eruption', 'whirlpool'
 ];
 const BLESSING_EVENT_KEYS = ['siren_song', 'golden_rush', 'biolum_night', 'whale_fall'];
@@ -143,10 +183,11 @@ const eventState = {
 world.eventState = eventState;
 
 function isRaidEvent(key = eventState.active) {
-  return key === 'boss_kraken' || key === 'boss_angler' || key === 'boss_shark' || key === 'treasure_mimic';
+  return key === 'boss_kraken' || key === 'boss_angler' || key === 'boss_shark' || key === 'treasure_mimic'
+    || key === 'boss_judge' || key === 'boss_naga' || key === 'boss_witch' || key === 'boss_dragon_rider' || key === 'mushroom_plague';
 }
 function isMajorDangerEvent(key = eventState.active) {
-  return ['boss_kraken', 'boss_angler', 'boss_shark', 'blood_moon', 'lightning_storm', 'volcano_eruption', 'whirlpool'].includes(key);
+  return ['boss_kraken', 'boss_angler', 'boss_shark', 'boss_judge', 'boss_naga', 'boss_witch', 'boss_dragon_rider', 'mushroom_plague', 'blood_moon', 'lightning_storm', 'volcano_eruption', 'whirlpool'].includes(key);
 }
 function isBloodMoonActive() { return eventState.active === 'blood_moon'; }
 function isSirenPeaceActive() { return eventState.active === 'siren_song'; }
@@ -215,10 +256,14 @@ function createEventActor(speciesId, opts = {}) {
     chargeTimer: 0,
     chargeWindup: 0,
     lockTargetUid: null,
+    judgeTargetUid: null,
+    judgeTimer: 0,
+    judgeDmgTaken: 0,
     attackCd: opts.attackCd ?? 1.6,
     enraged: false,
     chestPhase: opts.chestPhase || '',
     willBeMimic: !!opts.willBeMimic,
+    homeX: opts.x ?? world.w * 0.5,
     phase: Math.random() * Math.PI * 2,
     alpha: 0,
   };
@@ -327,6 +372,60 @@ function triggerEvent(key, customCaller = null) {
       eventState.snow.push({ x: camX + (Math.random() - 0.5) * 420, y: floorY - Math.random() * 240, vx: (Math.random() - 0.5) * 24, vy: -30 - Math.random() * 45, r: 2.2 + Math.random() * 2.8, p: Math.random() * 6.28, kind: 'gold' });
     }
     soundEffect('chest');
+  } else if (key === 'boss_judge') {
+    const a = createEventActor(1013331, {
+      kind: 'boss', subKind: 'judge', name: 'Phán Quan Âm Ti',
+      bodyLength: 330, x: camX, y: world.h * 0.43, hp: Math.round(raidHp * 0.94), skillCd: 3.0,
+    });
+    if (a) eventState.actors.push(a);
+    world.shake = 10; soundEffect('boss');
+  } else if (key === 'boss_naga') {
+    const a = createEventActor(1013720, {
+      kind: 'boss', subKind: 'naga', name: 'Thần Rắn Naga',
+      bodyLength: 350, x: camX, y: world.h * 0.46, hp: Math.round(raidHp * 0.98), skillCd: 3.1,
+    });
+    if (a) eventState.actors.push(a);
+    for (let i = 0; i < 60; i++) {
+      eventState.snow.push({ x: Math.random() * world.w, y: WATER_TOP + Math.random() * (floorY - WATER_TOP), vx: (Math.random() - 0.5) * 24, vy: -18 - Math.random() * 28, r: 2.5 + Math.random() * 3.5, p: Math.random() * 6.28, kind: 'spore', hue: 148 });
+    }
+    world.shake = 10; soundEffect('boss');
+  } else if (key === 'boss_witch') {
+    const a = createEventActor(1012972, {
+      kind: 'boss', subKind: 'witch', name: 'Phù Thủy Bóng Đêm',
+      bodyLength: 325, x: camX, y: world.h * 0.42, hp: Math.round(raidHp * 0.90), skillCd: 3.0,
+    });
+    if (a) eventState.actors.push(a);
+    for (let i = 0; i < 60; i++) {
+      eventState.snow.push({ x: Math.random() * world.w, y: WATER_TOP + Math.random() * (floorY - WATER_TOP), vx: (Math.random() - 0.5) * 26, vy: -20 - Math.random() * 28, r: 2.2 + Math.random() * 3.4, p: Math.random() * 6.28, kind: 'spore', hue: 278 });
+    }
+    world.shake = 9; soundEffect('boss');
+  } else if (key === 'boss_dragon_rider') {
+    const a = createEventActor(1013638, {
+      kind: 'boss', subKind: 'dragon_rider', name: 'Kỵ Sĩ Hắc Long',
+      bodyLength: 355, x: camX, y: WATER_TOP + 220, hp: Math.round(raidHp * 0.96), skillCd: 2.8,
+    });
+    if (a) eventState.actors.push(a);
+    world.shake = 11; soundEffect('boss');
+  } else if (key === 'mushroom_plague') {
+    const mushIds = [
+      { id: 1012601, name: 'Nấm Độc Amanita', x: world.w * 0.28, len: 255 },
+      { id: 1012600, name: 'Nấm Cầu Bào Tử', x: world.w * 0.50, len: 245 },
+      { id: 1012602, name: 'Nấm Mào Gà Độc', x: world.w * 0.72, len: 250 },
+    ];
+    const clusterHp = Math.round(raidHp * 0.40);
+    for (let i = 0; i < mushIds.length; i++) {
+      const m = mushIds[i];
+      const a = createEventActor(m.id, {
+        kind: 'mushroom', name: m.name,
+        bodyLength: m.len, x: m.x, y: floorY - 65, hp: clusterHp,
+        facing: i === 2 ? -1 : 1, skillCd: 2.2 + i * 1.1,
+      });
+      if (a) eventState.actors.push(a);
+    }
+    for (let i = 0; i < 85; i++) {
+      eventState.snow.push({ x: Math.random() * world.w, y: WATER_TOP + Math.random() * (floorY - WATER_TOP), vx: (Math.random() - 0.5) * 28, vy: -24 - Math.random() * 34, r: 2.5 + Math.random() * 3.8, p: Math.random() * 6.28, kind: 'spore', hue: 92 + (i % 3) * 24 });
+    }
+    world.shake = 9; soundEffect('poison');
   } else if (key === 'blood_moon') {
     const a = createEventActor(1013786, {
       kind: 'vampire', name: 'Huyết Nguyệt Ma Cà Rồng',
@@ -368,6 +467,13 @@ function triggerEvent(key, customCaller = null) {
       { x: world.w * 0.50, power: 1.15 },
       { x: world.w * 0.76, power: 1.0 },
     ];
+    for (const v of eventState.vents) {
+      const va = createEventActor(1013525, {
+        kind: 'volcano_vent', name: 'Miệng Núi Lửa',
+        bodyLength: 235, x: v.x, y: floorY - 48, skillCd: 2.2 + Math.random() * 1.4,
+      });
+      if (va) eventState.actors.push(va);
+    }
     for (let i = 0; i < 95; i++) {
       const v = eventState.vents[i % eventState.vents.length];
       eventState.snow.push({ x: v.x + (Math.random() - 0.5) * 90, y: floorY - Math.random() * 900, vx: (Math.random() - 0.5) * 35, vy: -140 - Math.random() * 140, r: 2.5 + Math.random() * 4.5, p: Math.random() * 6.28, kind: 'ember' });
@@ -377,6 +483,11 @@ function triggerEvent(key, customCaller = null) {
     eventState.whirlpool = {
       x: camX, y: WATER_TOP + (floorY - WATER_TOP) * 0.48, radius: 560, angle: 0, dir: Math.random() < 0.5 ? 1 : -1,
     };
+    const wd = createEventActor(1014247, {
+      kind: 'whirlpool_dragon', name: 'Rồng Lốc Xoáy',
+      bodyLength: 310, x: camX, y: eventState.whirlpool.y - 130, skillCd: 2.4,
+    });
+    if (wd) eventState.actors.push(wd);
     for (let i = 0; i < 90; i++) {
       eventState.snow.push({ ang: Math.random() * Math.PI * 2, dist: 30 + Math.random() * 520, spd: 1.8 + Math.random() * 2.8, r: 2 + Math.random() * 3.5, kind: 'vortex' });
     }
@@ -514,6 +625,22 @@ function applyBossEscapeConsequence(key, actor) {
       damageFishFromEvent(f, f.maxHp * 0.22, { caveMult: 0.2, blind: 4.5, cause: `Sốc lạnh & hàm ${name}`, killPopup: '🏮 TẮT THỞ!' });
     } else if (key === 'boss_kraken') {
       damageFishFromEvent(f, f.maxHp * 0.26, { caveMult: 0.22, blind: 4.0, cause: `Bị ${name} nghiền nát`, killPopup: '🐙 NGHIỀN NÁT!' });
+    } else if (key === 'mushroom_plague') {
+      if (!f.hiddenInCave && !f.onDryRock) {
+        f.ichTimer = Math.max(f.ichTimer || 0, 14);
+        f.venomTimer = Math.max(f.venomTimer || 0, 7.5);
+      }
+      damageFishFromEvent(f, f.maxHp * 0.24, { caveMult: 0.18, cause: 'Bùng dịch bào tử nấm độc', killPopup: '🍄 NHIỄM NẤM CHẾT!' });
+    } else if (key === 'boss_naga') {
+      if (!f.hiddenInCave && !f.onDryRock) f.venomTimer = Math.max(f.venomTimer || 0, 9.0);
+      damageFishFromEvent(f, f.maxHp * 0.25, { caveMult: 0.2, cause: `Nọc độc ${name}`, killPopup: '🐍 TRÚNG ĐỘC CHẾT!' });
+    } else if (key === 'boss_witch') {
+      f.energy = Math.max(0, (f.energy ?? 100) - 65);
+      damageFishFromEvent(f, f.maxHp * 0.25, { caveMult: 0.22, blind: 4.5, cause: `Lời nguyền ${name}`, killPopup: '🧙 NGUYỀN HỒN!' });
+    } else if (key === 'boss_judge') {
+      damageFishFromEvent(f, f.maxHp * 0.24, { caveMult: 0.2, cause: `Án trảm ${name}`, killPopup: '⚖️ ÁN TRẢM!' });
+    } else if (key === 'boss_dragon_rider') {
+      damageFishFromEvent(f, f.maxHp * 0.26, { caveMult: 0.2, cause: `Thiêu cháy bởi ${name}`, killPopup: '🔥 THIÊU CHẾT!' });
     } else {
       damageFishFromEvent(f, f.maxHp * 0.20, { caveMult: 0.2, cause: `Lời nguyền ${name}`, killPopup: '😈 NGUYỀN CHẾT!' });
     }
@@ -538,6 +665,26 @@ function applyBossEscapeConsequence(key, actor) {
     world.nh3 = Math.min(100, world.nh3 + 18);
     world.o2 = Math.max(8, world.o2 - 16);
     ecoNote = 'Máu nhuộm bể NH₃ +18, O₂ -16%';
+  } else if (key === 'mushroom_plague') {
+    world.nh3 = Math.min(100, world.nh3 + 26);
+    world.o2 = Math.max(8, world.o2 - 20);
+    ecoNote = 'Bùng dịch nấm da + độc toàn bể, NH₃ +26, O₂ -20%';
+  } else if (key === 'boss_naga') {
+    world.nh3 = Math.min(100, world.nh3 + 28);
+    world.o2 = Math.max(8, world.o2 - 20);
+    ecoNote = 'Sương độc Naga tràn bể: NH₃ +28, O₂ -20%';
+  } else if (key === 'boss_witch') {
+    world.nh3 = Math.min(100, world.nh3 + 22);
+    world.o2 = Math.max(10, world.o2 - 16);
+    ecoNote = 'Lời nguyền rút cạn thể lực, NH₃ +22';
+  } else if (key === 'boss_judge') {
+    world.temp = Math.max(10, world.temp - 4.0);
+    world.o2 = Math.max(8, world.o2 - 20);
+    ecoNote = 'Khí âm u ám: O₂ -20%, nhiệt độ -4°C';
+  } else if (key === 'boss_dragon_rider') {
+    world.temp = Math.min(38, world.temp + 6.5);
+    world.o2 = Math.max(8, world.o2 - 26);
+    ecoNote = 'Biển sôi lửa: nhiệt độ +6.5°C, O₂ -26%';
   } else {
     const stolen = Math.ceil(world.pellets.length * 0.6);
     if (stolen > 0) world.pellets.splice(0, stolen);
@@ -618,6 +765,8 @@ function handleBossVictory(boss, isTreasureJackpot = false) {
     f.energy = 100;
     f.eventBleed = 0;
     f.inkBlind = 0;
+    f.ichTimer = 0;
+    f.venomTimer = 0;
     if (f.ownerName) window.grantFishExp?.(f, isTreasureJackpot ? 65 : 55);
   }
   let mvpName = 'Đàn Cá Bể';
@@ -645,6 +794,18 @@ function applyRaidHitToActor(a, dmg, credit, attackerFish = null) {
   a.hitFlash = 0.22;
   if (attackerFish) eventState.lastAttacker = attackerFish;
   eventState.bossDmgByOwner.set(credit, (eventState.bossDmgByOwner.get(credit) || 0) + dmg);
+
+  // Phán Quan Âm Ti: taking 55 damage while judging interrupts the Death Sentence!
+  if (a.kind === 'boss' && a.subKind === 'judge' && a.judgeTargetUid) {
+    a.judgeDmgTaken = (a.judgeDmgTaken || 0) + dmg;
+    if (a.judgeDmgTaken >= 55) {
+      a.judgeTargetUid = null;
+      a.judgeTimer = 0;
+      a.judgeDmgTaken = 0;
+      addPopup(a.x, a.y - 88, '💥 NGẮT CHIÊU SỔ SINH TỬ!', '#fde047');
+      world.shockwaves.push({ x: a.x, y: a.y, r: 16, maxR: 200, life: 0.5, maxLife: 0.5, color: '#fde047' });
+    }
+  }
 
   // Enrage Boss / Awakened Mimic below 45% HP!
   if ((a.kind === 'boss' || a.chestPhase === 'mimic') && !a.enraged && a.hp > 0 && a.hp <= a.maxHp * 0.45) {
@@ -688,6 +849,22 @@ function applyRaidHitToActor(a, dmg, credit, attackerFish = null) {
   }
 
   if (a.hp <= 0) {
+    // Multi-cluster Mushroom Plague: clearing one cluster leaves others until all are destroyed!
+    if (a.kind === 'mushroom') {
+      const idx = eventState.actors.indexOf(a);
+      const survivors = eventState.actors.filter(o => o !== a && o.hp > 0);
+      if (survivors.length > 0) {
+        if (idx >= 0) eventState.actors.splice(idx, 1);
+        world.shake = Math.max(world.shake, 9);
+        world.shockwaves.push({ x: a.x, y: a.y, r: 16, maxR: 220, life: 0.6, maxLife: 0.6, color: '#a3e635' });
+        addPopup(a.x, a.y - 75, `🍄 DIỆT CỤM ${a.name.toUpperCase()}! Còn ${survivors.length}`, '#bef264');
+        soundEffect('heal', a.x, a.y);
+        for (let k = 0; k < 5; k++) {
+          world.pellets.push({ x: clamp(a.x + (Math.random() - 0.5) * 140, 40, world.w - 40), y: clamp(a.y - 20, WATER_TOP + 20, world.h - SAND_H - 25), vy: 12 + Math.random() * 16, type: k < 2 ? 'meat' : 'pellet', onFloor: false, age: 0 });
+        }
+        return true;
+      }
+    }
     handleBossVictory(a, false);
     return true;
   }
@@ -696,8 +873,8 @@ function applyRaidHitToActor(a, dmg, credit, attackerFish = null) {
 
 function fireViewerBossAttack(owner, power = 12, kind = 'like') {
   if (!isRaidEvent()) return false;
-  const boss = eventState.actors[0];
-  if (!boss || boss.hp <= 0) return false;
+  const boss = eventState.actors.find(o => o && o.hp > 0);
+  if (!boss) return false;
 
   const dmg = clamp(Math.round(power), 3, 40);
   const spreadX = (Math.random() - 0.5) * 680;
@@ -918,22 +1095,52 @@ function updateEvents(dt) {
       else if (pt.kind === 'ember' && pt.y < WATER_TOP) {
         const v = eventState.vents[Math.floor(Math.random() * eventState.vents.length)];
         pt.y = floorY; pt.x = v.x + (Math.random() - 0.5) * 85;
-      } else if ((pt.kind === 'glow' || pt.kind === 'blood') && pt.y < WATER_TOP) {
+      } else if ((pt.kind === 'glow' || pt.kind === 'blood' || pt.kind === 'spore') && pt.y < WATER_TOP) {
         pt.y = floorY; pt.x = Math.random() * world.w;
       }
     }
   }
 
   // Update Spine Event Actors
-  for (const a of eventState.actors) {
+  for (const a of [...eventState.actors]) {
+    if (!eventState.actors.includes(a)) continue;
     a.alpha = Math.min(1, a.alpha + dt * 1.4);
     if (a.hitFlash > 0) a.hitFlash = Math.max(0, a.hitFlash - dt);
 
-    if (a.kind === 'boss' || a.kind === 'mimic') {
+    if (a.kind === 'boss' || a.kind === 'mimic' || a.kind === 'mushroom') {
       const enrageMul = a.enraged ? 1.28 : 1.0;
       const cdScale = a.enraged ? 0.68 : 1.0;
 
-      if (a.kind === 'mimic') {
+      if (a.kind === 'mushroom') {
+        a.phase += dt * 1.8;
+        a.y = floorY - 62 + Math.sin(a.phase) * 6;
+        a.x = a.homeX + Math.sin(a.phase * 0.5) * 8;
+        world.nh3 = Math.min(100, world.nh3 + 0.55 * dt);
+        a.skillCd -= dt;
+        if (a.skillCd <= 0) {
+          a.skillCd = 3.8;
+          playActorAnim(a, a.sp.hasExt ? 'ext' : 'eat', false);
+          world.shockwaves.push({ x: a.x, y: a.y - 25, r: 16, maxR: 310, life: 0.75, maxLife: 0.75, color: '#a3e635' });
+          addPopup(a.x, a.y - 80, '🍄 PHÁT TÁN BÀO TỬ ĐỘC!', '#bef264');
+          soundEffect('poison', a.x, a.y);
+          for (const f of [...world.fishes]) {
+            if (!world.fishes.includes(f) || f.onDryRock) continue;
+            const dM = Math.hypot(f.x - a.x, f.y - a.y);
+            if (dM < 310) {
+              if (!f.hiddenInCave && f.intent !== 'shell') {
+                f.ichTimer = Math.max(f.ichTimer || 0, 10.5);
+                f.venomTimer = Math.max(f.venomTimer || 0, 5.0);
+              }
+              damageFishFromEvent(f, Math.max(12, f.maxHp * 0.16), {
+                caveMult: 0.18,
+                flash: 0.35,
+                cause: `Nhiễm bào tử ${a.name}`,
+                killPopup: '🍄 BÀO TỬ ĐỘC!',
+              });
+            }
+          }
+        }
+      } else if (a.kind === 'mimic') {
         if (a.chestPhase === 'sealed') {
           // Bobs ominously near seabed; emits dark trap pulse if it's a Mimic
           a.y = floorY - 75 + Math.sin(eventState.elapsed * 2.4) * 10;
@@ -1060,18 +1267,45 @@ function updateEvents(dt) {
           }
         }
       } else {
-        // Kraken & Deep-Sea Anglerfish patrol + active lethal pressure
-        const spdPatrol = a.enraged ? 0.46 : 0.36;
-        const targetX = world.w * 0.5 + Math.sin(eventState.elapsed * spdPatrol) * 580;
-        const targetY = world.h * 0.46 + Math.cos(eventState.elapsed * 0.58) * 190;
+        // Kraken, Angler, Phán Quan, Naga, Phù Thủy & Kỵ Sĩ Hắc Long patrol + lethal skills
+        const patrolMult = a.subKind === 'dragon_rider' ? 1.55 : (a.subKind === 'witch' ? 1.15 : 1.0);
+        const spdPatrol = (a.enraged ? 0.46 : 0.36) * patrolMult;
+        const targetX = world.w * 0.5 + Math.sin(eventState.elapsed * spdPatrol) * (a.subKind === 'dragon_rider' ? 720 : 580);
+        const targetY = world.h * (a.subKind === 'dragon_rider' ? 0.34 : 0.46) + Math.cos(eventState.elapsed * 0.58 * patrolMult) * 190;
         a.vx += ((targetX - a.x) * 0.85 - a.vx) * Math.min(1, 2.4 * dt);
         a.vy += ((targetY - a.y) * 0.85 - a.vy) * Math.min(1, 2.4 * dt);
         a.x = clamp(a.x + a.vx * dt, 220, world.w - 220);
-        a.y = clamp(a.y + a.vy * dt, WATER_TOP + 160, floorY - 140);
+        a.y = clamp(a.y + a.vy * dt, WATER_TOP + 140, floorY - 140);
         if (Math.abs(a.vx) > 12) {
           const want = a.vx >= 0 ? 1 : -1;
           if (want !== a.facing) { a.facing = want; playActorAnim(a, 'turn', false); }
         }
+
+        // Phán Quan Âm Ti Death Sentence countdown resolution!
+        if (a.subKind === 'judge' && a.judgeTargetUid) {
+          const mark = world.fishes.find(f => f.uid === a.judgeTargetUid);
+          if (!mark) {
+            a.judgeTargetUid = null; a.judgeTimer = 0;
+          } else if (mark.hiddenInCave || mark.intent === 'shell') {
+            a.judgeTargetUid = null; a.judgeTimer = 0;
+            addPopup(mark.x, mark.y - 26, '⚖️ TRỐN HANG THOÁT ÁN!', '#93c5fd');
+          } else {
+            a.judgeTimer -= dt;
+            if (a.judgeTimer <= 0) {
+              a.judgeTargetUid = null; a.judgeTimer = 0; a.judgeDmgTaken = 0;
+              playActorAnim(a, 'eat', false);
+              world.shake = Math.max(world.shake, 13);
+              world.shockwaves.push({ x: mark.x, y: mark.y, r: 16, maxR: 210, life: 0.65, maxLife: 0.65, color: '#c084fc' });
+              soundEffect('kill', mark.x, mark.y);
+              damageFishFromEvent(mark, mark.hp + 999, {
+                caveMult: 1,
+                cause: 'Bị Phán Quan Âm Ti gạch tên Sổ Sinh Tử',
+                killPopup: '⚖️ TRẢM SỔ SINH TỬ!',
+              });
+            }
+          }
+        }
+
         // Subtle passive hypnotic pull for Angler even between bursts
         if (a.subKind === 'angler') {
           const lx = a.x + a.facing * 75, ly = a.y - 28;
@@ -1087,7 +1321,8 @@ function updateEvents(dt) {
         }
         a.skillCd -= dt;
         if (a.skillCd <= 0) {
-          a.skillCd = (a.subKind === 'angler' ? 3.5 : 3.9) * cdScale;
+          const baseCd = a.subKind === 'angler' ? 3.5 : (a.subKind === 'dragon_rider' ? 3.2 : (a.subKind === 'judge' ? 4.8 : (a.subKind === 'witch' ? 3.8 : 3.6)));
+          a.skillCd = baseCd * cdScale;
           playActorAnim(a, 'eat', false);
           world.shake = Math.max(world.shake, 10);
           if (a.subKind === 'angler') {
@@ -1123,6 +1358,102 @@ function updateEvents(dt) {
                       killPopup: '🏮 HÀM QUÁI NGƯ!',
                     });
                   }
+                }
+              }
+            }
+          } else if (a.subKind === 'judge') {
+            // Marks 1 exposed fish on Death Ledger + Soul Shockwave!
+            world.shockwaves.push({ x: a.x, y: a.y, r: 24, maxR: 330, life: 0.75, maxLife: 0.75, color: '#c084fc' });
+            const exposed = world.fishes.filter(f => !f.hiddenInCave && !f.onDryRock && !f.isBoss && f.intent !== 'shell');
+            if (exposed.length) {
+              exposed.sort((u, v) => (u.hp / Math.max(1, u.maxHp)) - (v.hp / Math.max(1, v.maxHp)));
+              const pick = exposed[0];
+              a.judgeTargetUid = pick.uid;
+              a.judgeTimer = a.enraged ? 3.2 : 4.2;
+              a.judgeDmgTaken = 0;
+              addPopup(a.x, a.y - 95, `⚖️ ĐIỂM DANH SỔ SINH TỬ: ${pick.p.vi}!`, '#e879f9');
+              addPopup(pick.x, pick.y - 30, '⚖️ TRỐN HANG GẤP!', '#f43f5e');
+            } else {
+              addPopup(a.x, a.y - 95, '⚖️ SÓNG ÂM TI!', '#c084fc');
+            }
+            soundEffect('alert');
+            for (const f of [...world.fishes]) {
+              if (!world.fishes.includes(f) || f.onDryRock) continue;
+              const d = Math.hypot(f.x - a.x, f.y - a.y);
+              if (d < 290) {
+                damageFishFromEvent(f, Math.max(14, f.maxHp * 0.20) * enrageMul, {
+                  caveMult: 0.2,
+                  flash: 0.4,
+                  cause: 'Bị sóng âm ti của Phán Quan',
+                  killPopup: '⚖️ ÂM KHÍ!',
+                });
+              }
+            }
+          } else if (a.subKind === 'naga') {
+            // Venom Mist + Serpent Constriction!
+            world.shockwaves.push({ x: a.x, y: a.y, r: 24, maxR: 360, life: 0.75, maxLife: 0.75, color: '#34d399' });
+            world.nh3 = Math.min(100, world.nh3 + 4.0);
+            addPopup(a.x, a.y - 95, '🐍 NỌC ĐỘC NAGA & SIẾT CUỘN!', '#6ee7b7');
+            soundEffect('poison', a.x, a.y);
+            for (const f of [...world.fishes]) {
+              if (!world.fishes.includes(f) || f.onDryRock) continue;
+              const d = Math.hypot(f.x - a.x, f.y - a.y);
+              if (d < 360) {
+                if (!f.hiddenInCave && f.intent !== 'shell') f.venomTimer = Math.max(f.venomTimer || 0, 6.5);
+                const dmg = Math.max(17, f.maxHp * (d < 160 ? 0.28 : 0.18)) * enrageMul;
+                damageFishFromEvent(f, dmg, {
+                  caveMult: 0.2,
+                  flash: 0.45,
+                  cause: 'Bị Thần Rắn Naga siết độc',
+                  killPopup: '🐍 TRÚNG NỌC NAGA!',
+                });
+              }
+            }
+          } else if (a.subKind === 'witch') {
+            // Soul-Drain Curse: damages exposed fish & heals the Witch!
+            world.shockwaves.push({ x: a.x, y: a.y, r: 24, maxR: 380, life: 0.75, maxLife: 0.75, color: '#a855f7' });
+            world.nh3 = Math.min(100, world.nh3 + 3.0);
+            addPopup(a.x, a.y - 95, '🧙 LỜI NGUYỀN HÚT HỒN!', '#d8b4fe');
+            soundEffect('alert');
+            let drained = 0;
+            for (const f of [...world.fishes]) {
+              if (!world.fishes.includes(f) || f.onDryRock) continue;
+              const d = Math.hypot(f.x - a.x, f.y - a.y);
+              if (d < 380) {
+                const hit = damageFishFromEvent(f, Math.max(13, f.maxHp * 0.20) * enrageMul, {
+                  caveMult: 0.2,
+                  blind: 3.0,
+                  flash: 0.45,
+                  cause: 'Bị Phù Thủy hút cạn sinh lực',
+                  killPopup: '🧙 HÚT HỒN!',
+                });
+                if (hit > 0 && !f.hiddenInCave) drained += Math.round(a.maxHp * 0.028);
+              }
+            }
+            if (drained > 0) {
+              a.hp = Math.min(a.maxHp, a.hp + Math.min(Math.round(a.maxHp * 0.12), drained));
+              addPopup(a.x, a.y - 60, `🧙 HỒI +${Math.min(Math.round(a.maxHp * 0.12), drained)} HP`, '#c084fc');
+            }
+          } else if (a.subKind === 'dragon_rider') {
+            // Hellfire Meteor Rain: 3 fireballs across the tank!
+            world.temp = Math.min(38, world.temp + 2.2);
+            world.o2 = Math.max(10, world.o2 - 5);
+            addPopup(a.x, a.y - 95, '🔥 MƯA CẦU LỬA HẮC LONG!', '#fdba74');
+            soundEffect('volcano', a.x, a.y);
+            for (let m = 0; m < 3; m++) {
+              const fx = clamp(a.x + (m - 1) * 260 + (Math.random() - 0.5) * 90, 140, world.w - 140);
+              const fy = WATER_TOP + 220 + Math.random() * (floorY - WATER_TOP - 320);
+              world.shockwaves.push({ x: fx, y: fy, r: 16, maxR: 210, life: 0.65, maxLife: 0.65, color: '#fb923c' });
+              for (const f of [...world.fishes]) {
+                if (!world.fishes.includes(f) || f.onDryRock) continue;
+                const dM = Math.hypot(f.x - fx, f.y - fy);
+                if (dM < 195) {
+                  damageFishFromEvent(f, Math.max(18, f.maxHp * 0.27) * (1 - dM / 250) * enrageMul, {
+                    caveMult: 0.18,
+                    flash: 0.45,
+                    cause: 'Bị cầu lửa Kỵ Sĩ Hắc Long thiêu đốt',
+                    killPopup: '🔥 CẦU LỬA THIÊU!',
+                  });
                 }
               }
             }
@@ -1171,7 +1502,10 @@ function updateEvents(dt) {
           world.biteEffects.push({ x: a.x + (f.x - a.x) * 0.45, y: a.y + (f.y - a.y) * 0.45, ang: Math.atan2(dyF, dxF), scale: 0.9, life: 0.28, maxLife: 0.28, isKill: false });
           if (Math.random() < 0.35) addPopup(a.x + (Math.random() - 0.5) * 90, a.y - 45, `-${Math.round(dmg)}`, '#fde047');
           if (Math.random() < 0.3) soundEffect('bite', a.x, a.y);
-          if (applyRaidHitToActor(a, dmg, credit, f)) return;
+          if (applyRaidHitToActor(a, dmg, credit, f)) {
+            if (!eventState.active) return;
+            break;
+          }
         }
       }
     } else if (a.kind === 'dragon' || a.kind === 'golden_dragon' || a.kind === 'vampire') {
@@ -1301,6 +1635,26 @@ function updateEvents(dt) {
           else world.pellets.push({ x: wx, y: wy, vy: 16 + Math.random() * 20, type: wt, onFloor: false, age: 0 });
         }
         world.particles.push({ x: a.x - dir * 80, y: a.y + 10, vx: -dir * 30, vy: -20, life: 0.7, r: 5, kind: 'scale' });
+      }
+    } else if (a.kind === 'whirlpool_dragon' && eventState.whirlpool) {
+      const wp = eventState.whirlpool;
+      a.phase += dt * 2.4;
+      const nx = wp.x + Math.cos(a.phase) * 95;
+      const ny = wp.y - 125 + Math.sin(a.phase * 1.5) * 35;
+      a.facing = nx >= a.x ? 1 : -1;
+      a.x = nx; a.y = ny;
+      a.skillCd -= dt;
+      if (a.skillCd <= 0) {
+        a.skillCd = 3.2;
+        playActorAnim(a, a.sp.hasExt ? 'ext' : 'eat', false);
+        addPopup(a.x, a.y - 60, '🌀 RỒNG CUỐN BÃO XOÁY!', '#67e8f9');
+      }
+    } else if (a.kind === 'volcano_vent') {
+      a.y = floorY - 48;
+      a.skillCd -= dt;
+      if (a.skillCd <= 0) {
+        a.skillCd = 2.6 + Math.random() * 1.4;
+        playActorAnim(a, 'eat', false);
       }
     }
 
@@ -1457,16 +1811,22 @@ function renderEventsBack(ctx) {
     }
     ctx.restore();
   } else if (isRaidEvent(key)) {
-    ctx.fillStyle = key === 'treasure_mimic' ? 'rgba(28, 20, 6, 0.22)' : 'rgba(22, 6, 18, 0.34)';
+    const isToxic = key === 'mushroom_plague' || key === 'boss_naga';
+    const isMystic = key === 'boss_judge' || key === 'boss_witch';
+    ctx.fillStyle = key === 'treasure_mimic' ? 'rgba(28, 20, 6, 0.22)' : (isToxic ? 'rgba(8, 28, 16, 0.32)' : (isMystic ? 'rgba(20, 8, 34, 0.36)' : 'rgba(22, 6, 18, 0.34)'));
     ctx.fillRect(0, 0, w, h);
-    const b = eventState.actors[0];
-    if (b) {
-      const col = key === 'treasure_mimic' ? 'rgba(251, 191, 36, 0.38)' : (key === 'boss_shark' ? 'rgba(56, 189, 248, 0.36)' : 'rgba(244, 63, 94, 0.36)');
-      const bgGlow = ctx.createRadialGradient(b.x, b.y, 20, b.x, b.y, 280);
+    for (const b of eventState.actors) {
+      if (!b || b.hp <= 0) continue;
+      const col = key === 'treasure_mimic' ? 'rgba(251, 191, 36, 0.38)'
+        : (key === 'boss_shark' ? 'rgba(56, 189, 248, 0.36)'
+        : (isToxic ? 'rgba(74, 222, 128, 0.34)'
+        : (isMystic ? 'rgba(192, 132, 252, 0.36)'
+        : (key === 'boss_dragon_rider' ? 'rgba(251, 146, 60, 0.38)' : 'rgba(244, 63, 94, 0.36)'))));
+      const bgGlow = ctx.createRadialGradient(b.x, b.y, 18, b.x, b.y, 260);
       bgGlow.addColorStop(0, col);
       bgGlow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = bgGlow;
-      ctx.beginPath(); ctx.arc(b.x, b.y, 280, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, 260, 0, Math.PI * 2); ctx.fill();
     }
   }
 }
@@ -1542,9 +1902,9 @@ function renderEventsFront(ctx) {
     } else if (pt.kind === 'blood') {
       ctx.fillStyle = 'rgba(248, 113, 113, 0.62)';
       ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
-    } else if (pt.kind === 'glow') {
+    } else if (pt.kind === 'glow' || pt.kind === 'spore') {
       const tw = 0.45 + 0.55 * Math.sin(eventState.elapsed * 3.5 + pt.p);
-      ctx.fillStyle = `hsla(${pt.hue}, 95%, 72%, ${tw.toFixed(2)})`;
+      ctx.fillStyle = `hsla(${pt.hue || 105}, 95%, ${pt.kind === 'spore' ? '64%' : '72%'}, ${tw.toFixed(2)})`;
       ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * (0.8 + tw * 0.5), 0, Math.PI * 2); ctx.fill();
     } else if (pt.kind === 'vortex' && eventState.whirlpool) {
       const wp = eventState.whirlpool;
@@ -1597,55 +1957,82 @@ function renderEventsFront(ctx) {
       ctx.restore();
     }
   }
-  if (isRaidEvent(key) && eventState.actors[0]) {
-    const b = eventState.actors[0];
-    if (b.enraged) {
-      ctx.save();
-      ctx.strokeStyle = `rgba(239, 68, 68, ${(0.35 + 0.25 * Math.sin(eventState.elapsed * 9)).toFixed(2)})`;
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(b.x, b.y, 125 + Math.sin(eventState.elapsed * 8) * 10, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    }
-    if (b.subKind === 'shark' && b.chargeWindup > 0) {
-      const target = world.fishes.find(f => f.uid === b.lockTargetUid) || null;
-      if (target) {
-        ctx.save();
-        ctx.setLineDash([10, 8]);
-        ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(target.x, target.y); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.beginPath(); ctx.arc(target.x, target.y, 28, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
-      }
-    }
-    const bw = 266, bh = 16;
-    const bx = b.x - bw / 2, by = b.y - (b.kind === 'mimic' ? 132 : 172);
-    const ratio = clamp(b.hp / Math.max(1, b.maxHp), 0, 1);
+  if (isRaidEvent(key) && eventState.actors.length) {
+    const iconMap = {
+      boss_kraken: '🐙', boss_angler: '🏮', boss_shark: '🦈',
+      boss_judge: '⚖️', boss_naga: '🐍', boss_witch: '🧙',
+      boss_dragon_rider: '🔥', mushroom_plague: '🍄'
+    };
     const secLeft = Math.max(0, Math.ceil(eventState.timer));
     const urgent = secLeft <= 10;
-    const icon = key === 'boss_kraken' ? '🐙' : (key === 'boss_angler' ? '🏮' : (key === 'boss_shark' ? '🦈' : (b.chestPhase === 'mimic' ? '😈' : '📦')));
-    ctx.save();
-    ctx.fillStyle = urgent ? 'rgba(48, 10, 18, 0.92)' : 'rgba(8, 12, 24, 0.88)';
-    ctx.strokeStyle = b.enraged || urgent ? '#ef4444' : '#fbbf24';
-    ctx.lineWidth = b.enraged || urgent ? 2.5 : 2;
-    ctx.beginPath();
-    ctx.roundRect(bx - 6, by - 28, bw + 12, bh + 34, 10);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = b.enraged ? '#fca5a5' : '#fde047';
-    ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    const tag = b.enraged ? '💢 ' : '';
-    const casTag = eventState.casualties > 0 ? ` · 💀${eventState.casualties}` : '';
-    ctx.fillText(`${tag}${icon} ${b.name.toUpperCase()} · ${Math.ceil(b.hp)}/${b.maxHp} · ⏳${secLeft}s${casTag}`, b.x, by - 10);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(bx, by, bw, bh);
-    const hpG = ctx.createLinearGradient(bx, by, bx + bw, by);
-    hpG.addColorStop(0, key === 'treasure_mimic' && b.chestPhase !== 'mimic' ? '#f59e0b' : '#e11d48');
-    hpG.addColorStop(1, b.enraged ? '#ef4444' : (key === 'treasure_mimic' && b.chestPhase !== 'mimic' ? '#fde047' : '#f97316'));
-    ctx.fillStyle = hpG;
-    ctx.fillRect(bx, by, bw * ratio, bh);
-    ctx.restore();
+    for (const b of eventState.actors) {
+      if (!b || b.hp <= 0) continue;
+      if (b.enraged) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(239, 68, 68, ${(0.35 + 0.25 * Math.sin(eventState.elapsed * 9)).toFixed(2)})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(b.x, b.y, 125 + Math.sin(eventState.elapsed * 8) * 10, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      if (b.subKind === 'shark' && b.chargeWindup > 0) {
+        const target = world.fishes.find(f => f.uid === b.lockTargetUid) || null;
+        if (target) {
+          ctx.save();
+          ctx.setLineDash([10, 8]);
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(target.x, target.y); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath(); ctx.arc(target.x, target.y, 28, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+      }
+      if (b.subKind === 'judge' && b.judgeTargetUid) {
+        const target = world.fishes.find(f => f.uid === b.judgeTargetUid) || null;
+        if (target) {
+          ctx.save();
+          ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.88)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(target.x, target.y); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(target.x, target.y, 32 + Math.sin(eventState.elapsed * 12) * 4, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = 'bold 13px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`⚖️ TRẢM ${Math.max(0, b.judgeTimer).toFixed(1)}s`, target.x, target.y - 38);
+          ctx.restore();
+        }
+      }
+      const isMush = b.kind === 'mushroom';
+      const bw = isMush ? 190 : 266, bh = isMush ? 13 : 16;
+      const bx = b.x - bw / 2, by = b.y - (b.kind === 'mimic' || isMush ? 132 : 172);
+      const ratio = clamp(b.hp / Math.max(1, b.maxHp), 0, 1);
+      const icon = key === 'treasure_mimic' ? (b.chestPhase === 'mimic' ? '😈' : '📦') : (iconMap[key] || '👹');
+      ctx.save();
+      ctx.fillStyle = urgent ? 'rgba(48, 10, 18, 0.92)' : 'rgba(8, 12, 24, 0.88)';
+      ctx.strokeStyle = b.enraged || urgent ? '#ef4444' : (isMush ? '#a3e635' : '#fbbf24');
+      ctx.lineWidth = b.enraged || urgent ? 2.5 : 2;
+      ctx.beginPath();
+      ctx.roundRect(bx - 6, by - 28, bw + 12, bh + 34, 10);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = b.enraged ? '#fca5a5' : (isMush ? '#bef264' : '#fde047');
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      const tag = b.enraged ? '💢 ' : '';
+      const casTag = !isMush && eventState.casualties > 0 ? ` · 💀${eventState.casualties}` : '';
+      ctx.fillText(`${tag}${icon} ${b.name.toUpperCase()} · ${Math.ceil(b.hp)}/${b.maxHp} · ⏳${secLeft}s${casTag}`, b.x, by - 10);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(bx, by, bw, bh);
+      const hpG = ctx.createLinearGradient(bx, by, bx + bw, by);
+      hpG.addColorStop(0, key === 'treasure_mimic' && b.chestPhase !== 'mimic' ? '#f59e0b' : (isMush ? '#65a30d' : '#e11d48'));
+      hpG.addColorStop(1, b.enraged ? '#ef4444' : (key === 'treasure_mimic' && b.chestPhase !== 'mimic' ? '#fde047' : (isMush ? '#a3e635' : '#f97316')));
+      ctx.fillStyle = hpG;
+      ctx.fillRect(bx, by, bw * ratio, bh);
+      ctx.restore();
+    }
   }
 
   // 5. Screen flash

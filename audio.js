@@ -4,7 +4,7 @@
 const FishAudio=(()=>{
   const mapKeys={'601051':'amb_cave','601120':'amb_falls','201014':'amb_kelp','601001':'amb_marsh'};
   const bgmKeys={'601051':'bgm_cave','601120':'bgm_falls','201014':'bgm_kelp','601001':'bgm_marsh'};
-  const bossEvents=new Set(['boss_kraken','boss_angler','boss_shark','treasure_mimic','blood_moon','lightning_storm','deep_freeze','volcano_eruption','whirlpool']);
+  const bossEvents=new Set(['boss_kraken','boss_angler','boss_shark','boss_judge','boss_naga','boss_witch','boss_dragon_rider','mushroom_plague','treasure_mimic','blood_moon','lightning_storm','deep_freeze','volcano_eruption','whirlpool']);
   const calmEvents=new Set(['siren_song','golden_rush','biolum_night','whale_fall']);
   const defs={
     bite:[.28,.13], kill:[.38,.32], nip:[.16,.18], dash:[.22,.35], flee:[.14,.60],

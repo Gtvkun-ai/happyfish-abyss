@@ -1382,6 +1382,16 @@ window.onLiveWorldEvent = (key, def, caller) => {
     LiveVoice.speak(`Tắt đèn rồi cả nhà ơi! ${spCaller}Boss Cá Đèn Lồng Vực Sâu đã xuất hiện trong bóng đêm! Mau thả tim bắn hạ nó đi!`, 4, true);
   } else if (key === 'boss_shark') {
     LiveVoice.speak(`Khẩn cấp! ${spCaller}Boss Cá Mập Hổ Vực Sâu đang lao xé nước cực nhanh! Toàn bể hợp lực cản đầu và thả tim ngay!`, 4, true);
+  } else if (key === 'boss_judge') {
+    LiveVoice.speak(`Án tử giáng xuống! ${spCaller}Phán Quan Âm Ti vừa mở Sổ Sinh Tử! Cá bị điểm danh phải chạy vô hang gấp hoặc thả tim ngắt chiêu ngay!`, 4, true);
+  } else if (key === 'boss_naga') {
+    LiveVoice.speak(`Khẩn cấp! ${spCaller}Thần Rắn Naga đang phun sương nọc độc khắp bể! Cá Bác Sĩ và cả nhà mau hợp lực tiêu diệt ngay!`, 4, true);
+  } else if (key === 'boss_witch') {
+    LiveVoice.speak(`Nguy rồi! ${spCaller}Phù Thủy Bóng Đêm đang gieo lời nguyền hút máu toàn bể! Dồn sát thương hạ gấp không nó hồi đầy máu mất!`, 4, true);
+  } else if (key === 'boss_dragon_rider') {
+    LiveVoice.speak(`Báo động lửa! ${spCaller}Kỵ Sĩ Hắc Long đang rải mưa cầu lửa đốt nóng đại dương!`, 4, true);
+  } else if (key === 'mushroom_plague') {
+    LiveVoice.speak(`Dịch nấm bùng phát! ${spCaller}Ba cụm Nấm Độc Bào Tử trồi lên từ đáy cát phát tán độc tố! Mau gặm và bắn tim dọn sạch cả ba cụm!`, 4, true);
   } else if (key === 'treasure_mimic') {
     LiveVoice.speak(`Rương Kho Báu Hoàng Kim vừa trồi lên đáy biển! Cả nhà mau thả tim đập rương xem là kho báu thật hay quái rương Mimic nhé!`, 4, true);
   } else if (key === 'blood_moon') {

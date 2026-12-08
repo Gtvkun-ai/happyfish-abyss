@@ -456,6 +456,7 @@
   }
 
 </style>
+<link rel="stylesheet" href="abyssdex.css">
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
@@ -505,6 +506,7 @@
       </div>
       <div class="view-tools">
         <button id="btnDock" onclick="toggleDock()" aria-expanded="true">Thả cá ▾</button>
+        <button id="btnAbyssDex" onclick="openAbyssDex()" title="Sổ nghiên cứu sinh vật">📖 Dex 0/26</button>
         <button id="btnZen" onclick="toggleZen()" aria-pressed="false">Ngắm bể</button>
         <button id="btnFullscreen" onclick="toggleMobileFullscreen()" title="Toàn màn hình & xoay ngang">⛶</button>
         <button id="btnLive" onclick="toggleLiveMode(true)" title="Chế độ xem toàn màn hình TikTok LIVE (phím L thoát, phím H mở bảng Host ẩn)">📡 Live</button>
@@ -707,6 +709,14 @@
   </div>
 </div>
 
+<dialog id="abyssDex" aria-labelledby="dexTitle">
+  <div class="dex-shell">
+    <header class="dex-head"><div><div class="dex-kicker">HappyFish Abyss · Field research</div><h2 id="dexTitle">AbyssDex</h2><small>Bách khoa sinh vật sống</small></div><button class="dex-close" type="button" onclick="closeAbyssDex()" aria-label="Đóng sổ">×</button></header>
+    <div class="dex-progress" id="dexProgress"></div>
+    <div class="dex-layout"><aside class="dex-catalog"><div class="dex-filters"><input id="dexSearch" placeholder="Tìm tên / số hồ sơ" aria-label="Tìm loài"><select id="dexGroup" aria-label="Nhóm loài"><option value="all">Mọi nhóm</option><option value="predator">Săn mồi</option><option value="fighter">Chiến binh</option><option value="prey">Cá đàn</option><option value="bottom">Tầng đáy</option><option value="support">Dọn bể</option></select><select id="dexFilter" aria-label="Tiến trình"><option value="all">Tất cả</option><option value="seen">Đã gặp</option><option value="unknown">Chưa gặp</option><option value="complete">Đủ tập tính</option></select></div><div id="dexList"></div></aside><main id="dexDetail"></main></div>
+    <footer class="dex-footer"><small id="dexStorage"></small><button type="button" id="dexExport">Xuất sổ</button><button type="button" id="dexImport">Nhập sổ</button><input id="dexFile" type="file" accept=".json,application/json" hidden style="display:none"></footer>
+  </div>
+</dialog>
 <script src="vendor/spine-webgl.js"></script>
 <script src="fishes_bundle.js"></script>
 <script src="event_bundle.js"></script>
@@ -723,6 +733,8 @@
 <script src="audio_bundle.js"></script>
 <script src="audio.js"></script>
 <script src="live.js"></script>
+<script src="abyssdex_data.js"></script>
+<script src="abyssdex.js"></script>
 
 </body>
 </html>

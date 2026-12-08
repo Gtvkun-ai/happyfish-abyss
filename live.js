@@ -316,7 +316,7 @@ function spawnViewerFish(groupKey, owner, opts = {}) {
   const x = clamp(opts.x ?? (world.cam.x + (Math.random() - 0.5) * spanX), 130, world.w - 130);
   const y = opts.y; // let spawnFish choose proper depth layer (crawlers on floor, surface on top, etc.)
   const growth = opts.growth ?? (opts.isBoss || fallen?.isBoss ? 1.15 : 0.96);
-  const fish = spawnFish(spId, x, y, growth, false);
+  const fish = spawnFish(spId, x, y, growth, false, null, null, !!(opts.isBoss || fallen?.isBoss));
   if (!fish) return null;
 
   fish.ownerName = owner;

@@ -41,3 +41,6 @@ Testing: JS syntax passed. Browser logic was exercised with the real bundled Spi
 - `render.js`: two depth layers of drifting plankton, soft projected seabed shadows, egg development and small hatch ripple. Water effects are optional; plankton is cosmetic and its speed is capped at 1.5x. The simulation freezes at pause.
 - The **Công cụ** menu contains maintenance, temperature, maps, presets, audio and debugging. **Thả cá** collapses the dock, **Ngắm bể** hides surrounding UI and fish intent/HP indicators while preserving camera movement; Esc exits. AI intent overlays start off and can be re-enabled in the menu.
 - Tested by injecting the exact game scripts into Chromium with the real Spine data and a mocked WebGL renderer: 26 species loaded, natural breeding created an egg, egg hatched into F1, juvenile selected its mother, map change relocated eggs, clearing removed eggs, plankton moved, UI toggles passed, and a short 5x simulation produced no JavaScript errors. Browser policy blocks file URLs and WebGL in this environment, so local double-click/GPU rendering remains unverified. The source remains classic offline scripts and local assets.
+
+## AbyssDex / Field Research Update
+Mở `game.html`, bấm nút `📖 Dex` hoặc nút hồ sơ trong Inspector. Xem `README_ABYSSDEX.md` để biết cách dùng và kiểm thử.

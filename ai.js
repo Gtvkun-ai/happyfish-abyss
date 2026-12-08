@@ -397,7 +397,7 @@
         const needAir = (f.onDryRock?world.o2:env.o2) < 36 || f.panicTimer > 0 || f.hp < f.maxHp * 0.45;
         if(rock && needAir && !f.onDryRock) airTarget=nearestFree(rock.x,rock.y+rock.h*.95+fishRadius(f)+5,fishRadius(f));
         if (rock && airTarget && !f.onDryRock && dist(f.x,f.y,airTarget.x,airTarget.y)<30) {
-          f.onDryRock = true;
+          f.onDryRock = true;window.dexEvent?.(f,'dry');
           addPopup(f.x, f.y - 20, '💨 Nhảy lên bờ!', '#38bdf8');
         } else if (f.onDryRock && !needAir && world.o2 > 48 && Math.random() < dt * 0.25) {
           f.onDryRock = false;relocateFish(f);
@@ -427,7 +427,7 @@
       if (hasTrait(f, 'spawningFrenzy') && !f.postSpawn && f.growth >= 0.90 && f.age >= 45) {
         f.frenzyTimer += dt;
         if (!f.isFrenzy && f.frenzyTimer > 54 && f.hunger > 55) {
-          f.isFrenzy = true;
+          f.isFrenzy = true;window.dexEvent?.(f,'frenzy');
           f.frenzyTimer = 0;
           addPopup(f.x, f.y - 26, '🔥 Mùa hồi sinh sản!', '#fb7185');
         } else if (f.isFrenzy) {
@@ -442,7 +442,7 @@
             for (const par of [f, mate]) {
               par.isFrenzy = false;
               par.frenzyTimer = 0;
-              par.postSpawn = true;
+              par.postSpawn = true;window.dexEvent?.(par,'postSpawn');
               par.hp = Math.min(par.hp, par.maxHp * 0.45);
               par.stamina = 0;
               par.hunger = Math.min(par.hunger, 18);
@@ -493,7 +493,7 @@
         if (prevThreat) threat = prevThreat;
         else f.fleeUntil = 0;
       }
-      if(threat && hasTrait(f,'alarmLeader')) for(const ally of others) if(ally.p.group==='prey' && dTo(ally)<220) ally.memory.alarm={uid:threat.uid,until:world.timeSec+2.4};
+      if(threat && hasTrait(f,'alarmLeader')) for(const ally of others) if(ally.p.group==='prey' && dTo(ally)<220){ally.memory.alarm={uid:threat.uid,until:world.timeSec+2.4};if(!f.dexObserved?.has('alarm'))window.dexEvent?.(f,'alarm');}
       const poisonThreat=closest(others.filter(o=>knowsPoison(f,o) && dTo(o)<110),dTo);
       // Lazy & 0.65s-cached shelter lookup (saves ~35 O(N^2) scans/frame on calm fish!)
       const getRefuge = () => {
@@ -691,7 +691,7 @@
         if(dTo(target)<(size+fishSize(target))*.32+18 && f.biteCd<=0){
           f.biteCd=1.1;playEat(f);soundEffect('heal',target.x,target.y);
           if(speciesEnabled())speciesState(f).client=target.uid;
-          const curedIch=target.ichTimer>0;
+          const curedIch=target.ichTimer>0;window.dexEvent?.(f,'heal');if(curedIch)window.dexEvent?.(f,'cure');
           if(curedIch)target.ichTimer=0;
           if(target.venomTimer>0)target.venomTimer*=.4;
           target.hp=Math.min(target.maxHp,target.hp+20);
@@ -788,7 +788,7 @@
           if(mode==='bodyguard'){ dmg*=1.22; if(oldIntent!=='bodyguard') addPopup(f.x,f.y-28,`🛡️ Bảo kê ${f.ownerName}!`,'#38bdf8'); }
           if(mode==='duel') dmg*=0.85;
           if(target.inBaitBall) dmg*=0.75; // Bait Ball synchronized evasion reduces incoming damage 25%!
-          if(hasTrait(target,'armored'))dmg*=.5;
+          if(hasTrait(target,'armored')){dmg*=.5;window.dexEvent?.(target,'armor');}
           if(target.intent==='shell'&&speciesEnabled())dmg*=.55;
           if(mode==='duel' && window.handleDuelHit?.(f, target, dmg)){
             target.hitFlash=.28; spawnBiteVfx(f,target,dmg,false,false);
@@ -797,11 +797,11 @@
             target.vx += rx * 160; target.vy += ry * 110;
             f.vx -= rx * 120; f.vy -= ry * 85;
           } else {
-            target.hp-=dmg;rememberSpeciesPlace(target,'danger',target.x,target.y,1.5);rememberSpeciesPlace(f,'food',target.x,target.y,.8);target.hitFlash=.28;target.panicTimer=1.5;
+            target.hp-=dmg;window.dexEvent?.(f,nip?'nip':'strike');rememberSpeciesPlace(target,'danger',target.x,target.y,1.5);rememberSpeciesPlace(f,'food',target.x,target.y,.8);target.hitFlash=.28;target.panicTimer=1.5;
             if(bloodMoon && dmg>0){ const ls=dmg*0.40; f.hp=Math.min(f.maxHp,f.hp+ls); if(ls>=3) addPopup(f.x,f.y-26,`🩸+${Math.round(ls)}`,'#fb7185'); }
             target.memory.alarm={uid:f.uid,until:world.timeSec+2};
             const dead=target.hp<=0;spawnBiteVfx(f,target,dmg,dead,nip);addPopup(target.x,target.y-22,`-${Math.round(dmg)}`,dead?'#ff4d6d':'#fde047');
-            if(hasTrait(target,'venomThorns')){soundEffect('poison',f.x,f.y);f.venomTimer=4.5;f.memory.poison.set(target.id,world.timeSec+45);f.huntTarget=null;addPopup(f.x,f.y-26,'☠️ Nhớ loài độc 45s','#bef264');}
+            if(hasTrait(target,'venomThorns')){window.dexEvent?.(target,'venom');soundEffect('poison',f.x,f.y);f.venomTimer=4.5;f.memory.poison.set(target.id,world.timeSec+45);f.huntTarget=null;addPopup(f.x,f.y-26,'☠️ Nhớ loài độc 45s','#bef264');}
             if(dead){f.hunger=Math.min(100,f.hunger+(nip?5:44));growFish(f,.06);f.hp=Math.min(f.maxHp,f.hp+Math.min(28,f.maxHp*.18));killFish(target,'bị ăn thịt',f);}
             else f.hunger=Math.min(100,f.hunger+(nip?2:5));
           }
@@ -809,14 +809,14 @@
       }else if(mode==='graze' && target){
         f.tx=target.x;f.ty=target.y-kelpHeight(target)*.4;arrive=true;
         if(dist(f.x,f.y,f.tx,f.ty)<32 && lineClear(f.x,f.y,f.tx,f.ty,0) && f.biteCd<=0 && target.hp>4){
-          const eaten=Math.min(23,target.hp);rememberSpeciesPlace(f,'food',f.x,f.y);target.hp-=eaten;f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);grantFishExp(f,6);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
+          const eaten=Math.min(23,target.hp);window.dexEvent?.(f,'graze');rememberSpeciesPlace(f,'food',f.x,f.y);target.hp-=eaten;f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);grantFishExp(f,6);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
         }
       }else if(mode==='corpse' && target){
         f.tx=target.x;f.ty=target.y-6;arrive=true;
         if(dTo(target)<36 && lineClear(f.x,f.y,target.x,target.y,0) && f.biteCd<=0 && target.mass>0){
           const biteAmt=hasTrait(f,'sandSifter')?28:18;
           const eaten=Math.min(biteAmt,target.mass);
-          target.mass-=eaten;rememberSpeciesPlace(f,'food',f.x,f.y);f.biteCd=.7;playEat(f);soundEffect('scavenge',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+eaten*1.4);
+          target.mass-=eaten;window.dexEvent?.(f,'corpse');if(isNight)window.dexEvent?.(f,'night');rememberSpeciesPlace(f,'food',f.x,f.y);f.biteCd=.7;playEat(f);soundEffect('scavenge',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+eaten*1.4);
           grantFishExp(f, 12);
           world.nh3=Math.max(0,world.nh3-eaten*(hasTrait(f,'sandSifter')?.22:.15));
           addPopup(f.x,f.y-18,hasTrait(f,'sandSifter')?'🦀 Dọn cát':'♻️ Dọn xác','#38bdf8');
@@ -825,7 +825,7 @@
         f.tx=target.x;f.ty=target.y+(mode==='steal'&&!target.onFloor?12:0);arrive=true;
         if(mode==='steal' && f.stamina>14){spd*=1.85;staminaRate=-22;}
         const idx=world.pellets.indexOf(target);
-        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);rememberSpeciesPlace(f,'food',f.x,f.y);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);grantFishExp(f,target.type==='meat'?16:10);if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
+        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);rememberSpeciesPlace(f,'food',f.x,f.y);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);grantFishExp(f,target.type==='meat'?16:10);if(mode==='steal'){window.dexEvent?.(f,'steal');}if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
       }else{
         f.wanderTimer-=dt;
         if(f.wanderTimer<=0||dist(f.x,f.y,f.tx,f.ty)<34||oldIntent!=='wander'){
@@ -874,9 +874,9 @@
             }
           }
         }
-        if((hasTrait(f,'algaeCleaner')||hasTrait(f,'snailGrazer')||hasTrait(f,'sandSifter')) && f.hunger<72 && onCrawlerSurface(f,floorY))f.hunger=Math.min(100,f.hunger+3.2*dt);
+        if((hasTrait(f,'algaeCleaner')||hasTrait(f,'snailGrazer')||hasTrait(f,'sandSifter')) && f.hunger<72 && onCrawlerSurface(f,floorY)){f.hunger=Math.min(100,f.hunger+3.2*dt);if(!f.dexObserved?.has('bottomFeed'))window.dexEvent?.(f,'bottomFeed');}
         if((hasTrait(f,'shrimpCleaner')||hasTrait(f,'algaeEater')||hasTrait(f,'planktonFeeder')||f.p.group==='prey') && f.hunger<78 && (f.hiddenInKelp||env.light>.45||world.disaster.active==='algalBloom')){
-          const microRate=(hasTrait(f,'planktonFeeder')||hasTrait(f,'shrimpCleaner')||hasTrait(f,'algaeEater'))?2.6:1.35;
+          if(!f.dexObserved?.has('microFeed'))window.dexEvent?.(f,'microFeed');const microRate=(hasTrait(f,'planktonFeeder')||hasTrait(f,'shrimpCleaner')||hasTrait(f,'algaeEater'))?2.6:1.35;
           f.hunger=Math.min(100,f.hunger+microRate*dt*(ecologyState().enabled&&dailyFoodFish(f)?.48:1));
         }
         if(env.o2<28 && f.p.group!=='bottom' && !isCrawler(f))f.ty=WATER_TOP+22;
@@ -895,7 +895,7 @@
           // Only the dominant adult switches when no eligible opposite sex exists locally.
           const group=world.fishes.filter(o=>o.id===f.id&&o.growth>=.9&&!o.postSpawn);
           const dominant=group.reduce((a,b)=>fishSize(b)>fishSize(a)||(fishSize(b)===fishSize(a)&&b.uid<a.uid)?b:a,f);
-          if(!speciesEnabled()||(dominant===f&&!group.some(o=>o.gender!==f.gender)&&world.timeSec>=(f.genderFlipUntil||0))){f.gender=f.gender==='M'?'F':'M';f.genderFlipUntil=world.timeSec+120;mate=mates[0];addPopup(f.x,f.y-24,'⚧ Đổi giới!','#f472b6');}
+          if(!speciesEnabled()||(dominant===f&&!group.some(o=>o.gender!==f.gender)&&world.timeSec>=(f.genderFlipUntil||0))){f.gender=f.gender==='M'?'F':'M';window.dexEvent?.(f,'genderFlip');f.genderFlipUntil=world.timeSec+120;mate=mates[0];addPopup(f.x,f.y-24,'⚧ Đổi giới!','#f472b6');}
         }
         if(mate){
           const babyGrowth = predBreed ? .42 : .54;

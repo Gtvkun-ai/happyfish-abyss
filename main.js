@@ -542,7 +542,7 @@
     return `⚖️ Chuẩn loài (${aggr >= 0 ? '+' : ''}${aggr}%)`;
   }
 
-  function spawnFish(speciesId, x, y, growth = 1.0, logSpawn = false, parent = null, mate = null) {
+  function spawnFish(speciesId, x, y, growth = 1.0, logSpawn = false, parent = null, mate = null, skipDex = false) {
     const sp = SPECIES[speciesId];
     if (!sp) return null;
     if (world.fishes.length + world.eggs.length >= 65) {
@@ -643,6 +643,7 @@
     fish.state.apply(fish.skel);
     fish.skel.updateWorldTransform();
     world.fishes.push(fish);
+    if(!skipDex)window.dexEncounter?.(fish,parent,mate);
     if(!parent && logSpawn) soundEffect('spawn',fish.x,fish.y,fishSize(fish)/100);
     if(parent && genes.mutations.length) soundEffect('mutation',fish.x,fish.y);
     if (!world.lineages.has(fish.lineage)) world.lineages.set(fish.lineage, {name: fish.name, started: world.timeSec});
@@ -688,6 +689,7 @@
     const idx = world.fishes.indexOf(victim);
     if (idx < 0) return;
     world.fishes.splice(idx, 1);
+    window.dexDeath?.(victim);
     if (!world.fishes.some(o => o.lineage === victim.lineage) && !world.eggs.some(e => e.parent.lineage === victim.lineage)) {
       const line = world.lineages.get(victim.lineage); if (line) line.ended = world.timeSec;
     }
@@ -844,6 +846,7 @@
       <div style="font-size:11px;color:#93c5fd">Thiên phú gen: Cỡ <b>${Math.round(f.genes.sizeGene*100)}%</b> · Tốc <b>${Math.round(f.genes.speedGene*100)}%</b> · Kháng <b>${Math.round(f.genes.immuneGene*100)}%</b></div>
       <div style="font-size:11px;color:#cbd5e1">Trạng thái: <b>${stateTags}</b> · Hạ: <b>${f.kills}</b> · Tuổi: <b>${Math.floor(f.age)}s</b></div>
       <div style="font-size:11px;color:#94a3b8">${f.p.summary}</div>
+      <button onclick="openAbyssDex(${f.id},${f.uid})" style="margin-top:6px;width:100%">📖 AbyssDex · Hồ sơ cá thể</button>
     `;
   }
 
@@ -1241,6 +1244,7 @@
       if (uiTick > 0.25) { uiTick = 0; updateSidebarUI(); }
     }
 
+    window.dexFrame?.();
     window.updateLiveSystem?.(rawDt);
     updateCamera(rawDt);
     updatePlankton(Math.max(0,rawDt));

@@ -23,7 +23,7 @@ function layEgg(parent,mate,growth,limit=38){
     if(c)spot=nearestFree(c.x+(Math.random()-.5)*Math.min(50,c.r),c.y,8);
   }
   const egg={...spot,id:parent.id,parent:inherit(parent),mate:inherit(mate),motherUid:mother.uid,generation:Math.max(parent.generation,mate.generation)+1,growth,duration,progress:0,health:100,phase:Math.random()*6.28};
-  world.eggs.push(egg);soundEffect('egg',egg.x,egg.y);
+  world.eggs.push(egg);window.dexEgg?.(parent,mate);soundEffect('egg',egg.x,egg.y);
   return egg;
 }
 function updateNursery(dt){
@@ -40,6 +40,7 @@ function updateNursery(dt){
     world.eggs.splice(i,1); // release reservation before spawning
     const baby=spawnFish(e.id,e.x,e.y-12,e.growth,false,e.parent,e.mate);
     if(!baby)continue;
+    window.dexHatch?.(baby);
     const mother=world.fishes.find(f=>f.uid===e.motherUid);
     // Stylized nursery behavior for schooling/fighter fish, not for predators, crawlers or salmon.
     if(mother && speciesNursery(baby)){

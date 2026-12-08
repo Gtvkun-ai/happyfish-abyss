@@ -60,7 +60,7 @@ const MAPS = {
 };
 
 const TERRAIN_IMAGES = {};
-for (const key of ['cave', 'ledge', 'kelp', 'bank']) {
+for (const key of ['cave', 'ledge', 'bank']) {
   const img = new Image();
   img.src = 'terrain/' + key + '.png';
   TERRAIN_IMAGES[key] = img;

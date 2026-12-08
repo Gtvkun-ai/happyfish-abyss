@@ -487,13 +487,7 @@ function drawTerrainSprite(ctx, o, alpha = 1) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(img, o.x, o.y, o.w, o.h); ctx.restore();
 }
 function drawKelp(ctx, k, alpha) {
-  if (window.Reef?.draw(ctx,k,alpha))return;
-  if (k.hp < 3) return;
-  const h = k.height * k.hp / 100, w = k.width * (.55 + .45 * k.hp / 100), img = TERRAIN_IMAGES.kelp;
-  if (!img.complete || !img.naturalWidth) return;
-  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(k.x, k.y);
-  ctx.transform(1, 0, Math.sin(world.timeSec * .8 + k.phase) * .065, 1, 0, 0);
-  ctx.drawImage(img, -w / 2, -h, w, h); ctx.restore();
+  window.Reef?.draw(ctx, k, alpha);
 }
 function renderTerrainBack() {
   for (const c of world.caves) {

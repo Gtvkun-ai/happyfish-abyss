@@ -958,24 +958,26 @@ function updateEvents(dt) {
   eventState.elapsed += dt;
   eventState.timer -= dt;
 
-  // Environmental impacts per event (genuinely lethal outside shelters)
+  // Environmental impacts per event (genuinely lethal outside shelters, counterable with Burst Sprint & Caves)
   if (key === 'deep_freeze') {
-    world.temp = Math.max(5, world.temp - 11.0 * dt);
+    world.temp = Math.max(5, world.temp - 6.5 * dt);
     for (const f of [...world.fishes]) {
       if (!world.fishes.includes(f) || hasTrait(f, 'coldLover')) continue;
-      f.vx *= Math.max(0.50, 1 - 1.35 * dt);
-      f.vy *= Math.max(0.50, 1 - 1.35 * dt);
+      if (!(f.burstTimer > 0 && f.stamina > 8)) {
+        f.vx *= Math.max(0.60, 1 - 0.95 * dt);
+        f.vy *= Math.max(0.60, 1 - 0.95 * dt);
+      }
       if (!f.hiddenInCave && !f.onDryRock) {
         if (f.y < WATER_TOP + 240) {
-          f.vy += 32 * dt;
-          damageFishFromEvent(f, Math.max(2.5, f.maxHp * 0.042) * dt, {
+          f.vy += 28 * dt;
+          damageFishFromEvent(f, Math.max(2.0, f.maxHp * 0.035) * dt, {
             caveMult: 0.15,
             flash: 0.14,
             cause: 'Chết cóng trên mặt băng',
             killPopup: '❄️ CHẾT CÓNG!',
           });
         } else if (world.temp < 14) {
-          damageFishFromEvent(f, Math.max(1.0, f.maxHp * 0.018) * dt, {
+          damageFishFromEvent(f, Math.max(0.6, f.maxHp * 0.009) * dt, {
             caveMult: 0.15,
             silentFlash: true,
             cause: 'Hạ thân nhiệt Kỷ Băng Hà',
@@ -985,9 +987,9 @@ function updateEvents(dt) {
       }
     }
   } else if (key === 'volcano_eruption') {
-    world.temp = Math.min(38, world.temp + 9.0 * dt);
-    world.o2 = Math.max(12, world.o2 - 2.6 * dt);
-    world.nh3 = Math.min(100, world.nh3 + 0.9 * dt);
+    world.temp = Math.min(38, world.temp + 7.0 * dt);
+    world.o2 = Math.max(12, world.o2 - 2.0 * dt);
+    world.nh3 = Math.min(100, world.nh3 + 0.7 * dt);
     for (const v of eventState.vents) {
       for (const f of [...world.fishes]) {
         if (!world.fishes.includes(f)) continue;
@@ -997,7 +999,7 @@ function updateEvents(dt) {
           f.vy -= 210 * strength * dt;
           f.vx += (f.x >= v.x ? 1 : -1) * 115 * strength * dt;
           if (f.y > floorY - 430) {
-            damageFishFromEvent(f, Math.max(4.5, f.maxHp * 0.068) * strength * dt, {
+            damageFishFromEvent(f, Math.max(3.0, f.maxHp * 0.05) * strength * dt, {
               caveMult: 0.15,
               flash: 0.18,
               cause: 'Bị mạch núi lửa thiêu chín',
@@ -1528,17 +1530,17 @@ function updateEvents(dt) {
       if (a.skillCd <= 0) {
         playActorAnim(a, a.sp.hasExt ? 'ext' : 'eat', false);
         if (key === 'lightning_storm') {
-          a.skillCd = 1.9 + Math.random() * 0.9;
+          a.skillCd = 2.6 + Math.random() * 0.8;
           spawnLightningBolt(clamp(a.x + (Math.random() - 0.5) * 280, 120, world.w - 120), floorY);
-          if (Math.random() < 0.58) spawnLightningBolt(clamp(world.cam.x + (Math.random() - 0.5) * 720, 120, world.w - 120), floorY);
+          if (Math.random() < 0.38) spawnLightningBolt(clamp(world.cam.x + (Math.random() - 0.5) * 720, 120, world.w - 120), floorY);
         } else if (key === 'deep_freeze') {
-          a.skillCd = 3.6;
+          a.skillCd = 5.0;
           world.shockwaves.push({ x: a.x, y: a.y, r: 18, maxR: 320, life: 0.8, maxLife: 0.8, color: '#7dd3fc' });
           addPopup(a.x, a.y - 65, '❄️ HÀN KHÍ XUYÊN XƯƠNG!', '#bae6fd');
           for (const f of [...world.fishes]) {
             if (!world.fishes.includes(f) || hasTrait(f, 'coldLover')) continue;
             if (Math.hypot(f.x - a.x, f.y - a.y) < 320) {
-              damageFishFromEvent(f, Math.max(12, f.maxHp * 0.16), {
+              damageFishFromEvent(f, Math.max(7, f.maxHp * 0.11), {
                 caveMult: 0.15,
                 flash: 0.35,
                 cause: 'Bị Rồng Băng thổi cóng chết',
@@ -1547,7 +1549,7 @@ function updateEvents(dt) {
             }
           }
         } else if (key === 'volcano_eruption') {
-          a.skillCd = 3.2;
+          a.skillCd = 4.5;
           const bx = clamp(a.x + (Math.random() - 0.5) * 300, 140, world.w - 140);
           const by = WATER_TOP + 220 + Math.random() * (floorY - WATER_TOP - 320);
           world.shockwaves.push({ x: bx, y: by, r: 18, maxR: 250, life: 0.75, maxLife: 0.75, color: '#fb923c' });
@@ -1558,7 +1560,7 @@ function updateEvents(dt) {
             if (!world.fishes.includes(f)) continue;
             const dB = Math.hypot(f.x - bx, f.y - by);
             if (dB < 230) {
-              damageFishFromEvent(f, Math.max(16, f.maxHp * 0.24) * (1 - dB / 270), {
+              damageFishFromEvent(f, Math.max(11, f.maxHp * 0.18) * (1 - dB / 270), {
                 caveMult: 0.15,
                 flash: 0.45,
                 cause: 'Trúng bom nham thạch núi lửa',

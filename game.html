@@ -165,8 +165,8 @@
   .sidebar-mobile-close { display: none; }
 
 </style>
-<link rel="stylesheet" href="aquarium-ui.css">
-<link rel="stylesheet" href="abyssdex.css">
+<link rel="stylesheet" href="aquarium-ui.css?v=20261208c">
+<link rel="stylesheet" href="abyssdex.css?v=20261208c">
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
@@ -197,7 +197,7 @@
       </div>
       <div class="meter"><span><b id="popVal">0</b> cá · <b id="eggCount">0</b> trứng</span></div>
     </div>
-    <div id="ecoBar" class="eco-bar" aria-label="Tài chính bể"><span class="hf-coin-pill"><img src="ui/hf/coin.png" alt=""><strong id="ecoCash">1.500 xu</strong></span><small title="Tải sinh học / Sức chứa">⚖ <span id="ecoLoad">0</span></small><button class="hf-nav-btn hf-sell-trigger" onclick="FishEconomy.openSell()"><img src="ui/hf/coins.png" alt="">Bán cá</button><button class="hf-nav-btn" onclick="document.getElementById('tideShop').showModal();Tides.reset()"><img src="ui/hf/icon_store.png" alt="">Tiệm Mira</button><button class="hf-nav-btn" onclick="document.getElementById('ecoMarket').showModal();FishMarket.resetUI()"><img src="ui/hf/icon_luckcat.png" alt="">Chợ hiếm</button><button class="hf-nav-btn tide-noir-btn" id="tideDebtBadge" onclick="document.getElementById('tideLoan').showModal();Tides.reset()"><img src="ui/hf/cash.png" alt="">Noir · vay vốn</button><button class="hf-nav-btn" onclick="document.getElementById('ecoPanel').showModal()"><img src="ui/hf/crown.png" alt="">Tài chính</button></div>
+    <div id="ecoBar" class="eco-bar" aria-label="Tài chính bể"><span class="hf-coin-pill"><img src="ui/hf/coin.png" alt=""><strong id="ecoCash">1.500 xu</strong></span><small title="Tải sinh học / Sức chứa">⚖ <span id="ecoLoad">0</span></small><button class="hf-nav-btn hf-sell-trigger" onclick="FishEconomy.openSell()"><img src="ui/hf/coins.png" alt="">Bán cá</button><button class="hf-nav-btn" onclick="document.getElementById('tideShop').showModal();Tides.reset()"><img src="ui/hf/icon_store.png" alt="">Tiệm Mira</button><button class="hf-nav-btn" onclick="document.getElementById('ecoMarket').showModal();FishMarket.resetUI()"><img src="ui/hf/icon_luckcat.png" alt="">Giá chợ</button><button class="hf-nav-btn tide-noir-btn" id="tideDebtBadge" onclick="document.getElementById('tideLoan').showModal();Tides.reset()"><img src="ui/hf/cash.png" alt="">Noir · vay vốn</button><button class="hf-nav-btn" onclick="document.getElementById('ecoPanel').showModal()"><img src="ui/hf/crown.png" alt="">Tài chính</button></div>
     <div class="controls">
       <button onclick="setSpeed(0)" id="spd0" title="Tạm dừng" aria-label="Tạm dừng"></button>
       <button onclick="setSpeed(1)" id="spd1" class="active">1x</button>
@@ -435,7 +435,7 @@
   </div>
 </div>
 
-<dialog id="ecoPanel" class="eco-panel hf-dialog" aria-labelledby="ecoTitle"><header><h2><img class="hf-title-ico" src="ui/hf/crown.png" alt=""><span id="ecoTitle">Tài chính · Living Tank</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="ecoStats"></p><p id="ecoBiome" class="lw-biome"></p><p>Mua bất kỳ loài nào trong chợ. Giá thay đổi mỗi ngày mô phỏng. Cá trưởng thành, cấp cao, gen hiếm và thế hệ sau bán được giá tốt hơn. Không có mở khóa.</p><p>Chi phí: cám 5 · thịt 12 · thay nước 25 · thuốc 35 · rong 65 · mưa bọ 20 · đổi map 100 · sục O₂ 8 xu/30s mô phỏng. Bể đầy tải thì không thể mua hoặc sinh thêm.</p><p>Boss đến theo đồng hồ, thắng nhận tiền, thua có thể mất cả đàn. Không bán cá giữa Raid. Tạm dừng để quản lý bể.</p><div class="eco-actions"><button class="hf-btn hf-btn-green" onclick="FishEconomy.openSell()">Bán cá trong bể</button><button class="hf-btn hf-btn-blue" onclick="FishEconomy.manualSave()">Lưu ngay</button><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.download()">Xuất bể JSON</button><button class="hf-btn" onclick="document.getElementById('ecoFile').click()">Nhập bể JSON</button><input id="ecoFile" type="file" accept=".json,application/json" hidden onchange="FishEconomy.upload(this.files[0])"><button class="hf-btn" onclick="FishEconomy.save();window.open(location.href.split('?')[0]+'?mode=sandbox','_blank')">Mở Sandbox tự do</button></div><small>Sandbox và LIVE không ghi đè save kinh tế. Đóng trang không làm cá già hoặc đói.</small></dialog>
+<dialog id="ecoPanel" class="eco-panel hf-dialog" aria-labelledby="ecoTitle"><header><h2><img class="hf-title-ico" src="ui/hf/crown.png" alt=""><span id="ecoTitle">Tài chính · Living Tank</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="ecoStats"></p><p id="ecoBiome" class="lw-biome"></p><p>Sinh tồn: Chỉ Tiệm Mira bán cá giống theo ngày (đổi lúc 00:00). Tự gây giống trong bể để nhân đàn; cá trưởng thành, cấp cao, gen hiếm và thế hệ sau bán được giá tốt hơn tại Chợ Bán Cá.</p><p>Chi phí: cám 5 · thịt 12 · thay nước 25 · thuốc 35 · rong 65 · mưa bọ 20 · đổi map 100 · sục O₂ 8 xu/30s mô phỏng. Bể đầy tải thì không thể mua hoặc sinh thêm.</p><p>Boss đến theo đồng hồ: gọi trú hang để bảo toàn cá hoặc chi viện để giành thưởng thắng Raid. Không bán cá giữa Raid.</p><div class="eco-actions"><button class="hf-btn hf-btn-green" onclick="FishEconomy.openSell()">Bán cá trong bể</button><button class="hf-btn hf-btn-blue" onclick="FishEconomy.manualSave()">Lưu ngay</button><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.download()">Xuất bể JSON</button><button class="hf-btn" onclick="document.getElementById('ecoFile').click()">Nhập bể JSON</button><input id="ecoFile" type="file" accept=".json,application/json" hidden onchange="FishEconomy.upload(this.files[0])"><button class="hf-btn" onclick="FishEconomy.save();window.open(location.href.split('?')[0]+'?mode=sandbox','_blank')">Mở Sandbox tự do</button></div><small>Sandbox và LIVE không ghi đè save kinh tế. Đóng trang không làm cá già hoặc đói.</small></dialog>
 <dialog id="abyssDex" aria-labelledby="dexTitle">
   <div class="dex-shell">
     <header class="dex-head"><div><div class="dex-kicker">SỔ TAY NHÀ THÁM HIỂM</div><h2 id="dexTitle">AbyssDex</h2><small>Bách khoa sinh vật sống · Ấn bản thực địa</small></div><button class="dex-close" type="button" onclick="closeAbyssDex()" aria-label="Đóng sổ">×</button></header>
@@ -445,34 +445,34 @@
   </div>
 </dialog>
 <dialog id="ecoSellModal" class="eco-panel hf-dialog hf-sell-dialog" aria-labelledby="ecoSellTitle"><header><h2><img class="hf-title-ico" src="ui/hf/coins5.png" alt=""><span id="ecoSellTitle">Chợ Bán Cá · Đổi Xu</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="ecoSellBody"></div></dialog>
-<dialog id="ecoMarket" class="eco-panel hf-dialog" aria-labelledby="ecoMarketTitle"><header><h2><img class="hf-title-ico" src="ui/hf/icon_luckcat.png" alt=""><span id="ecoMarketTitle">Chợ hiếm · Thương nhân</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="ecoMarketBody"></div></dialog>
+<dialog id="ecoMarket" class="eco-panel hf-dialog" aria-labelledby="ecoMarketTitle"><header><h2><img class="hf-title-ico" src="ui/hf/icon_luckcat.png" alt=""><span id="ecoMarketTitle">Giá chợ · Thương nhân thu mua</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="ecoMarketBody"></div></dialog>
 <dialog id="tideShop" class="eco-panel tide-panel hf-dialog" aria-labelledby="tideShopTitle"><header><h2><img class="hf-title-ico" src="ui/hf/icon_store.png" alt=""><span id="tideShopTitle">Tiệm cá của Mira</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="tide-character"><img src="npc/mira.png" alt="Chân dung Mira"><div><b>Mira</b><small>Chủ tiệm cá · Chuyên gây giống</small></div></div><div id="tideStock"></div></dialog>
 <dialog id="tideLoan" class="eco-panel tide-panel tide-noir hf-dialog" aria-labelledby="tideLoanTitle"><header><h2><img class="hf-title-ico" src="ui/hf/cash.png" alt=""><span id="tideLoanTitle">Noir · Chủ nợ vực sâu</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="tide-character"><img src="npc/noir.png" alt="Chân dung Noir"><div><b>Noir</b><small>Quỹ ngầm · Tiền xu trong game</small></div></div><div id="tideLoanBody"></div><p class="tide-warning">Lãi 25% gốc/ngày (không lãi kép), nợ tối đa 3 lần gốc. Hạn sau 2 ngày, thu nợ lúc quá hạn: giữ lại tối đa 100 xu cho bạn và tịch thu tối đa một cá/ngày nếu còn nợ. Không thu giữa Raid. Không có giao dịch tiền thật.</p></dialog>
-<link rel="stylesheet" href="economy.css">
-<link rel="stylesheet" href="living.css">
-<link rel="stylesheet" href="tides.css">
+<link rel="stylesheet" href="economy.css?v=20261208c">
+<link rel="stylesheet" href="living.css?v=20261208c">
+<link rel="stylesheet" href="tides.css?v=20261208c">
 <script src="vendor/spine-webgl.js"></script>
-<script src="fishes_bundle.js"></script>
-<script src="event_bundle.js"></script>
-<script src="food_bundle.js"></script>
-<script src="main.js"></script>
-<script src="maps.js"></script>
-<script src="ai.js"></script>
-<script src="behavior.js"></script>
-<script src="species_ai.js"></script>
-<script src="render.js"></script>
-<script src="life.js"></script>
-<script src="biome.js"></script>
-<script src="events.js"></script>
-<script src="arena.js"></script>
-<script src="audio.js"></script>
-<script src="live.js"></script>
-<script src="abyssdex_data.js"></script>
-<script src="abyssdex.js"></script>
-<script src="economy.js"></script>
-<script src="market.js"></script>
-<script src="living.js"></script>
-<script src="tides.js"></script>
+<script src="fishes_bundle.js?v=20261208c"></script>
+<script src="event_bundle.js?v=20261208c"></script>
+<script src="food_bundle.js?v=20261208c"></script>
+<script src="main.js?v=20261208c"></script>
+<script src="maps.js?v=20261208c"></script>
+<script src="ai.js?v=20261208c"></script>
+<script src="behavior.js?v=20261208c"></script>
+<script src="species_ai.js?v=20261208c"></script>
+<script src="render.js?v=20261208c"></script>
+<script src="life.js?v=20261208c"></script>
+<script src="biome.js?v=20261208c"></script>
+<script src="events.js?v=20261208c"></script>
+<script src="arena.js?v=20261208c"></script>
+<script src="audio.js?v=20261208c"></script>
+<script src="live.js?v=20261208c"></script>
+<script src="abyssdex_data.js?v=20261208c"></script>
+<script src="abyssdex.js?v=20261208c"></script>
+<script src="economy.js?v=20261208c"></script>
+<script src="market.js?v=20261208c"></script>
+<script src="living.js?v=20261208c"></script>
+<script src="tides.js?v=20261208c"></script>
 
 </body>
 </html>

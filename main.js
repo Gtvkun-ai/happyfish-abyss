@@ -308,6 +308,7 @@
     for (const v of [1, 3, 5]) document.getElementById('cnt' + v).classList.toggle('active', v === n);
   };
   window.spawnWholeGroup = () => {
+    if (window.FishEconomy?.active()) return;
     const list = (window.FISH_BUNDLE || []).filter(e => dockGroup === 'all' || e.profile.group === dockGroup);
     const picks = dockGroup === 'all' ? list.sort(() => Math.random() - 0.5).slice(0, 6) : list;
     let spawned = 0;
@@ -1386,12 +1387,12 @@
     const bs = document.getElementById('btnSidebar');
     if (bs) { bs.textContent = 'Nhật ký'; bs.setAttribute('aria-expanded', 'false'); }
     const bd = document.getElementById('btnDock');
-    if (bd) { bd.textContent = window.FishEconomy?.active()?'Mua cá':'Thả cá'; bd.setAttribute('aria-expanded', 'false'); }
+    if (bd) { bd.textContent = 'Thả cá'; bd.setAttribute('aria-expanded', 'false'); }
   }
 
   window.addEventListener("DOMContentLoaded",()=>{
     applyMobileStartupLayout();
-    document.getElementById('btnDock').textContent=window.FishEconomy?.active()?'Mua cá':'Thả cá';
+    document.getElementById('btnDock').textContent='Thả cá';
     resizeCanvases();
     window.initEventBundle?.();
     initBundle(async()=>{buildDock();if(world.live?.active && window.loadLiveStarterPreset)loadLiveStarterPreset();else if(window.FishEconomy?.active())await FishEconomy.start();else loadBalancedPreset();lastTs=performance.now();requestAnimationFrame(frame);});
@@ -1401,6 +1402,6 @@
 window.toggleAtmosphere=()=>{world.showAtmosphere=!world.showAtmosphere;const b=document.getElementById('btnAtmosphere');b.setAttribute('aria-pressed',String(world.showAtmosphere));b.classList.toggle('active',world.showAtmosphere);b.textContent='Hiệu ứng nước: '+(world.showAtmosphere?'BẬT':'TẮT');};
 let previousTool='feed';
 window.toggleZen=()=>{const app=document.querySelector('.app'), on=app.classList.toggle('zen');world.zenMode=on;const b=document.getElementById('btnZen');b.textContent=on?'Thoát ngắm · Esc':'Ngắm bể';b.setAttribute('aria-pressed',String(on));if(on){previousTool=world.tool;setTool('inspect');}else setTool(previousTool);document.getElementById('moreTools').open=false;resizeCanvases();};
-window.toggleDock=()=>{const on=document.querySelector('.app').classList.toggle('dock-hidden');const b=document.getElementById('btnDock');b.textContent=window.FishEconomy?.active()?'Mua cá':'Thả cá';b.title=on?'Mở giỏ sinh vật':'Đóng giỏ sinh vật';b.setAttribute('aria-expanded',String(!on));resizeCanvases();};
+window.toggleDock=()=>{if(window.FishEconomy?.active())return;const on=document.querySelector('.app').classList.toggle('dock-hidden');const b=document.getElementById('btnDock');b.textContent='Thả cá';b.title=on?'Mở giỏ sinh vật':'Đóng giỏ sinh vật';b.setAttribute('aria-expanded',String(!on));resizeCanvases();};
 document.addEventListener('pointerdown',e=>{const m=document.getElementById('moreTools');if(m.open&&!m.contains(e.target))m.open=false;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.getElementById('moreTools');if(m.open){m.open=false;m.querySelector('summary').focus();}else if(document.querySelector('.app').classList.contains('zen'))toggleZen();}});

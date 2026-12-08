@@ -288,7 +288,7 @@
   }finally{restoring=false;}}
   function save(){if(!active()||!ready||restoring||saveBlocked)return false;lastSave=performance.now();try{localStorage.setItem(KEY,snapshot());storageOK=true;return true;}catch(e){storageOK=false;return false;}}
   function startNew(){window.LivingWorld?.reset();window.FishMarket?.resetUI();window.Tides?.reset();stopActiveEvent(true);clearTank();account=fresh();world.timeSec=0;world.dayFloat=8/24;world.dayCount=1;world.nextFishUid=1;world.disaster.cooldown=180;for(const id of [1013409,1013895,1014613,1014613,1014565,1014565]){const f=spawnFish(id);if(f&&f.p.group==='prey')f.gender=world.fishes.filter(a=>a.id===id).length%2?'M':'F';}resetCameraView();addLog('🌊 Bắt đầu với 6 sinh vật và 1.500 xu. Raid đầu tiên sau 180 giây mô phỏng.','birth');}
-  async function start(){if(!active())return false;document.querySelector('.app').classList.add('economy-mode');el('btnDock').textContent='Mua cá';let raw=null;try{raw=localStorage.getItem(KEY);}catch{storageOK=false;}
+  async function start(){if(!active())return false;const app=document.querySelector('.app');if(app){app.classList.add('economy-mode','dock-hidden');}let raw=null;try{raw=localStorage.getItem(KEY);}catch{storageOK=false;}
     if(raw){try{const s=decode(raw);if(s.event?.actors?.length&&!eventState.bundleReady){for(let i=0;i<100&&!eventState.bundleReady;i++)await new Promise(r=>setTimeout(r,50));}restore(s);notice('Đã tải bể cũ');}catch(e){console.warn('Tank save not loaded',e);saveBlocked=true;startNew();notice('Save cũ lỗi · chưa ghi đè. Có thể xuất bể mới hoặc nhập bản sao.');}}
     else startNew();ready=true;buildDock();updateSidebarUI();refresh();save();return true;
   }

@@ -41,7 +41,7 @@
     rainTimer: 0,
     nextFishUid: 1,
     selectedUid: null,
-    showIntent: false,
+    showIntent: true,
     showAtmosphere: true, zenMode: false, eggs: [], plankton: [], hatchRipples: [],
     lineages: new Map(),
     totalDeaths: 0,

@@ -26,8 +26,7 @@
   return s;}
  function offers(a){
   const s=state(a),k=shift();
-  const nonSalmon=id=>!SPECIES[id].profile.traits.includes('spawningFrenzy');
-  const byGroup=gs=>Object.keys(SPECIES).map(Number).filter(id=>gs.includes(SPECIES[id].profile.group)&&nonSalmon(id)).sort((x,y)=>x-y);
+  const byGroup=gs=>Object.keys(SPECIES).map(Number).filter(id=>gs.includes(SPECIES[id].profile.group)).sort((x,y)=>x-y);
   const preys=byGroup(['prey']),supBot=byGroup(['support','bottom']),fighters=byGroup(['fighter']),allRest=byGroup(['predator','fighter','bottom','support','prey']);
   const pick=(arr,salt,avoid=[])=>{const f=arr.filter(id=>!avoid.includes(id));const p=f.length?f:arr;return p[Math.floor(hash(k*salt+3)*p.length)];};
   const p0=pick(preys,5);
@@ -40,7 +39,7 @@
  const nextBlackMarketDay=(d=day())=>d<2?2:(isBlackMarketOpen(d)?d:d+(3-((d-2)%3)));
  function blackOffers(a){
   if(!isBlackMarketOpen())return [];
-  const s=state(a),d=day(),all=Object.keys(SPECIES).map(Number).filter(id=>!SPECIES[id].profile.traits.includes('spawningFrenzy')).sort((x,y)=>x-y);
+  const s=state(a),d=day(),all=Object.keys(SPECIES).map(Number).sort((x,y)=>x-y);
   const elite=all.filter(id=>['predator','fighter'].includes(SPECIES[id].profile.group));
   const exotic=all.filter(id=>['bottom','support','predator'].includes(SPECIES[id].profile.group));
   const id0=(elite.length?elite:all)[Math.floor(hash(d*19+3)*(elite.length||all.length))];

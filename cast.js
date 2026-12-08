@@ -42,7 +42,7 @@
   }
 
   function pickPool(depth = 0, baitId = 'basic') {
-    const all = Object.keys(SPECIES).map(Number).filter(id => !SPECIES[id]?.profile?.traits?.includes('spawningFrenzy'));
+    const all = Object.keys(SPECIES).map(Number);
     const byGroup = g => all.filter(id => SPECIES[id]?.profile?.group === g);
     const r = Math.random();
     let group = 'prey';

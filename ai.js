@@ -511,10 +511,17 @@
       } else if (!f.postSpawn && f.hunger > 72 && f.hp < f.maxHp) {
         f.hp = Math.min(f.maxHp, f.hp + 2.5 * dt);
       }
-      // Post-spawning senescence (real Pacific Salmon semelparity: fades naturally after spawning to nourish the reef)
+      // Post-spawning exhaustion: temporarily weakened & slower after spawning, recovers naturally (faster when well-fed) — does NOT kill the fish!
       if (f.postSpawn) {
-        f.hp -= Math.max(4.0, f.maxHp * 0.048) * dt;
-        f.stamina = Math.max(0, f.stamina - 18 * dt);
+        if (typeof f.postSpawnTimer !== 'number' || f.postSpawnTimer <= 0) f.postSpawnTimer = 38;
+        f.postSpawnTimer -= dt * (f.hunger > 60 ? 1.8 : 1.0);
+        f.stamina = Math.min(45, f.stamina + 3 * dt);
+        if (f.hunger > 65 && f.hp < f.maxHp * 0.7) f.hp = Math.min(f.maxHp * 0.7, f.hp + 1.2 * dt);
+        if (f.postSpawnTimer <= 0) {
+          f.postSpawn = false;
+          f.postSpawnTimer = 0;
+          addPopup(f.x, f.y - 24, '💪 Hồi sức sau sinh sản!', '#6ee7b7');
+        }
       }
 
       const natImmune = 1 + Math.min(0.28, (f.generation || 0) * 0.07);
@@ -627,16 +634,18 @@
             for (const par of [f, mate]) {
               par.isFrenzy = false;
               par.frenzyTimer = 0;
-              par.postSpawn = true;window.dexEvent?.(par,'postSpawn');
+              par.postSpawn = true;
+              par.postSpawnTimer = 38;
+              window.dexEvent?.(par,'postSpawn');
               par.hp = Math.min(par.hp, par.maxHp * 0.45);
               par.stamina = 0;
-              par.hunger = Math.min(par.hunger, 18);
-              addPopup(par.x, par.y - 26, '🥀 Kiệt sức hậu sinh sản', '#cbd5e1');
+              par.hunger = Math.min(par.hunger, 28);
+              addPopup(par.x, par.y - 26, '🥀 Mệt lả hậu sinh sản (cần nghỉ)', '#cbd5e1');
             }
             if (born > 0) {
               const gen = Math.max(f.generation, mate.generation) + 1;
               addPopup(f.x, f.y - 44, `🥚 Đẻ ${born} trứng!`, '#6ee7b7');
-              addLog(`🥚 Cặp <b>${f.p.vi}</b> đẻ <b>${born} trứng (F${gen})</b> rồi kiệt sức hậu sinh sản!`, 'birth');
+              addLog(`🥚 Cặp <b>${f.p.vi}</b> đẻ <b>${born} trứng (F${gen})</b> rồi suy yếu tạm thời (cho ăn để hồi sức nhanh)!`, 'birth');
             }
           } else if (f.frenzyTimer > 14) {
             // No opposite-gender mate found: territorial frenzy ends without cloning!

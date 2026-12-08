@@ -629,7 +629,7 @@ function triggerEvent(key, customCaller = null) {
     if (a) eventState.actors.push(a);
     soundEffect('birth');
   } else if (key === 'rescue_drifter') {
-    const allIds = Object.keys(SPECIES).map(Number).filter(id => !SPECIES[id]?.profile?.traits?.includes('spawningFrenzy'));
+    const allIds = Object.keys(SPECIES).map(Number);
     const canPred = (world.dayCount || 1) >= 2;
     const pool = allIds.filter(id => {
       const g = SPECIES[id]?.profile?.group;

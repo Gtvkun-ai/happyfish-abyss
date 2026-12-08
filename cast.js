@@ -2,7 +2,6 @@
 // FishCast: Tactical 3-depth net-casting & tension-reeling minigame with bait, net upgrades, mutant fish & sunken chests.
 (() => {
   const CAST_COST = 45;
-  const CHILL_COST = 15;
   const CAST_COOLDOWN = 90;
   const W = 520, H = 246;
   const ZONE_Y = [46, 114, 178, H - 10]; // 0: Shallow, 1: Mid (Net Lv.1), 2: Abyss (Net Lv.2)
@@ -23,7 +22,6 @@
   let state = null;
   let holding = false;
   let selectedBait = 'basic';
-  let castMode = 'pro'; // 'pro' = Đánh bắt chính | 'chill' = Câu giải trí spam tay (0s cd)
   let lastBaitKey = '';
 
   const el = id => document.getElementById(id);
@@ -180,7 +178,7 @@
   }
 
   function castsLeftToday() {
-    if (isEmergencyFree() || castMode === 'chill') return Infinity;
+    if (isEmergencyFree()) return Infinity;
     const acc = window.FishEconomy?.account?.();
     const day = Math.max(1, world.dayCount || 1);
     const used = acc && acc.castDay === day ? (acc.castsToday || 0) : 0;
@@ -188,7 +186,7 @@
   }
 
   function cooldownLeft() {
-    if (isEmergencyFree() || castMode === 'chill') return 0;
+    if (isEmergencyFree()) return 0;
     const acc = window.FishEconomy?.account?.();
     const last = acc?.lastCast ?? -999;
     return Math.max(0, Math.ceil(CAST_COOLDOWN - (world.timeSec - last)));
@@ -196,7 +194,6 @@
 
   function totalCastCost() {
     if (isEmergencyFree()) return 0;
-    if (castMode === 'chill') return CHILL_COST;
     return CAST_COST + (BAITS[selectedBait]?.cost || 0);
   }
 
@@ -204,20 +201,6 @@
     if (isEmergencyFree()) return true;
     const cash = window.FishEconomy?.account?.()?.cash ?? 0;
     return cash >= totalCastCost();
-  }
-
-  function setMode(mode) {
-    if (mode !== 'pro' && mode !== 'chill') return;
-    if (state && state.phase !== 'idle' && state.phase !== 'result') return;
-    castMode = mode;
-    justFinishedAt = -1000;
-    if (state) {
-      state.swimmers = spawnPreviewTargets(mode === 'chill' ? 'basic' : selectedBait);
-      state.status = mode === 'chill'
-        ? '🎣 Câu Giải Trí: không hồi chiêu, tự tay ngắm & kéo (15 xu/lượt)!'
-        : '🕸️ Đánh Bắt Chính: dùng mồi dụ & 3 tầng sâu săn cá hiếm + Rương báu!';
-    }
-    updateUI();
   }
 
   function setBait(id) {
@@ -252,20 +235,17 @@
 
     if (baitRow) {
       const canEdit = state.phase === 'idle' || state.phase === 'result';
-      const baitKey = `${castMode}|${selectedBait}|${nLv}|${canEdit}|${free}`;
+      const baitKey = `${selectedBait}|${nLv}|${canEdit}|${free}`;
       if (baitKey !== lastBaitKey) {
         lastBaitKey = baitKey;
         const upgCost = [180, 360, 620][nLv] || 0;
         const upgBtn = nLv < 3
           ? `<button type="button" class="hf-chip cast-upg-chip" ${!canEdit ? 'disabled' : ''} onclick="FishCast.upgradeNet()" title="Mở tầng sâu hơn & lưới rộng hơn">⬆️ Lưới Lv.${nLv}→${nLv + 1} (${upgCost} xu)</button>`
           : `<span class="hf-chip active">🕸️ Lưới Lv.3</span>`;
-        const modeTabs = `<button type="button" class="hf-chip ${castMode === 'pro' ? 'active' : ''}" ${!canEdit ? 'disabled' : ''} onclick="FishCast.setMode('pro')">🕸️ Đánh bắt</button><button type="button" class="hf-chip ${castMode === 'chill' ? 'active' : ''}" ${!canEdit ? 'disabled' : ''} onclick="FishCast.setMode('chill')" title="Câu giải trí spam tay không hồi chiêu · 15 xu/lượt">🎣 Câu giải trí</button>`;
-        const extraRow = castMode === 'chill'
-          ? ''
-          : Object.values(BAITS).map(b =>
+        const extraRow = Object.values(BAITS).map(b =>
               `<button type="button" class="hf-chip ${selectedBait === b.id ? 'active' : ''}" ${!canEdit || free ? 'disabled' : ''} onclick="FishCast.setBait('${b.id}')" title="${b.desc}">${b.name}${b.cost ? ` +${b.cost}` : ''}</button>`
             ).join('');
-        baitRow.innerHTML = modeTabs + extraRow + upgBtn;
+        baitRow.innerHTML = extraRow + upgBtn;
       }
     }
 
@@ -273,18 +253,16 @@
     if (!btn) return;
     if (state.phase === 'idle' || state.phase === 'result') {
       const noCash = !canAffordCast();
-      btn.disabled = (!free && castMode !== 'chill' && left <= 0) || cd > 0 || noCash;
+      btn.disabled = (!free && left <= 0) || cd > 0 || noCash;
       btn.textContent = free
         ? '🕸️ Vớt cá miễn phí (Bể = 0 · Spam thoải mái)'
         : noCash
           ? `Không đủ ${cost} xu (Cần thêm xu để quăng)`
-          : castMode === 'chill'
-            ? `🎣 Quăng giải trí · ${cost} xu (Không hồi chiêu)`
-            : left <= 0
-              ? `Hết lượt chính (0/${maxD} · Chuyển sang 🎣 Câu giải trí!)`
-              : cd > 0
-                ? `Chờ gió biển · ${cd}s (${left}/${maxD})`
-                : `🕸️ Quăng lưới · ${cost} xu (${left}/${maxD})`;
+          : left <= 0
+            ? `Hết lượt hôm nay (0/${maxD}) · Chờ ngày mới`
+            : cd > 0
+              ? `Chờ gió biển · ${cd}s (${left}/${maxD})`
+              : `🕸️ Quăng lưới · ${cost} xu (${left}/${maxD})`;
     } else if (state.phase === 'aim') {
       btn.disabled = false;
       btn.textContent = '🎯 Quăng lưới tại đây! (Click nước / Space)';
@@ -299,14 +277,13 @@
 
   function startAim() {
     if (!active() || !FishEconomy.ready()) return;
-    if (castMode !== 'chill' && performance.now() - justFinishedAt < 450) return;
+    if (performance.now() - justFinishedAt < 450) return;
     if (world.speed === 0) {
       window.setSpeed?.(1);
     }
     const free = isEmergencyFree();
-    const isChill = castMode === 'chill';
-    if (!free && !isChill && castsLeftToday() <= 0) {
-      FishEconomy.notice('Hôm nay đã hết lượt chính — hãy chuyển sang chế độ 🎣 Câu giải trí!');
+    if (!free && castsLeftToday() <= 0) {
+      FishEconomy.notice('Hôm nay đã hết lượt đánh bắt — hãy chờ ngày mới!');
       return;
     }
     const cd = cooldownLeft();
@@ -315,11 +292,11 @@
       return;
     }
     const cost = totalCastCost();
-    if (!free && !FishEconomy.spend(cost, isChill ? 'Quăng lưới giải trí' : ('Quăng lưới ra khơi (' + BAITS[selectedBait].name + ')'))) return;
-    if (window.FishEconomy && !isChill) {
+    if (!free && !FishEconomy.spend(cost, 'Quăng lưới ra khơi (' + BAITS[selectedBait].name + ')')) return;
+    if (window.FishEconomy) {
       FishEconomy.markCast?.(!free);
     }
-    state.swimmers = spawnPreviewTargets(isChill ? 'basic' : selectedBait);
+    state.swimmers = spawnPreviewTargets(selectedBait);
     state.phase = 'aim';
     state.result = null;
     state.pointerAim = false;
@@ -358,11 +335,11 @@
     }
 
     const hitDirect = !!picked;
-    const activeBait = castMode === 'chill' ? 'basic' : selectedBait;
+    const activeBait = selectedBait;
     state.hookedDepth = picked ? picked.depth : depth;
-    state.hookedKind = (castMode === 'chill' && picked?.kind === 'chest' && Math.random() < 0.7) ? 'fish' : (picked ? picked.kind : 'fish');
-    state.hookedMutant = castMode === 'chill' ? (Math.random() < 0.04) : !!(picked && picked.mutant);
-    state.hookedId = picked && state.hookedKind === 'fish' && picked.kind === 'fish' ? picked.id : pickPool(castMode === 'chill' ? Math.min(1, depth) : depth, activeBait);
+    state.hookedKind = picked ? picked.kind : 'fish';
+    state.hookedMutant = !!(picked && picked.mutant);
+    state.hookedId = picked && state.hookedKind === 'fish' && picked.kind === 'fish' ? picked.id : pickPool(depth, activeBait);
 
     const sp = SPECIES[state.hookedId];
     const g = sp?.profile?.group || 'prey';
@@ -832,11 +809,9 @@
 
   window.FishCast = {
     COST: CAST_COST,
-    CHILL_COST,
     BAITS,
     open,
     close,
-    setMode,
     setBait,
     upgradeNet: upgradeNetFromModal,
     startAim,

@@ -324,8 +324,15 @@
   function buildDock() {
     const dock = document.getElementById('fishDock');
     const tip = document.getElementById('tooltip');
+    const allItems = window.FISH_BUNDLE || [];
+    const tabNames = { all: 'Tất cả', predator: 'Săn mồi', fighter: 'Chiến binh', prey: 'Cá đàn', bottom: 'Tầng đáy', support: 'Cộng sinh' };
+    document.querySelectorAll('#dockTabs .tab-btn[data-g]').forEach((b) => {
+      const g = b.dataset.g;
+      const count = g === 'all' ? allItems.length : allItems.filter(e => e.profile.group === g).length;
+      if (tabNames[g]) b.textContent = `${tabNames[g]} (${count})`;
+    });
     dock.innerHTML = '';
-    const items = [...(window.FISH_BUNDLE || [])]
+    const items = [...allItems]
       .filter(e => dockGroup === 'all' || e.profile.group === dockGroup)
       .sort((a, b) => (GROUP_ORDER[a.profile.group] - GROUP_ORDER[b.profile.group]) || (b.version - a.version));
     for (const entry of items) {
@@ -839,14 +846,14 @@
       <div class="stat-row"><span>Độ no</span><div class="stat-bar"><div style="width:${Math.round(f.hunger)}%;background:#f59e0b"></div></div><span>${Math.round(f.hunger)}%</span></div>
       <div class="stat-row"><span>Thể lực</span><div class="stat-bar"><div style="width:${f.stamina}%;background:#38bdf8"></div></div><span>${Math.round(f.stamina)}%</span></div>
       ${(() => { const t = getEvoTier(f.level); const nt = EVO_TIERS[f.level || 1]; const pct = nt ? clamp(((f.exp||0)-t.exp)/Math.max(1,nt.exp-t.exp)*100,0,100) : 100; return `<div class="stat-row"><span>Lv.${f.level||1}</span><div class="stat-bar"><div style="width:${pct}%;background:${t.color||'#38bdf8'}"></div></div><span>${nt?`${Math.floor(f.exp||0)}/${nt.exp}`:'MAX'}</span></div>`; })()}
-      <div style="font-size:11px;color:#7dd3fc">Ý định: <b>${INTENT[f.intent]||''} ${INTENT_LABEL[f.intent]||f.intent}</b> · Dòng #${f.lineage}</div>
-      <div style="font-size:11px;color:#7dd3fc">📍 ${local.zone} · ${local.temp.toFixed(1)}°C · O₂ ${Math.round(local.o2)}% · Sáng ${Math.round(local.light*100)}%</div>
-      ${everydayInfo(f)?`<div style="font-size:11px;color:#a7f3d0">Đời sống: ${everydayInfo(f)}</div>`:''}
-      ${speciesInfo(f)?`<div style="font-size:11px;color:#a7f3d0">${speciesInfo(f)}</div>`:''}
-      <div style="font-size:11px;color:#e879f9">Tính cách: <b>${describeTemperament(f.genes.aggressionOffset)}</b></div>
-      <div style="font-size:11px;color:#93c5fd">Thiên phú gen: Cỡ <b>${Math.round(f.genes.sizeGene*100)}%</b> · Tốc <b>${Math.round(f.genes.speedGene*100)}%</b> · Kháng <b>${Math.round(f.genes.immuneGene*100)}%</b></div>
-      <div style="font-size:11px;color:#cbd5e1">Trạng thái: <b>${stateTags}</b> · Hạ: <b>${f.kills}</b> · Tuổi: <b>${Math.floor(f.age)}s</b></div>
-      <div style="font-size:11px;color:#94a3b8">${f.p.summary}</div>
+      <div style="font-size:12px;color:var(--text)">Ý định: <b>${INTENT[f.intent]||''} ${INTENT_LABEL[f.intent]||f.intent}</b> · Dòng #${f.lineage}</div>
+      <div style="font-size:12px;color:var(--text)">📍 ${local.zone} · ${local.temp.toFixed(1)}°C · O₂ ${Math.round(local.o2)}% · Sáng ${Math.round(local.light*100)}%</div>
+      ${everydayInfo(f)?`<div style="font-size:12px;color:var(--text)">Đời sống: ${everydayInfo(f)}</div>`:''}
+      ${speciesInfo(f)?`<div style="font-size:12px;color:var(--text)">${speciesInfo(f)}</div>`:''}
+      <div style="font-size:12px;color:var(--text)">Tính cách: <b>${describeTemperament(f.genes.aggressionOffset)}</b></div>
+      <div style="font-size:12px;color:var(--text)">Thiên phú gen: Cỡ <b>${Math.round(f.genes.sizeGene*100)}%</b> · Tốc <b>${Math.round(f.genes.speedGene*100)}%</b> · Kháng <b>${Math.round(f.genes.immuneGene*100)}%</b></div>
+      <div style="font-size:12px;color:var(--text)">Trạng thái: <b>${stateTags}</b> · Hạ: <b>${f.kills}</b> · Tuổi: <b>${Math.floor(f.age)}s</b></div>
+      <div style="font-size:12px;color:var(--text)">${f.p.summary}</div>
       <button onclick="openAbyssDex(${f.id},${f.uid})" style="margin-top:6px;width:100%">📖 AbyssDex · Hồ sơ cá thể</button>
     `;
   }
@@ -1116,7 +1123,7 @@
   // Audio is handled by audio.js (FishAudio + 78 embedded WAV assets in audio_bundle.js).
   window.toggleTerrain=()=>{world.terrainDebug=!world.terrainDebug;const b=document.getElementById('btnTerrain');b.classList.toggle('active',world.terrainDebug);b.textContent=`🗺️ Địa hình: ${world.terrainDebug?'BẬT':'TẮT'}`;};
   window.toggleIntent=()=>{world.showIntent=!world.showIntent;const b=document.getElementById('btnIntent');b.classList.toggle('active',world.showIntent);b.setAttribute('aria-pressed',String(world.showIntent));b.textContent=`🎯 Ý định: ${world.showIntent?'BẬT':'TẮT'}`;};
-  window.toggleSidebar=()=>{const hidden=document.querySelector('.app').classList.toggle('sidebar-hidden');const b=document.getElementById('btnSidebar');b.textContent=hidden?'Nhật ký':'Đóng nhật ký';b.setAttribute('aria-expanded',String(!hidden));resizeCanvases();updateSidebarUI();};
+  window.toggleSidebar=()=>{const hidden=document.querySelector('.app').classList.toggle('sidebar-hidden');const b=document.getElementById('btnSidebar');b.textContent='Nhật ký';b.title=hidden?'Mở nhật ký và cá thể':'Đóng nhật ký và cá thể';b.setAttribute('aria-expanded',String(!hidden));resizeCanvases();updateSidebarUI();};
   // Expose controls
   window.selectFish = (uid) => {
     if(world.selectedUid!==uid) soundEffect('ui');
@@ -1360,6 +1367,6 @@
 window.toggleAtmosphere=()=>{world.showAtmosphere=!world.showAtmosphere;const b=document.getElementById('btnAtmosphere');b.setAttribute('aria-pressed',String(world.showAtmosphere));b.classList.toggle('active',world.showAtmosphere);b.textContent='Hiệu ứng nước: '+(world.showAtmosphere?'BẬT':'TẮT');};
 let previousTool='feed';
 window.toggleZen=()=>{const app=document.querySelector('.app'), on=app.classList.toggle('zen');world.zenMode=on;const b=document.getElementById('btnZen');b.textContent=on?'Thoát ngắm · Esc':'Ngắm bể';b.setAttribute('aria-pressed',String(on));if(on){previousTool=world.tool;setTool('inspect');}else setTool(previousTool);document.getElementById('moreTools').open=false;resizeCanvases();};
-window.toggleDock=()=>{const on=document.querySelector('.app').classList.toggle('dock-hidden');const b=document.getElementById('btnDock');b.textContent=on?'Thả cá':'Đóng giỏ';b.setAttribute('aria-expanded',String(!on));resizeCanvases();};
+window.toggleDock=()=>{const on=document.querySelector('.app').classList.toggle('dock-hidden');const b=document.getElementById('btnDock');b.textContent='Thả cá';b.title=on?'Mở giỏ sinh vật':'Đóng giỏ sinh vật';b.setAttribute('aria-expanded',String(!on));resizeCanvases();};
 document.addEventListener('pointerdown',e=>{const m=document.getElementById('moreTools');if(m.open&&!m.contains(e.target))m.open=false;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.getElementById('moreTools');if(m.open){m.open=false;m.querySelector('summary').focus();}else if(document.querySelector('.app').classList.contains('zen'))toggleZen();}});

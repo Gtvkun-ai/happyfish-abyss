@@ -160,6 +160,14 @@ const WORLD_EVENT_DEFS = {
     dur: 28,
     accent: '#38bdf8',
     msg: 'Một sinh vật kiệt sức vừa trôi dạt vào bể! Hãy rải thức ăn gần nó hoặc bấm Trị Nấm / Cấp cứu để thu nhận vào đàn!'
+  },
+  submarine_tour: {
+    title: '🚢 TÀU NGẦM THÁM HIỂM & DU LỊCH',
+    short: 'Tàu Ngầm Du Lịch',
+    kind: 'blessing',
+    dur: 28,
+    accent: '#fbbf24',
+    msg: 'Tàu ngầm tham quan vừa lặn xuống bể! Bể càng đa loài, nhiều rạn sống, hang đẹp & nước trong thì khách trả vé tip càng hậu hĩnh và thả kho báu kỷ niệm!'
   }
 };
 
@@ -168,7 +176,53 @@ const DRAMATIC_DISASTER_KEYS = [
   'boss_kraken', 'boss_angler', 'boss_shark', 'boss_judge', 'boss_naga', 'boss_witch', 'boss_dragon_rider', 'mushroom_plague', 'treasure_mimic',
   'blood_moon', 'lightning_storm', 'deep_freeze', 'volcano_eruption', 'whirlpool'
 ];
-const BLESSING_EVENT_KEYS = ['siren_song', 'golden_rush', 'biolum_night', 'whale_fall'];
+const BLESSING_EVENT_KEYS = ['siren_song', 'golden_rush', 'biolum_night', 'whale_fall', 'submarine_tour'];
+
+const SUB_SPRITES = { hull: null, props: [null, null, null, null], started: false };
+function ensureSubSprites() {
+  if (SUB_SPRITES.started || typeof Image === 'undefined') return;
+  SUB_SPRITES.started = true;
+  const loadImg = (src) => {
+    const im = new Image();
+    im.src = src;
+    return im;
+  };
+  SUB_SPRITES.hull = loadImg('ui/sub/hull.png');
+  for (let i = 0; i < 4; i++) SUB_SPRITES.props[i] = loadImg(`ui/sub/prop${i + 1}.png`);
+}
+
+function calcAquariumAppeal() {
+  const alive = world.fishes.filter(f => !f.isBoss);
+  const uniqueSpecies = new Set(alive.map(f => f.id)).size;
+  const starFish = alive.filter(f => f.favorite || (f.level || 1) >= 3 || !!f.genes?.colorLabel).length;
+  const healthyReefs = (world.kelps || []).filter(k => (k.hp ?? 100) > 40).length;
+  const intactTerrain = (world.terrainSites || []).filter(s => (s.hp ?? 1) > 0).length;
+  const nh3 = Number(world.nh3) || 0;
+  const clarityMul = nh3 < 25 ? 1.35 : (nh3 > 55 ? 0.55 : 1.0);
+  const base = uniqueSpecies * 12 + Math.min(8, starFish) * 14 + Math.min(12, healthyReefs) * 10 + Math.min(6, intactTerrain) * 10;
+  return Math.max(10, Math.round(base * clarityMul));
+}
+window.calcAquariumAppeal = calcAquariumAppeal;
+
+function createSubState(floorY) {
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  const baseY = clamp(WATER_TOP + 210 + Math.random() * 140, WATER_TOP + 150, floorY - 220);
+  return {
+    x: dir > 0 ? 185 : world.w - 185,
+    y: baseY,
+    baseY,
+    dir,
+    speed: 92,
+    propT: 0,
+    bubbleCd: 0.12,
+    scanCd: 2.4,
+    flashT: 0,
+    scans: 0,
+    totalEarned: 0,
+    appeal: calcAquariumAppeal(),
+    dropped: false,
+  };
+}
 
 const eventState = {
   active: null,
@@ -182,6 +236,7 @@ const eventState = {
   snow: [],
   vents: [],
   whirlpool: null,
+  sub: null,
   bossDmgByOwner: new Map(),
   lastAttacker: null,
   lastBossIdx: -1,
@@ -304,6 +359,7 @@ function stopActiveEvent(silent = false) {
   eventState.snow = [];
   eventState.vents = [];
   eventState.whirlpool = null;
+  eventState.sub = null;
   eventState.flashAlpha = 0;
   eventState.bossDmgByOwner.clear();
   eventState.lastAttacker = null;
@@ -361,6 +417,7 @@ function triggerEvent(key, customCaller = null) {
   eventState.snow = [];
   eventState.vents = [];
   eventState.whirlpool = null;
+  eventState.sub = null;
   eventState.flashAlpha = 0;
   eventState.bossDmgByOwner.clear();
   eventState.lastAttacker = null;
@@ -595,6 +652,10 @@ function triggerEvent(key, customCaller = null) {
       eventState.rescueSaved = false;
       addPopup(rf.x, rf.y - 36, `🆘 ${rf.p.vi} lạc bầy!`, '#38bdf8');
     }
+    soundEffect('splash');
+  } else if (key === 'submarine_tour') {
+    ensureSubSprites();
+    eventState.sub = createSubState(floorY);
     soundEffect('splash');
   }
 
@@ -1217,6 +1278,73 @@ function updateEvents(dt) {
       soundEffect('birth', rf.x, rf.y);
       stopActiveEvent(true);
       return;
+    }
+  } else if (key === 'submarine_tour') {
+    if (!eventState.sub) eventState.sub = createSubState(floorY);
+    const sub = eventState.sub;
+    ensureSubSprites();
+    sub.x += sub.dir * sub.speed * dt;
+    if (sub.x > world.w - 180) { sub.x = world.w - 180; sub.dir = -1; }
+    else if (sub.x < 180) { sub.x = 180; sub.dir = 1; }
+    sub.y = clamp(sub.baseY + Math.sin(eventState.elapsed * 1.45) * 34, WATER_TOP + 120, floorY - 170);
+    sub.propT += dt * 16;
+    if (sub.flashT > 0) sub.flashT = Math.max(0, sub.flashT - dt);
+    sub.bubbleCd -= dt;
+    if (sub.bubbleCd <= 0) {
+      sub.bubbleCd = 0.14 + Math.random() * 0.10;
+      if (Array.isArray(world.bubbles) && world.bubbles.length < 180) {
+        world.bubbles.push({
+          x: sub.x - sub.dir * 88 + (Math.random() - 0.5) * 14,
+          y: sub.y + 12 + (Math.random() - 0.5) * 14,
+          r: 2.2 + Math.random() * 3.8,
+          vy: -38 - Math.random() * 28,
+          wobble: Math.random() * 6.28,
+        });
+      }
+    }
+    sub.scanCd -= dt;
+    if (sub.scanCd <= 0) {
+      sub.scanCd = 4.6;
+      sub.appeal = calcAquariumAppeal();
+      const tip = clamp(Math.round(14 + sub.appeal * 0.22), 15, 95);
+      sub.scans += 1;
+      sub.totalEarned += tip;
+      sub.flashT = 0.45;
+      if (window.FishEconomy?.active?.()) FishEconomy.credit(tip, 'Vé & tip Tàu Ngầm Du Lịch');
+      const nh3 = Number(world.nh3) || 0;
+      const msg = nh3 > 55
+        ? `📸 Nước hơi đục... +${tip} xu`
+        : sub.appeal >= 120
+          ? `📸 Bể đẳng cấp! +${tip} xu`
+          : sub.appeal >= 70
+            ? `📸 Đàn cá & rạn quá đẹp! +${tip} xu`
+            : `📸 Khách tham quan +${tip} xu`;
+      addPopup(sub.x, sub.y - 68, msg, '#fde047');
+      if (typeof addShockwave === 'function') addShockwave(sub.x + sub.dir * 45, sub.y + 24, '#fef08a', 110);
+      soundEffect('coin', sub.x, sub.y);
+      for (const f of world.fishes) {
+        if (!f.isBoss && Math.hypot(f.x - sub.x, f.y - sub.y) < 320) {
+          f.stamina = Math.min(100, (f.stamina || 60) + 12);
+        }
+      }
+    }
+    if (eventState.timer <= 1.2 && !sub.dropped) {
+      sub.dropped = true;
+      sub.appeal = calcAquariumAppeal();
+      const sampleFish = world.fishes.find(f => !f.isBoss);
+      const dropId = sub.appeal >= 80 ? 'chest' : (window.pickFishTreasure?.(sampleFish) || 'shell');
+      window.spawnTreasureDrop?.(sub.x, sub.y + 54, dropId, 'Tàu Ngầm');
+      if (sub.appeal >= 90) {
+        for (const k of (world.kelps || [])) {
+          if ((k.hp ?? 0) > 0) k.hp = Math.min(k.maxHp || 100, (k.hp || 0) + 18);
+        }
+        for (const f of world.fishes) {
+          if (!f.isBoss) window.grantFishExp?.(f, 18);
+        }
+        addLog(`🚢 <b>Tàu Ngầm Du Lịch hoàn tất!</b> Điểm bể <b>${sub.appeal}</b> · Thu <b>+${sub.totalEarned} xu</b>, thả <b>Rương Kho Báu</b> & tài trợ hồi phục rạn + EXP toàn bể!`, 'birth');
+      } else {
+        addLog(`🚢 <b>Tàu Ngầm Du Lịch rời bể!</b> Điểm bể <b>${sub.appeal}</b> · Thu <b>+${sub.totalEarned} xu</b> và để lại quà kỷ niệm dưới đáy.`, 'birth');
+      }
     }
   }
 
@@ -2098,6 +2226,83 @@ function renderEventsFront(ctx) {
     ctx.globalAlpha = a * 0.28; ctx.strokeStyle = bm.color; ctx.lineWidth = 20 * a; ctx.stroke();
     ctx.globalAlpha = a * 0.85; ctx.strokeStyle = bm.color; ctx.lineWidth = 9 * a; ctx.stroke();
     ctx.globalAlpha = a;        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * a; ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3c. Submarine Tour (original Happy Fish submarine sprite + spinning propeller + spotlight cone)
+  if (key === 'submarine_tour' && eventState.sub) {
+    const sub = eventState.sub;
+    ensureSubSprites();
+    const hull = SUB_SPRITES.hull;
+    const prop = SUB_SPRITES.props[Math.floor(sub.propT) % 4];
+    const hullW = 166;
+    const hullH = 140;
+    const tilt = Math.cos(eventState.elapsed * 1.45) * 0.045;
+    ctx.save();
+    ctx.translate(sub.x, sub.y);
+    ctx.scale(sub.dir, 1);
+    ctx.rotate(tilt);
+
+    // Underwater spotlight cone projecting forward-downward
+    const lx = hullW * 0.24, ly = hullH * 0.26;
+    const coneLen = 285;
+    const grad = ctx.createLinearGradient(lx, ly, lx + coneLen * 0.92, ly + coneLen * 0.68);
+    const pulse = sub.flashT > 0 ? 0.42 : 0.24;
+    grad.addColorStop(0, `rgba(254, 240, 138, ${pulse})`);
+    grad.addColorStop(0.55, `rgba(125, 211, 252, ${pulse * 0.52})`);
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(lx + coneLen, ly + 42);
+    ctx.lineTo(lx + coneLen * 0.72, ly + coneLen * 0.78);
+    ctx.closePath();
+    ctx.fill();
+
+    // Spinning propeller behind hull
+    if (prop && prop.complete && prop.naturalWidth > 0) {
+      const pw = Math.round(prop.naturalWidth * 0.62);
+      const ph = Math.round(prop.naturalHeight * 0.62);
+      ctx.drawImage(prop, -hullW * 0.50 - pw * 0.45, hullH * 0.08 - ph * 0.5, pw, ph);
+    }
+
+    // Submarine hull
+    if (hull && hull.complete && hull.naturalWidth > 0) {
+      ctx.drawImage(hull, -hullW * 0.5, -hullH * 0.5, hullW, hullH);
+    } else {
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath(); ctx.ellipse(0, 0, 62, 36, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Camera-flash shimmer on tourist scan
+    if (sub.flashT > 0) {
+      const fa = clamp(sub.flashT / 0.45, 0, 1);
+      ctx.fillStyle = `rgba(255, 251, 235, ${(fa * 0.72).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(hullW * 0.08, -hullH * 0.04, 24 + (1 - fa) * 32, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // Clean floating status pill above submarine
+    ctx.save();
+    const isEco = !!window.FishEconomy?.active?.();
+    const pillText = isEco
+      ? `🚢 Điểm bể: ${sub.appeal} · +${sub.totalEarned} xu`
+      : `🚢 Tàu Ngầm · Điểm bể: ${sub.appeal}`;
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    const tw = Math.ceil(ctx.measureText(pillText).width) + 22;
+    const px = sub.x - tw * 0.5, py = sub.y - hullH * 0.5 - 28;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(px, py, tw, 24, 12);
+    else ctx.rect(px, py, tw, 24);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pillText, sub.x, py + 12);
     ctx.restore();
   }
 

@@ -1392,6 +1392,7 @@
     world.o2 = Math.min(100, world.o2 + 18);
     world.temp = Math.max(world.userTemp, world.temp - 2);
     world.corpses = world.corpses.filter(() => Math.random() < 0.4);
+    if (Array.isArray(world.wastes)) world.wastes = world.wastes.filter(() => Math.random() < 0.4);
     for (const f of world.fishes) if (f.ichTimer > 0) f.ichTimer *= 0.65;
     addLog('Đã thay 40% nước sạch mát, hạ NH3!', 'env');
     window.FishEconomy?.save();
@@ -1523,7 +1524,7 @@
     if (dt > 0) {
       // Substeps keep interception, bite cooldown and boids stable at 5x.
       const steps=Math.ceil(dt/.033), step=dt/steps;
-      for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);window.LivingSurface?.tick(step);updateFishAI(step);updateNursery(step);window.updateTreasures?.(step);window.updateEvents?.(step);window.updateArenaDuel?.(step);window.FishEconomy?.tick();}
+      for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);window.LivingSurface?.tick(step);updateFishAI(step);updateNursery(step);window.updateTreasures?.(step);window.EcoCrew?.tick?.(step);window.updateEvents?.(step);window.updateArenaDuel?.(step);window.FishEconomy?.tick();}
       uiTick += rawDt;
       if (uiTick > 0.25) { uiTick = 0; updateSidebarUI(); }
     }

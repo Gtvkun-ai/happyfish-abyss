@@ -411,6 +411,7 @@ function renderOverlayFX() {
 
   window.renderLiveOverlay?.();
   window.LivingWorld?.aura(fx);
+  window.EcoCrew?.render?.(fx);
   window.renderEventsFront?.(fx);
   window.renderArenaDuel?.(fx);
 

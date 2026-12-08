@@ -1,0 +1,450 @@
+'use strict';
+// EcoCrew: Organic bottom waste cycle, 6 specialized ecosystem species roles, and 3 OBB Helper Pets.
+(() => {
+  const PET_DEFS = {
+    starfish: {
+      id: 'starfish',
+      name: 'Sao Biển Hồng',
+      icon: 'ui/pets/starfish_0.png',
+      price: 280,
+      role: 'Bám đáy nuốt sạch chất thải & bón phân nuôi Rạn sống gần đó'
+    },
+    seahorse: {
+      id: 'seahorse',
+      name: 'Cá Ngựa Lam Gom Ngọc',
+      icon: 'ui/pets/seahorse_0.png',
+      price: 360,
+      role: 'Chủ động bơi khắp bể gom mọi viên Ngọc & Rương rơi về Kho ngọc'
+    },
+    dolphin: {
+      id: 'dolphin',
+      name: 'Cá Heo Vàng Sục O₂',
+      icon: 'ui/pets/dolphin_0.png',
+      price: 420,
+      role: 'Bơi tạo dòng sục +0.65 O₂/giây tự nhiên, đỡ tốn tiền máy sục khí'
+    }
+  };
+  const PET_IDS = Object.keys(PET_DEFS);
+
+  const SPR = { loaded: false, starfish: [], seahorse: [], dolphin: [] };
+  function ensureSprites() {
+    if (SPR.loaded || typeof Image === 'undefined') return;
+    SPR.loaded = true;
+    const mk = (src) => { const im = new Image(); im.src = src; return im; };
+    for (let i = 0; i < 4; i++) {
+      SPR.starfish.push(mk(`ui/pets/starfish_${i}.png`));
+      SPR.seahorse.push(mk(`ui/pets/seahorse_${i}.png`));
+      SPR.dolphin.push(mk(`ui/pets/dolphin_${i}.png`));
+    }
+  }
+
+  const sandboxOwned = new Set();
+  const petActors = new Map(); // id -> { id, x, y, dir, frameT, cd, phase }
+  let fxPuffs = [];
+
+  function isSurvival() { return !!window.FishEconomy?.active?.(); }
+  function ownedList() {
+    if (isSurvival()) {
+      const acc = window.FishEconomy?._rawAccount?.();
+      if (!acc) return [];
+      if (!Array.isArray(acc.ecoPets)) acc.ecoPets = [];
+      return acc.ecoPets;
+    }
+    return [...sandboxOwned];
+  }
+  function hasPet(id) { return ownedList().includes(id); }
+  function validPets(arr) {
+    if (arr == null) return true;
+    return Array.isArray(arr) && arr.length <= PET_IDS.length && new Set(arr).size === arr.length && arr.every(id => PET_IDS.includes(id));
+  }
+
+  function spawnPetActor(id) {
+    const floorY = world.h - SAND_H - 18;
+    const cx = clamp(world.cam.x || world.w * 0.5, 220, world.w - 220);
+    const y = id === 'starfish' ? floorY - 12 : (id === 'dolphin' ? clamp(WATER_TOP + 220, WATER_TOP + 120, floorY - 220) : clamp(world.h * 0.55, WATER_TOP + 140, floorY - 120));
+    const actor = { id, x: cx + (Math.random() - 0.5) * 260, y, dir: Math.random() < 0.5 ? 1 : -1, frameT: 0, cd: 0.4, phase: Math.random() * 6.28 };
+    petActors.set(id, actor);
+    return actor;
+  }
+
+  function syncActors() {
+    const owned = new Set(ownedList());
+    for (const id of [...petActors.keys()]) {
+      if (!owned.has(id)) petActors.delete(id);
+    }
+    for (const id of owned) {
+      if (!petActors.has(id)) spawnPetActor(id);
+    }
+  }
+
+  function buyPet(id) {
+    const def = PET_DEFS[id];
+    if (!def) return false;
+    if (hasPet(id)) {
+      if (isSurvival()) FishEconomy.notice(`Bạn đã sở hữu ${def.name} rồi!`);
+      return false;
+    }
+    if (isSurvival()) {
+      if (!FishEconomy.ready() || !FishEconomy.spend(def.price, `Mua Pet ${def.name}`)) return false;
+      const acc = FishEconomy._rawAccount?.();
+      if (acc) {
+        if (!Array.isArray(acc.ecoPets)) acc.ecoPets = [];
+        acc.ecoPets.push(id);
+      }
+      FishEconomy.notice(`🐾 Đã thả ${def.name} vào bể!`);
+      FishEconomy.save();
+      window.Tides?.reset?.();
+      FishEconomy.refresh();
+    } else {
+      sandboxOwned.add(id);
+    }
+    ensureSprites();
+    const a = spawnPetActor(id);
+    addLog(`🐾 <b>Pet Hệ Sinh Thái mới:</b> <b>${def.name}</b> đã gia nhập bể — ${def.role}.`, 'birth');
+    addPopup(a.x, a.y - 36, `🐾 +${def.name}!`, '#6ee7b7');
+    soundEffect('birth', a.x, a.y);
+    return true;
+  }
+
+  function toggleSandboxPet(id) {
+    if (isSurvival() || !PET_DEFS[id]) return false;
+    if (sandboxOwned.has(id)) {
+      sandboxOwned.delete(id);
+      petActors.delete(id);
+      addLog(`🐾 Đã cất Pet ${PET_DEFS[id].name}.`, 'env');
+      return false;
+    }
+    return buyPet(id);
+  }
+
+  function reset() {
+    if (!Array.isArray(world.wastes)) world.wastes = [];
+    else world.wastes.length = 0;
+    fxPuffs = [];
+    petActors.clear();
+  }
+
+  function fertilizeNearestReef(x, hpGain = 4, growGain = 0.025) {
+    let best = null, bestD = 320;
+    for (const k of (world.kelps || [])) {
+      if ((k.hp ?? 0) <= 0) continue;
+      const d = Math.abs(k.x - x);
+      if (d < bestD) { bestD = d; best = k; }
+    }
+    if (best) {
+      best.hp = Math.min(best.maxHp || 100, (best.hp || 0) + hpGain);
+      if (typeof best.growth === 'number') best.growth = Math.min(1, best.growth + growGain);
+      fxPuffs.push({ x: best.x, y: (best.y || world.h - SAND_H) - 24, col: '#6ee7b7', r: 4.5, life: 0.7, max: 0.7 });
+    }
+  }
+
+  function tick(dt) {
+    if (!Array.isArray(world.wastes)) world.wastes = [];
+    const floorY = world.h - SAND_H - 12;
+    const isNight = world.dayFloat < 0.24 || world.dayFloat > 0.78;
+
+    // 1. Fish organic waste generation (gentle & capped at 42 specks)
+    if (world.wastes.length < 42) {
+      for (const f of world.fishes) {
+        if (f.isBoss || f.isKeeper || f.hiddenInCave || f.onDryRock) continue;
+        if (typeof f.wasteCd !== 'number') f.wasteCd = 18 + Math.random() * 26;
+        if (f.hunger >= 45) {
+          f.wasteCd -= dt;
+          if (f.wasteCd <= 0) {
+            f.wasteCd = 28 + Math.random() * 24;
+            const big = f.p.group === 'predator' || f.p.group === 'fighter' || (f.growth || 1) >= 1.15;
+            world.wastes.push({
+              kind: big ? 'large' : 'small',
+              x: clamp(f.x + (Math.random() - 0.5) * 16, 40, world.w - 40),
+              y: clamp(f.y + 8, WATER_TOP + 20, floorY),
+              vy: big ? 28 : 19,
+              age: 0,
+              r: big ? 4.2 : 2.6,
+            });
+            if (world.wastes.length >= 42) break;
+          }
+        }
+      }
+    }
+
+    // Update waste particles
+    for (let i = world.wastes.length - 1; i >= 0; i--) {
+      const w = world.wastes[i];
+      w.age += dt;
+      if (w.age > 135) { world.wastes.splice(i, 1); continue; }
+      if (w.y < floorY) {
+        w.y = Math.min(floorY, w.y + w.vy * dt);
+        w.x = clamp(w.x + Math.sin(w.age * 2.1 + i) * 6 * dt, 36, world.w - 36);
+      } else {
+        // Settled waste gently adds minor NH3 until cleaned by the ecosystem crew
+        world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.007 : 0.0035) * dt);
+      }
+    }
+
+    // 2. 6 Specialized Ecosystem Roles for Existing Species
+    for (const f of world.fishes) {
+      if (f.isBoss || f.isKeeper || f.hiddenInCave || f.onDryRock) continue;
+
+      // Role A: Tép Xanh Dọn Đáy (1013895) — eats small waste pellets
+      if (f.id === 1013895 && world.wastes.length) {
+        let bestIdx = -1, bestD = 240;
+        for (let i = 0; i < world.wastes.length; i++) {
+          const w = world.wastes[i];
+          if (w.kind !== 'small') continue;
+          const d = Math.hypot(w.x - f.x, w.y - f.y);
+          if (d < bestD) { bestD = d; bestIdx = i; }
+        }
+        if (bestIdx >= 0) {
+          const w = world.wastes[bestIdx];
+          if (bestD < 44) {
+            world.wastes.splice(bestIdx, 1);
+            world.nh3 = Math.max(0, world.nh3 - 0.45);
+            f.hunger = Math.min(100, f.hunger + 10);
+            fxPuffs.push({ x: w.x, y: w.y, col: '#a7f3d0', r: 3.5, life: 0.5, max: 0.5 });
+          } else {
+            f.vx += ((w.x - f.x) / bestD) * 55 * dt;
+            f.vy += ((w.y - f.y) / bestD) * 55 * dt;
+          }
+        }
+      }
+
+      // Role B: Cua Nâu Dọn Cát (1014540) — eats large waste & fertilizes nearest Living Reef
+      if (f.id === 1014540 && world.wastes.length) {
+        let bestIdx = -1, bestD = 280;
+        for (let i = 0; i < world.wastes.length; i++) {
+          const w = world.wastes[i];
+          if (w.kind !== 'large') continue;
+          const d = Math.hypot(w.x - f.x, w.y - f.y);
+          if (d < bestD) { bestD = d; bestIdx = i; }
+        }
+        if (bestIdx >= 0) {
+          const w = world.wastes[bestIdx];
+          if (bestD < 52) {
+            world.wastes.splice(bestIdx, 1);
+            world.nh3 = Math.max(0, world.nh3 - 0.85);
+            f.hunger = Math.min(100, f.hunger + 14);
+            fertilizeNearestReef(w.x, 5, 0.03);
+          } else {
+            f.vx += ((w.x - f.x) / bestD) * 52 * dt;
+            f.vy += ((w.y - f.y) / bestD) * 44 * dt;
+          }
+        }
+      }
+
+      // Role C: Cá Trê Hồng Dọn Đáy (1013498) — Night-shift waste & NH3 scrubber
+      if (f.id === 1013498) {
+        const range = isNight ? 360 : 180;
+        if (isNight && world.nh3 > 4) world.nh3 = Math.max(0, world.nh3 - 0.14 * dt);
+        if (world.wastes.length) {
+          let bestIdx = -1, bestD = range;
+          for (let i = 0; i < world.wastes.length; i++) {
+            const d = Math.hypot(world.wastes[i].x - f.x, world.wastes[i].y - f.y);
+            if (d < bestD) { bestD = d; bestIdx = i; }
+          }
+          if (bestIdx >= 0) {
+            const w = world.wastes[bestIdx];
+            if (bestD < 54) {
+              world.wastes.splice(bestIdx, 1);
+              world.nh3 = Math.max(0, world.nh3 - (isNight ? 1.1 : 0.6));
+              f.hunger = Math.min(100, f.hunger + 12);
+              fxPuffs.push({ x: w.x, y: w.y, col: '#f9a8d4', r: 4, life: 0.55, max: 0.55 });
+            } else {
+              const pull = isNight ? 82 : 42;
+              f.vx += ((w.x - f.x) / bestD) * pull * dt;
+              f.vy += ((w.y - f.y) / bestD) * pull * dt;
+            }
+          }
+        }
+      }
+
+      // Role D: Ốc Kẹo Dọn Rêu (1013409) — cleans & gently restores Living Terrain stone caves
+      if (f.id === 1013409 && Array.isArray(world.terrainSites)) {
+        for (const s of world.terrainSites) {
+          if (s.hp <= 0) continue;
+          const sx = s.nx * world.w;
+          if (Math.abs(f.x - sx) < 165 && f.y > floorY - 200) {
+            const mh = window.LivingTerrain?.maxHp?.(s) || 200;
+            if (s.hp < mh) s.hp = Math.min(mh, s.hp + 0.65 * dt);
+            s.growth = Math.min(1, (s.growth || 0) + 0.004 * dt);
+            break;
+          }
+        }
+      }
+
+      // Role E: Cá Bống Ngựa Tím (1014112) — sand sifter that boosts biofilter microbes
+      if (f.id === 1014112 && f.y > floorY - 120) {
+        f.digCd = (f.digCd ?? 4.5) - dt;
+        if (f.digCd <= 0) {
+          f.digCd = 6.5 + Math.random() * 3.5;
+          world.biofilter = Math.min(100, (world.biofilter || 50) + 1.4);
+          fxPuffs.push({ x: f.x, y: floorY - 4, col: '#fde68a', r: 5.5, life: 0.65, max: 0.65 });
+          if (Array.isArray(world.bubbles) && world.bubbles.length < 180) {
+            world.bubbles.push({ x: f.x, y: floorY - 6, r: 2.2, vy: -42, wobble: Math.random() * 6 });
+          }
+        }
+      }
+
+      // Role F: Sứa Buồm Xanh (1013064) — bio-slime toxin absorber (converts NH3 into glow & faster gem drops)
+      if (f.id === 1013064 && world.nh3 > 6) {
+        world.nh3 = Math.max(0, world.nh3 - 0.18 * dt);
+        f.slimeGlow = Math.min(1, (f.slimeGlow || 0) + dt * 1.4);
+        if (typeof f.treasureCd === 'number') f.treasureCd -= dt * 0.45;
+      } else if (f.slimeGlow > 0) {
+        f.slimeGlow = Math.max(0, f.slimeGlow - dt * 0.8);
+      }
+    }
+
+    // 3. Update Owned Ecosystem Helper Pets
+    syncActors();
+    for (const pet of petActors.values()) {
+      ensureSprites();
+      pet.frameT += dt * 5.5;
+      pet.cd -= dt;
+
+      if (pet.id === 'starfish') {
+        pet.y = floorY - 12;
+        let target = null, bestD = Infinity;
+        for (const w of world.wastes) {
+          const d = Math.abs(w.x - pet.x);
+          if (d < bestD) { bestD = d; target = w; }
+        }
+        if (target) {
+          pet.dir = target.x >= pet.x ? 1 : -1;
+          pet.x = clamp(pet.x + pet.dir * 52 * dt, 70, world.w - 70);
+          if (Math.hypot(target.x - pet.x, target.y - pet.y) < 52) {
+            const idx = world.wastes.indexOf(target);
+            if (idx >= 0) world.wastes.splice(idx, 1);
+            world.nh3 = Math.max(0, world.nh3 - 0.9);
+            fertilizeNearestReef(pet.x, 4, 0.025);
+          }
+        } else {
+          pet.x += pet.dir * 26 * dt;
+          if (pet.x < 85) { pet.x = 85; pet.dir = 1; }
+          else if (pet.x > world.w - 85) { pet.x = world.w - 85; pet.dir = -1; }
+        }
+      } else if (pet.id === 'seahorse') {
+        // Actively hunts and collects ANY dropped treasure/gem anywhere in the tank!
+        let target = null, bestD = Infinity;
+        if (Array.isArray(world.treasures)) {
+          for (const tr of world.treasures) {
+            if (tr.age < 0.7) continue;
+            const d = Math.hypot(tr.x - pet.x, tr.y - pet.y);
+            if (d < bestD) { bestD = d; target = tr; }
+          }
+        }
+        if (target) {
+          const dx = target.x - pet.x, dy = target.y - pet.y, len = Math.max(1, Math.hypot(dx, dy));
+          pet.dir = dx >= 0 ? 1 : -1;
+          pet.x = clamp(pet.x + (dx / len) * 185 * dt, 50, world.w - 50);
+          pet.y = clamp(pet.y + (dy / len) * 185 * dt, WATER_TOP + 60, floorY - 20);
+          if (len < 42) {
+            const idx = world.treasures.indexOf(target);
+            if (idx >= 0) window.collectTreasure?.(idx, 'Cá Ngựa Lam');
+          }
+        } else {
+          pet.x += pet.dir * 58 * dt;
+          if (pet.x < 120) { pet.x = 120; pet.dir = 1; }
+          else if (pet.x > world.w - 120) { pet.x = world.w - 120; pet.dir = -1; }
+          pet.y = clamp(world.h * 0.55 + Math.sin(world.timeSec * 1.4 + pet.phase) * 90, WATER_TOP + 100, floorY - 90);
+        }
+      } else if (pet.id === 'dolphin') {
+        // Patrols mid-water creating shimmering O2 bubbles naturally!
+        pet.x += pet.dir * 135 * dt;
+        if (pet.x < 150) { pet.x = 150; pet.dir = 1; }
+        else if (pet.x > world.w - 150) { pet.x = world.w - 150; pet.dir = -1; }
+        pet.y = clamp(WATER_TOP + 230 + Math.sin(world.timeSec * 1.6 + pet.phase) * 95, WATER_TOP + 110, floorY - 210);
+        world.o2 = Math.min(100, world.o2 + 0.65 * dt);
+        if (pet.cd <= 0) {
+          pet.cd = 0.24;
+          if (Array.isArray(world.bubbles) && world.bubbles.length < 180) {
+            world.bubbles.push({ x: pet.x - pet.dir * 38, y: pet.y + 8, r: 2.6 + Math.random() * 2.4, vy: -46 - Math.random() * 24, wobble: Math.random() * 6 });
+          }
+        }
+      }
+    }
+
+    for (let i = fxPuffs.length - 1; i >= 0; i--) {
+      const p = fxPuffs[i];
+      p.life -= dt;
+      p.y -= 18 * dt;
+      if (p.life <= 0) fxPuffs.splice(i, 1);
+    }
+  }
+
+  function render(ctx) {
+    ensureSprites();
+    // 1. Render organic bottom waste specks
+    if (Array.isArray(world.wastes) && world.wastes.length) {
+      ctx.save();
+      for (const w of world.wastes) {
+        ctx.fillStyle = w.kind === 'large' ? 'rgba(120, 86, 54, 0.85)' : 'rgba(148, 120, 84, 0.75)';
+        ctx.beginPath();
+        ctx.ellipse(w.x, w.y, w.r * 1.2, w.r * 0.8, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 2. Render bio-slime detox glow on Sứa Buồm Xanh (1013064)
+    for (const f of world.fishes) {
+      if (f.id === 1013064 && (f.slimeGlow || 0) > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = f.slimeGlow * 0.34;
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath(); ctx.arc(f.x, f.y, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 3. Render Owned Ecosystem Helper Pets
+    for (const pet of petActors.values()) {
+      const frames = SPR[pet.id];
+      const im = frames && frames[Math.floor(pet.frameT) % frames.length];
+      ctx.save();
+      ctx.translate(pet.x, pet.y);
+      // Dolphin & Seahorse sprites face right (+x) or left — dolphin faces right, seahorse faces left
+      const flip = pet.id === 'dolphin' ? (pet.dir < 0 ? -1 : 1) : (pet.id === 'seahorse' ? (pet.dir > 0 ? -1 : 1) : 1);
+      ctx.scale(flip, 1);
+      const w = pet.id === 'dolphin' ? 108 : (pet.id === 'seahorse' ? 56 : 64);
+      const h = pet.id === 'dolphin' ? 72 : (pet.id === 'seahorse' ? 76 : 56);
+      if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -w * 0.5, -h * 0.5, w, h);
+      else { ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+
+    // 4. Cleaning / sifting sparkles
+    if (fxPuffs.length) {
+      ctx.save();
+      for (const p of fxPuffs) {
+        ctx.globalAlpha = clamp(p.life / p.max, 0, 1) * 0.85;
+        ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function shopHtml(cash) {
+    const owned = new Set(ownedList());
+    return `<div class="tide-bm-head" style="margin-top:12px"><h3>🐾 Pet Hệ Sinh Thái (Vĩnh Viễn · Tối đa 1/loài)</h3><small>Tự dọn chất thải đáy, chủ động gom ngọc rơi &amp; sục O₂ tự nhiên</small></div><div class="tide-stock">${PET_IDS.map(id => {
+      const d = PET_DEFS[id];
+      const has = owned.has(id);
+      return `<article><img src="${d.icon}" alt="${d.name}"><div><b>${d.name}</b><small>${d.role}</small><button class="hf-btn ${has ? 'hf-btn-blue' : 'hf-btn-green'}" onclick="EcoCrew.buyPet('${id}')" ${has || (isSurvival() && cash < d.price) ? 'disabled' : ''}>${has ? '✅ Đang nuôi trong bể' : `<img src="ui/hf/coin.png" alt="">${window.FishEconomy?.fmt?.(d.price) || d.price + ' xu'} · Mua`}</button></div></article>`;
+    }).join('')}</div>`;
+  }
+
+  window.EcoCrew = {
+    PET_DEFS,
+    PET_IDS,
+    hasPet,
+    ownedList,
+    validPets,
+    buyPet,
+    toggleSandboxPet,
+    tick,
+    render,
+    shopHtml,
+    reset,
+    _actors: () => petActors,
+  };
+})();

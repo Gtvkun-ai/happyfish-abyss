@@ -113,5 +113,36 @@
 .hf-sell-empty{grid-column:1/-1;text-align:center;padding:24px;color:#356078;font-weight:600}
 
 .economy-mode.zen .eco-bar,.economy-mode.live .eco-bar{display:none!important}
-@media(max-width:1000px),(max-height:760px){.eco-status{top:auto;bottom:80px;right:8px;max-width:min(250px,50%);font-size:10px;padding:5px 7px}.economy-mode .eco-bar{gap:4px}.eco-bar strong{font-size:12px}.hf-nav-btn{padding:3px 7px!important;font-size:10.5px!important}.economy-mode .fish-btn{min-height:94px}}
-@media(max-height:440px){.eco-bar small{display:none}.eco-status{bottom:69px}}
+@media(max-width:1000px),(max-height:760px){
+  .eco-status{top:auto;bottom:8px;left:8px;right:128px;max-width:none;font-size:10px;padding:5px 8px;gap:3px}
+  .eco-status #ecoNotice,.eco-status #ecoRaidHint{display:none}
+  .economy-mode .minimap-wrap{bottom:8px;right:8px}
+  .economy-mode .eco-bar{gap:4px}
+  .eco-bar strong{font-size:12px}
+  .hf-nav-btn{padding:3px 7px!important;font-size:10.5px!important}
+  .economy-mode .fish-btn{min-height:94px}
+}
+@media(max-width:780px){
+  .economy-mode .topbar{flex-wrap:wrap;padding:5px 8px;gap:4px;min-height:0}
+  .economy-mode .brand{order:0;gap:7px}
+  .economy-mode .brand-crest{width:24px;height:24px}
+  .economy-mode .brand-copy>span{font-size:13.5px}
+  .economy-mode .controls{order:1;margin-left:auto}
+  .economy-mode .eco-bar{order:2;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:5px;padding-bottom:1px}
+  .economy-mode .eco-bar::-webkit-scrollbar{display:none}
+  .economy-mode .eco-bar>*{flex-shrink:0}
+  .economy-mode .hf-coin-pill{padding:2px 8px 2px 5px}
+  .economy-mode .hf-coin-pill img{width:16px;height:16px}
+  .economy-mode .eco-bar strong{font-size:12px}
+  .economy-mode .hf-nav-btn{padding:3px 8px!important;font-size:10.5px!important;gap:4px}
+  .economy-mode .hf-nav-btn img{width:14px;height:14px}
+  .economy-mode .meters{order:3;width:100%;gap:8px;font-size:10.5px}
+  .economy-mode #btnLive{display:none!important}
+  .economy-mode .floating-tools{top:6px;left:6px;right:6px;gap:4px}
+  .economy-mode .primary-tools,.economy-mode .view-tools{padding:2px 3px;gap:2px}
+  .economy-mode .floating-tools button,.economy-mode .more-tools>summary{min-height:27px;font-size:10px;padding:2px 5px;gap:3px}
+  .economy-mode .primary-tools>button::before,.economy-mode .view-tools>button::before,.economy-mode .more-tools>summary::before{width:15px;height:15px}
+  .economy-mode #btnFullscreen::after{font-size:10px}
+  .app.economy-mode~.rotate-hint{bottom:82px;padding:5px 11px;font-size:11px}
+}
+@media(max-height:440px){.eco-bar small{display:none}.eco-status{bottom:6px;right:122px}}

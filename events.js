@@ -13,15 +13,15 @@ const WORLD_EVENT_DEFS = {
     title: '🐙 BOSS RAID: KRAKEN VỰC SÂU',
     short: 'Boss Kraken',
     kind: 'boss',
-    dur: 36,
+    dur: 46,
     accent: '#f43f5e',
-    msg: 'Kraken Vực Sâu trỗi dậy! Giết trong 36s — không hạ kịp nó sẽ nuốt cá và nhuộm độc NH₃ toàn bể!'
+    msg: 'Kraken Vực Sâu trỗi dậy! Giết trong 46s — không hạ kịp nó sẽ nuốt cá và nhuộm độc NH₃ toàn bể!'
   },
   boss_angler: {
     title: '🏮 BOSS RAID: ĐÈN LỒNG BÓNG ĐÊM',
     short: 'Boss Đèn Lồng',
     kind: 'boss',
-    dur: 36,
+    dur: 46,
     accent: '#a3e635',
     msg: 'Quái Ngư Đèn Lồng xuất hiện! Nó hút cá vào hàm và NUỐT CHỬNG cá dưới 30% máu — trốn hang hoặc dồn sát thương!'
   },
@@ -29,7 +29,7 @@ const WORLD_EVENT_DEFS = {
     title: '🦈 BOSS RAID: CÁ MẬP HỔ VỰC SÂU',
     short: 'Boss Cá Mập Hổ',
     kind: 'boss',
-    dur: 34,
+    dur: 44,
     accent: '#38bdf8',
     msg: 'Cá Mập Hổ khóa mục tiêu và lao xé xác gây chảy máu! Không hạ kịp sẽ tàn sát đàn cá khi rút lui!'
   },
@@ -37,7 +37,7 @@ const WORLD_EVENT_DEFS = {
     title: '📦 RƯƠNG KHO BÁU HÊN XUI',
     short: 'Rương Kho Báu',
     kind: 'boss',
-    dur: 30,
+    dur: 38,
     accent: '#fbbf24',
     msg: 'Rương Kho Báu Hoàng Kim trồi lên! Đập nát trước khi hết giờ — coi chừng Quái Rương Mimic thức tỉnh cắn chết cá!'
   },
@@ -85,7 +85,7 @@ const WORLD_EVENT_DEFS = {
     title: '🔥 BOSS RAID: KỴ SĨ HẮC LONG',
     short: 'Kỵ Sĩ Hắc Long',
     kind: 'boss',
-    dur: 35,
+    dur: 46,
     accent: '#fb923c',
     msg: 'Kỵ Sĩ Hắc Long càn quét mặt bể, thả mưa cầu lửa nung sôi nước! Không hạ kịp sẽ thiêu rụi cả bể!'
   },
@@ -93,7 +93,7 @@ const WORLD_EVENT_DEFS = {
     title: '⚖️ BOSS RAID: PHÁN QUAN ÂM TI',
     short: 'Phán Quan Âm Ti',
     kind: 'boss',
-    dur: 36,
+    dur: 48,
     accent: '#c084fc',
     msg: 'Phán Quan Âm Ti mở Sổ Sinh Tử điểm danh! Cá bị khóa phải trốn hang hoặc dồn 55 sát thương ngắt chiêu trong 4s!'
   },
@@ -101,7 +101,7 @@ const WORLD_EVENT_DEFS = {
     title: '🐍 BOSS RAID: THẦN RẮN NAGA',
     short: 'Thần Rắn Naga',
     kind: 'boss',
-    dur: 36,
+    dur: 46,
     accent: '#34d399',
     msg: 'Thần Rắn Naga phun sương nọc độc & siết cuộn! Rất cần Cá Bác Sĩ giải độc hoặc dồn sát thương hạ gấp!'
   },
@@ -109,7 +109,7 @@ const WORLD_EVENT_DEFS = {
     title: '🧙 BOSS RAID: PHÙ THỦY NGUYỀN RỦA',
     short: 'Phù Thủy Bóng Đêm',
     kind: 'boss',
-    dur: 34,
+    dur: 44,
     accent: '#a855f7',
     msg: 'Phù Thủy Bóng Đêm gieo bùa hút máu hồi sinh chính nó! Phải dồn burst nhanh trước khi cả bể kiệt quệ!'
   },
@@ -117,7 +117,7 @@ const WORLD_EVENT_DEFS = {
     title: '🍄 ĐẠI DỊCH NẤM ĐỘC BÀO TỬ',
     short: 'Nấm Độc Bào Tử',
     kind: 'boss',
-    dur: 34,
+    dur: 42,
     accent: '#a3e635',
     msg: '3 cụm Nấm Độc mọc lên từ đáy cát phát tán nấm da & nọc độc! Phá sạch toàn bộ trước khi bùng dịch toàn bể!'
   },
@@ -198,7 +198,7 @@ function isRaidEvent(key = eventState.active) {
     || key === 'boss_judge' || key === 'boss_naga' || key === 'boss_witch' || key === 'boss_dragon_rider' || key === 'mushroom_plague';
 }
 function isMajorDangerEvent(key = eventState.active) {
-  return ['boss_kraken', 'boss_angler', 'boss_shark', 'boss_judge', 'boss_naga', 'boss_witch', 'boss_dragon_rider', 'mushroom_plague', 'blood_moon', 'lightning_storm', 'volcano_eruption', 'whirlpool'].includes(key);
+  return ['boss_kraken', 'boss_angler', 'boss_shark', 'boss_judge', 'boss_naga', 'boss_witch', 'boss_dragon_rider', 'mushroom_plague', 'blood_moon', 'lightning_storm', 'deep_freeze', 'volcano_eruption', 'whirlpool'].includes(key);
 }
 function isBloodMoonActive() { return eventState.active === 'blood_moon'; }
 function isSirenPeaceActive() { return eventState.active === 'siren_song'; }
@@ -621,7 +621,7 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
   const caveLv = window.FishEconomy?.upgradeLevel?.('cave') || 0;
   if (f.hiddenInCave) {if(window.LivingTerrain){if(!opts.bypassCave)mult*=Math.max(opts.caveMult??0,LivingTerrain.cover(f))*(1-caveLv*.07);}else mult *= (opts.caveMult ?? 0.16) * (isRaidEvent() && !opts.allowWipe ? 0.45 : 1) * (1 - caveLv * 0.12);}
   if (f.intent === 'shell') mult *= 0.32;
-  if(isRaidEvent()&&!opts.allowWipe)mult*=1-(window.Reef?.shelter(f)||0);
+  if((isRaidEvent()||isMajorDangerEvent())&&!opts.allowWipe)mult*=1-(window.Reef?.shelter(f)||0);
   if (hasTrait(f, 'armored')) mult *= 0.65;
   if (!hasTrait(f, 'bossTaunt') && world.fishes.some(t => t !== f && hasTrait(t, 'bossTaunt') && Math.hypot(t.x - f.x, t.y - f.y) < 170)) {
     mult *= 0.72;

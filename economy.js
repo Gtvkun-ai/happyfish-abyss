@@ -16,7 +16,7 @@
     nest: { name: '🥚 Lồng Ấp Bảo Vệ', desc: '+16% tốc độ ấp/cấp, giảm 25%/cấp sát thương lên trứng & cá con nở khỏe hơn' },
   };
   const firstEvent = 'rescue_drifter';
-  const fresh = () => ({cash:1500, earned:0, spent:0, sold:0, bought:0, wins:0, defeats:0, recovery:0, nextBill:30, nextEvent:firstEvent, lastSupport:-100, lastCast:-999, castDay:1, castsToday:0, marketDay:1, upgrades:{cave:0,filter:0,nest:0}});
+  const fresh = () => ({cash:1500, earned:0, spent:0, sold:0, bought:0, wins:0, defeats:0, recovery:0, nextBill:30, nextEvent:firstEvent, lastSupport:-100, lastCast:-999, castDay:1, castsToday:0, marketDay:1, upgrades:{cave:0,filter:0,nest:0}, soulPearls:0, fallenFavs:[]});
   let account = fresh(), ready = false, restoring = false, storageOK = true, lastSave = 0, noticeUntil = 0, statusUntil = 0, lastUI = -1000;
   let saveBlocked = false;
   const active = () => enabled && !world.live?.active;
@@ -116,6 +116,7 @@
     if (!active() || !ready) return false;
     if (world.eventState?.active && isRaidEvent()) return reject('Không thể bán cá khi đang Raid!');
     const f = world.fishes.find(a => a.uid === uid); if (!f || f.isBoss || f.isKeeper) return false;
+    if (f.favorite) return reject('Cá ưa thích đang khóa bán — bỏ ⭐ trước nếu muốn bán!');
     const value = sellPrice(f);
     if (!skipConfirm && !confirm('Bán ' + f.name + ' · ' + f.p.vi + ' với giá ' + fmt(value) + '?')) return false;
     if (!removeFishForSale(f)) return false;
@@ -143,7 +144,7 @@
       if (list.length <= 1) continue;
       list.sort((a, b) => (b.level || 1) - (a.level || 1) || (b.kills || 0) - (a.kills || 0) || (b.hp || 0) - (a.hp || 0));
       for (const f of list.slice(1)) {
-        if (f.kills < 2 && (f.level || 1) < 3 && !f.genes.colorLabel && !(f.genes.mutations?.length > 0)) set.add(f.uid);
+        if (!f.favorite && f.kills < 2 && (f.level || 1) < 3 && !f.genes.colorLabel && !(f.genes.mutations?.length > 0)) set.add(f.uid);
       }
     }
     return set;
@@ -176,7 +177,7 @@
     const d = window.FishMarket?.demand?.();
     const all = world.fishes.filter(f => !f.isBoss && !f.isKeeper);
     const extraSet = extraUidSet();
-    const key = JSON.stringify([sellFilter, sellSort, locked, account.cash, all.map(f => [f.uid, Math.round(f.hp), f.level, sellPrice(f)])]);
+    const key = JSON.stringify([sellFilter, sellSort, locked, account.cash, all.map(f => [f.uid, Math.round(f.hp), f.level, !!f.favorite, f.name, sellPrice(f)])]);
     if (!force && lastSellKey === key) return;
     lastSellKey = key;
     const totalVal = all.reduce((s, f) => s + sellPrice(f), 0);
@@ -217,9 +218,10 @@
         <div class="hf-sell-foot">
           <span class="hf-price-chip"><img src="ui/hf/coin.png" alt=""><b>${fmt(val)}</b></span>
           <div class="hf-sell-btns">
+            <button type="button" class="hf-btn hf-btn-blue hf-btn-sm hf-star-btn" title="${f.favorite ? 'Bỏ ưa thích' : 'Đánh dấu ưa thích (lưu hồn khi chết)'}" onclick="toggleFavoriteFish(${f.uid})"><img src="ui/hf/${f.favorite ? 'star_on' : 'star_off'}.png" alt="★"></button>
             <button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" title="Đặt tên cá" onclick="renameFish(${f.uid})">✏️</button>
             <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="selectFish(${f.uid});document.getElementById('ecoSellModal').close()">Soi</button>
-            <button type="button" class="hf-btn hf-btn-green hf-btn-sm" ${locked ? 'disabled' : ''} onclick="FishEconomy.sellOneDirect(${f.uid})">Bán</button>
+            <button type="button" class="hf-btn hf-btn-green hf-btn-sm" ${locked || f.favorite ? 'disabled' : ''} title="${f.favorite ? 'Cá ưa thích đang khóa bán' : ''}" onclick="FishEconomy.sellOneDirect(${f.uid})">Bán</button>
           </div>
         </div>
       </article>`;
@@ -270,6 +272,94 @@
     if(countDaily){account.lastCast=world.timeSec;account.castsToday=(account.castsToday||0)+1;}
     save();
   }
+  function recordFallenFav(f, reason = '') {
+    if (!active() || !ready || !f || !f.favorite) return false;
+    if (!Array.isArray(account.fallenFavs)) account.fallenFavs = [];
+    const rec = {
+      id: f.id,
+      name: String(f.name || f.p?.vi || 'Cá quý').replace(/[<>]/g, '').slice(0, 24),
+      customNamed: !!f.customNamed,
+      gender: f.gender === 'F' ? 'F' : 'M',
+      generation: Math.max(0, Math.floor(f.generation || 0)),
+      lineage: Number.isSafeInteger(f.lineage) ? f.lineage : 1,
+      level: clamp(Math.floor(f.level || 1), 1, 5),
+      exp: Math.max(0, Math.floor(f.exp || 0)),
+      growth: clamp(Number(f.growth) || 1, 0.4, 1.5),
+      kills: Math.max(0, Math.floor(f.kills || 0)),
+      genes: {
+        sizeGene: Number(f.genes?.sizeGene) || 1,
+        speedGene: Number(f.genes?.speedGene) || 1,
+        immuneGene: Number(f.genes?.immuneGene) || 1,
+        aggressionOffset: Number(f.genes?.aggressionOffset) || 0,
+        curiosityGene: Number(f.genes?.curiosityGene) || 0.5,
+        socialGene: Number(f.genes?.socialGene) || 0.5,
+        courageGene: Number(f.genes?.courageGene) || 0.5,
+        tint: Array.isArray(f.genes?.tint) ? f.genes.tint.slice(0, 3).map(Number) : [1, 1, 1],
+        colorLabel: String(f.genes?.colorLabel || '').replace(/[<>]/g, '').slice(0, 24),
+        mutations: Array.isArray(f.genes?.mutations) ? f.genes.mutations.map(m => String(m).replace(/[<>]/g, '').slice(0, 28)).slice(0, 4) : [],
+      },
+      diedDay: Math.max(1, Math.floor(world.dayCount || 1)),
+    };
+    account.fallenFavs.unshift(rec);
+    if (account.fallenFavs.length > 6) account.fallenFavs.length = 6;
+    addLog(`✨ Linh hồn cá ưa thích <b>${rec.name}</b> đã lưu vào Đền Hồi Sinh (hạ Phán Quan Âm Ti hoặc gặp Hải Yêu Siren để gọi về).`, 'env');
+    notice(`✨ Đã lưu hồn cá ưa thích: ${rec.name}`);
+    save();
+    return true;
+  }
+  function grantSoulPearl(n = 1) {
+    if (!active() || !ready || n <= 0) return false;
+    account.soulPearls = (Number(account.soulPearls) || 0) + Math.floor(n);
+    addLog(`🔮 Đoạt được <b>+${Math.floor(n)} Ngọc Hoàn Hồn</b> từ Sổ Sinh Tử! Mở <b>Nâng cấp</b> để hồi sinh cá ưa thích.`, 'birth');
+    notice(`🔮 +${Math.floor(n)} Ngọc Hoàn Hồn!`);
+    refresh(); save();
+    return true;
+  }
+  function reviveFav(idx = 0) {
+    if (!active() || !ready || !Array.isArray(account.fallenFavs) || !account.fallenFavs[idx]) return reject('Không có linh hồn cá ưa thích để hồi sinh');
+    if (world.fishes.length + world.eggs.length >= HARD_CAP) return reject('Bể đã chạm giới hạn 100 sinh vật');
+    const rec = account.fallenFavs[idx];
+    const hasPearl = (Number(account.soulPearls) || 0) >= 1;
+    const sirenOn = world.eventState?.active === 'siren_song';
+    if (!hasPearl && !sirenOn) return reject('Cần 1 Ngọc Hoàn Hồn (hạ Phán Quan Âm Ti) hoặc 300 xu khi có Hải Yêu Siren!');
+    if (!hasPearl && !spend(300, 'Siren hồi sinh ' + rec.name)) return false;
+    const rx = clamp(world.cam.x || world.w * 0.5, 180, world.w - 180);
+    const ry = clamp(world.h * 0.48, WATER_TOP + 120, world.h - SAND_H - 120);
+    const f = typeof spawnFish === 'function' ? spawnFish(rec.id, rx, ry, rec.growth, false, null, null, true, true) : null;
+    if (!f) return reject('Không thể triệu hồi cá này');
+    if (hasPearl) account.soulPearls = Math.max(0, (Number(account.soulPearls) || 0) - 1);
+    f.name = rec.name;
+    f.customNamed = !!rec.customNamed;
+    f.favorite = true;
+    f.gender = rec.gender === 'F' ? 'F' : 'M';
+    f.generation = rec.generation || 0;
+    f.lineage = rec.lineage || f.uid;
+    f.level = clamp(rec.level || 1, 1, 5);
+    f.exp = rec.exp || 0;
+    f.kills = rec.kills || 0;
+    if (rec.genes) {
+      f.genes = { ...f.genes, ...rec.genes, tint: [...(rec.genes.tint || [1, 1, 1])], mutations: [...(rec.genes.mutations || [])] };
+      f.speedMul = f.genes.speedGene;
+    }
+    const tierMul = window.getEvoTier ? getEvoTier(f.level).hpMul : 1;
+    const natMul = window.nativeHpMul ? nativeHpMul(f.generation) : 1;
+    f.maxHp = f.p.hp * f.growth * f.genes.sizeGene * tierMul * natMul;
+    f.hp = f.maxHp;
+    f.hunger = 88;
+    f.stamina = 100;
+    const sc = fishScale(f);
+    f.skel.scaleX = sc * (f.facing < 0 ? 1 : -1);
+    f.skel.scaleY = sc;
+    f.skel.x = f.x; f.skel.y = -f.y;
+    f.skel.updateWorldTransform();
+    account.fallenFavs.splice(idx, 1);
+    world.shockwaves.push({ x: f.x, y: f.y, r: 16, maxR: 220, life: 0.9, maxLife: 0.9, color: '#fde047' });
+    addPopup(f.x, f.y - 36, `✨ HỒI SINH: ${f.name}!`, '#fde047');
+    addLog(`✨ <b>HỒI SINH THÀNH CÔNG!</b> Cá ưa thích <b>${f.name}</b> (${f.p.vi} · Lv.${f.level}) đã trở lại bể!`, 'birth');
+    soundEffect('birth', f.x, f.y);
+    updateSidebarUI(); refresh(); save();
+    return f;
+  }
   function rescueAid(){
     if(!active()||!ready||world.eventState?.active!=='rescue_drifter')return reject('Chỉ dùng khi có Cá lạc bầy');
     const rf=world.fishes.find(f=>f.uid===world.eventState.rescueUid);if(!rf)return reject('Không tìm thấy cá lạc bầy');
@@ -314,7 +404,9 @@
     const sh=el('ecoShelter');if(sh){const danger=!!(world.eventState?.active&&(isRaidEvent()||window.isMajorDangerEvent?.()));const on=!!world.eventState?.shelterOrder;sh.hidden=!danger;sh.classList.toggle('is-active',on);sh.disabled=!world.fishes.length||world.speed===0;sh.textContent=on?'⚔️ Tiếp chiến (Đang trú hang)':'🛡️ Gọi trú hang · 0 xu';}
     const help=el('ecoSupport');if(help){help.hidden=!isRaidEvent();help.disabled=!world.fishes.length||world.speed===0||world.timeSec-account.lastSupport<6||account.cash<25;help.textContent=world.timeSec-account.lastSupport<6?'Chi viện · '+Math.ceil(6-(world.timeSec-account.lastSupport))+'s':'⚡ Chi viện · 25 xu';}
     const aid=el('ecoRescueAid');if(aid){aid.hidden=world.eventState?.active!=='rescue_drifter';aid.disabled=world.speed===0||account.cash<20;}
+    const sr=el('ecoSirenRevive');if(sr){const hasFallen=Array.isArray(account.fallenFavs)&&account.fallenFavs.length>0;const sirenOn=world.eventState?.active==='siren_song';sr.hidden=!(sirenOn&&hasFallen);sr.disabled=world.speed===0||((Number(account.soulPearls)||0)<1&&account.cash<300);sr.textContent=(Number(account.soulPearls)||0)>=1?'🧜‍♀️ Hồi sinh cá quý (1 Ngọc)':'🧜‍♀️ Siren hồi sinh · 300 xu';}
     const upg=el('ecoUpgrades');if(upg&&el('ecoPanel')?.open){upg.innerHTML=Object.entries(UPGRADE_DEFS).map(([k,d])=>{const lv=upgradeLevel(k),maxed=lv>=UPGRADE_MAX,cost=maxed?0:UPGRADE_COST[lv];return `<div class="eco-upg-row"><div><b>${d.name} · Lv.${lv}/${UPGRADE_MAX}</b><small>${d.desc}</small></div><button type="button" class="hf-btn hf-btn-blue hf-btn-sm" ${maxed||account.cash<cost?'disabled':''} onclick="FishEconomy.upgrade('${k}')">${maxed?'Tối đa':fmt(cost)}</button></div>`;}).join('');}
+    const altar=el('ecoSoulAltar');if(altar&&el('ecoPanel')?.open){const pearls=Number(account.soulPearls)||0,sirenOn=world.eventState?.active==='siren_song',list=Array.isArray(account.fallenFavs)?account.fallenFavs:[];const canRevive=pearls>=1||(sirenOn&&account.cash>=300);const btnLbl=pearls>=1?'Hồi sinh (1 Ngọc)':(sirenOn?'Siren (300 xu)':'Cần Ngọc / Siren');const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));altar.innerHTML=`<div class="eco-soul-head"><b><img src="ui/hf/soul_pearl.png" alt="">Đền Hồi Sinh Cá Ưa Thích</b><span class="hf-price-chip"><img src="ui/hf/soul_pearl.png" alt=""><b>${pearls} Ngọc</b></span></div><small>Đánh dấu ⭐ tối đa 3 cá ưa thích. Hạ <b>Phán Quan Âm Ti</b> nhận Ngọc Hoàn Hồn, hoặc gặp <b>Hải Yêu Siren</b> trả 300 xu để gọi cá về nguyên gen &amp; cấp.</small>${list.length?`<div class="eco-soul-list">${list.map((r,idx)=>`<div class="eco-upg-row"><div class="eco-soul-info"><img src="${SPECIES[r.id]?.iconUrl||''}" alt=""><div><b>⭐ ${esc(r.name)}</b><small>${SPECIES[r.id]?.profile?.vi||'Cá'} · Lv.${r.level||1} · F${r.generation||0}${r.genes?.colorLabel?' · 🎨 '+esc(r.genes.colorLabel):''}</small></div></div><button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" ${!canRevive?'disabled':''} onclick="FishEconomy.reviveFav(${idx})">${btnLbl}</button></div>`).join('')}</div>`:'<small class="eco-soul-empty">Chưa có linh hồn cá ưa thích nào cần hồi sinh.</small>'}`;}
     if(el('ecoRescue'))el('ecoRescue').hidden=!!(world.fishes.length||world.eggs.length||world.eventState?.active);
     if(el('ecoNotice')&&performance.now()>noticeUntil)el('ecoNotice').textContent=saveBlocked?'Save lỗi · chưa ghi đè':storageOK?'Tự lưu · không tiến thời gian khi đóng':'Không lưu được · hãy xuất JSON';
     if(el('ecoStats'))el('ecoStats').textContent='Thu '+fmt(account.earned)+' · Chi '+fmt(account.spent)+' · Bán '+account.sold+' · Raid '+account.wins+' thắng / '+account.defeats+' thua';
@@ -327,6 +419,8 @@
   function snapshot(){const tank={};for(const k of fields)tank[k]=world[k];tank.caveOwners=world.caves.map(c=>c.ownerUid);tank.fishes=world.fishes.map(({p,...f})=>f);const event={...eventState,lastAttackerUid:eventState.lastAttacker?.uid??null};delete event.bundleReady;return encode({version:1,account,tank,event,savedAt:Date.now()});}
   function validate(s){if(!s||s.version!==1||!s.account||!s.tank||!s.event)throw Error('Sai định dạng save');const t=s.tank,a=s.account;if(window.Tides&&!Tides.valid(a.tides))throw Error('Dữ liệu nợ hoặc chợ giống không hợp lệ');
     if(a.upgrades!=null&&(typeof a.upgrades!=='object'||Array.isArray(a.upgrades)||['cave','filter','nest'].some(k=>k in a.upgrades&&(!Number.isSafeInteger(a.upgrades[k])||a.upgrades[k]<0||a.upgrades[k]>UPGRADE_MAX))))throw Error('Dữ liệu nâng cấp không hợp lệ');
+    if(a.soulPearls!=null&&(!Number.isSafeInteger(a.soulPearls)||a.soulPearls<0))throw Error('Dữ liệu Ngọc Hoàn Hồn không hợp lệ');
+    if(a.fallenFavs!=null&&(!Array.isArray(a.fallenFavs)||a.fallenFavs.length>6||a.fallenFavs.some(r=>!r||!SPECIES[r.id]||typeof r.name!=='string')))throw Error('Dữ liệu linh hồn không hợp lệ');
     if(!Number.isFinite(a.cash)||a.cash<0||a.cash>1e12||!Array.isArray(t.fishes)||!Array.isArray(t.eggs)||t.fishes.length+t.eggs.length>HARD_CAP||!MAPS[t.bgId]||!(t.lineages instanceof Map)||!t.disaster||!t.cam||!Number.isFinite(t.timeSec)||!Array.isArray(t.kelps)||!Array.isArray(t.pellets)||!Array.isArray(t.corpses))throw Error('Dữ liệu bể không hợp lệ');
     const ids=new Set();for(const f of t.fishes){if(!SPECIES[f.id]||!Number.isSafeInteger(f.uid)||f.uid<1||ids.has(f.uid)||!f.genes||!Array.isArray(f.genes.tint)||!Array.isArray(f.genes.mutations)||!Number.isFinite(f.hp)||!Number.isFinite(f.maxHp)||f.hp<=0||f.maxHp<=0||!Number.isFinite(f.x)||!Number.isFinite(f.y)||!Number.isFinite(f.growth)||f.growth<=0||![f.genes.sizeGene,f.genes.speedGene,f.genes.immuneGene,f.genes.aggressionOffset,f.hunger,f.stamina,f.age,f.level,f.exp].every(Number.isFinite)||f.level<1||f.level>5||typeof f.name!=='string')throw Error('Cá không hợp lệ');ids.add(f.uid);}
     for(const e of t.eggs)if(!SPECIES[e.id]||!e.parent?.genes||!e.mate?.genes||!Number.isFinite(e.progress)||!Number.isFinite(e.health))throw Error('Trứng không hợp lệ');
@@ -340,7 +434,7 @@
     for(const rec of t.fishes){const f=spawnFish(rec.id,rec.x,rec.y,rec.growth,false,null,null,true);if(!f)throw Error('Không thể tạo cá từ save');Object.assign(f,rec);f.pendingTurnFlip=false;f.turnCooldown=0;f.nav=null;f.memory=f.memory||{poison:new Map(),grudge:null,alarm:null};if(!(f.memory.poison instanceof Map))f.memory.poison=new Map();if(f.dexObserved&&!(f.dexObserved instanceof Set))f.dexObserved=new Set();const sc=fishScale(f);f.skel.scaleX=sc*(f.facing<0?1:-1);f.skel.scaleY=sc;f.skel.x=f.x;f.skel.y=-f.y;f.skel.updateWorldTransform();}
     world.lineages=savedLines;world.nextFishUid=Math.max(Number(t.nextFishUid)||1,1,...world.fishes.map(f=>f.uid+1),...world.eggs.map(e=>Math.max(e.parent.uid,e.mate.uid)+1));world.caves.forEach((c,i)=>c.ownerUid=t.caveOwners?.[i]??null);
     const e=s.event;for(const k of ['active','timer','maxTimer','elapsed','bolts','beams','flashAlpha','snow','vents','whirlpool','bossDmgByOwner','lastBossIdx','casualties','shelterOrder','rescueUid','rescueSaved'])if(k in e)eventState[k]=e[k];eventState.shelterOrder=!!eventState.shelterOrder;eventState.rescueSaved=!!eventState.rescueSaved;eventState.actors=[];for(const rec of e.actors){const a=createEventActor(rec.id,{...rec,bodyLength:rec.scale*Math.max(80,EVENT_SPECIES[rec.id].spineJson.skeleton.width||240)});if(!a)throw Error('Không thể tạo Boss từ save');Object.assign(a,rec);a.skel.x=a.x;a.skel.y=-a.y;a.skel.scaleX=a.facing*a.scale;a.skel.scaleY=a.scale;a.skel.updateWorldTransform();eventState.actors.push(a);}eventState.lastAttacker=world.fishes.find(f=>f.uid===e.lastAttackerUid)||null;
-    account={...fresh(),...s.account,upgrades:{...fresh().upgrades,...(s.account.upgrades||{})}};window.LivingWorld?.reset();window.FishMarket?.resetUI();window.Tides?.reset();el('bgSelect').value=world.bgId;el('tempSlider').value=world.userTemp;setSpeed([0,1,2,5].includes(t.speed)?t.speed:1);clampCamera();updateSidebarUI();
+    account={...fresh(),...s.account,upgrades:{...fresh().upgrades,...(s.account.upgrades||{})},soulPearls:Math.max(0,Math.floor(Number(s.account.soulPearls)||0)),fallenFavs:Array.isArray(s.account.fallenFavs)?s.account.fallenFavs.slice(0,6):[]};window.LivingWorld?.reset();window.FishMarket?.resetUI();window.Tides?.reset();el('bgSelect').value=world.bgId;el('tempSlider').value=world.userTemp;setSpeed([0,1,2,5].includes(t.speed)?t.speed:1);clampCamera();updateSidebarUI();
   }finally{restoring=false;}}
   function save(){if(!active()||!ready||restoring||saveBlocked)return false;lastSave=performance.now();try{localStorage.setItem(KEY,snapshot());storageOK=true;return true;}catch(e){storageOK=false;return false;}}
   function startNew(){window.LivingWorld?.reset();window.FishMarket?.resetUI();window.Tides?.reset();stopActiveEvent(true);clearTank();account=fresh();world.timeSec=0;world.dayFloat=8/24;world.dayCount=1;world.nextFishUid=1;world.disaster.cooldown=120;for(const id of [1013409,1013895,1014613,1014613,1014565,1014565]){const f=spawnFish(id);if(f&&f.p.group==='prey')f.gender=world.fishes.filter(a=>a.id===id).length%2?'M':'F';}resetCameraView();addLog('🌊 Khởi đầu sinh tồn với 6 sinh vật và 1.500 xu. Gây giống từ Tiệm Mira; biển sẽ có biến động nhẹ đầu tiên sau 120 giây.','birth');}
@@ -353,5 +447,5 @@
   function manualSave(){if(saveBlocked&&confirm('Save cũ không đọc được. Ghi đè bằng bể hiện tại? Hành động này không hoàn tác.'))saveBlocked=false;if(save())notice('Đã lưu bể');else reject('Không thể lưu. Hãy xuất JSON.');}
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>5000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,spend,credit,recovery,markCast,rescueAid,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,download,upload,notice,refresh,account:()=>({...account}),snapshot};
+  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,download,upload,notice,refresh,account:()=>({...account}),snapshot};
 })();

@@ -717,6 +717,7 @@
   function killFish(victim, reason, killer = null) {
     const idx = world.fishes.indexOf(victim);
     if (idx < 0) return;
+    if (victim.favorite) window.FishEconomy?.recordFallenFav?.(victim, reason);
     window.LivingWorld?.lost(victim,killer);
     world.fishes.splice(idx, 1);
     window.dexDeath?.(victim);
@@ -846,6 +847,20 @@
     window.FishEconomy?.save?.();
     return true;
   };
+  window.toggleFavoriteFish = (uid) => {
+    const f = world.fishes.find(x => x.uid === uid);
+    if (!f || f.isBoss || f.isKeeper) return false;
+    if (!f.favorite && window.FishEconomy?.active() && world.fishes.filter(x => x.favorite).length >= 3) {
+      FishEconomy.notice('Tối đa 3 cá ưa thích cùng lúc! Bỏ ⭐ bớt 1 con trước.');
+      return false;
+    }
+    f.favorite = !f.favorite;
+    addPopup(f.x, f.y - 26, f.favorite ? '⭐ Cá ưa thích!' : 'Đã bỏ ⭐', f.favorite ? '#fde047' : '#cbd5e1');
+    updateSidebarUI();
+    window.FishEconomy?.renderSellModal?.(true);
+    window.FishEconomy?.save?.();
+    return f.favorite;
+  };
   function updateSidebarUI() {
     // Leaderboard
     const sorted = [...world.fishes].sort((a, b) => (b.kills * 100 + b.age) - (a.kills * 100 + a.age)).slice(0, 5);
@@ -898,8 +913,8 @@
         <img src="${f.sp.iconUrl}">
         <div style="flex:1;min-width:0">
           <div class="insp-name" style="display:flex;align-items:center;justify-content:space-between;gap:4px">
-            <span>${escHtml(f.name)} · F${f.generation} <span class="badge ${rCls}">${rTxt}</span></span>
-            <span style="display:inline-flex;gap:3px;flex-shrink:0"><button onclick="renameFish(${f.uid})" title="Đặt tên cá" style="padding:2px 6px;font-size:10px;border-radius:6px">✏️</button><button onclick="toggleFollowFish(${f.uid})" style="padding:2px 6px;font-size:10px;border-radius:6px;${world.cam.followUid === f.uid ? 'background:#0284c7;border-color:#7dd3fc;color:#fff' : ''}">${world.cam.followUid === f.uid ? '🎥 Đang theo' : '🎥 Theo dõi'}</button></span>
+            <span>${f.favorite ? '⭐ ' : ''}${escHtml(f.name)} · F${f.generation} <span class="badge ${rCls}">${rTxt}</span></span>
+            <span style="display:inline-flex;gap:3px;flex-shrink:0"><button onclick="toggleFavoriteFish(${f.uid})" title="${f.favorite ? 'Bỏ cá ưa thích (đang khóa bán & lưu hồn)' : 'Đánh dấu cá ưa thích (tối đa 3 con · có thể hồi sinh)'}" style="padding:2px 5px;border-radius:6px;display:inline-flex;align-items:center"><img src="ui/hf/${f.favorite ? 'star_on' : 'star_off'}.png" alt="★" style="width:14px;height:14px;object-fit:contain"></button><button onclick="renameFish(${f.uid})" title="Đặt tên cá" style="padding:2px 6px;font-size:10px;border-radius:6px">✏️</button><button onclick="toggleFollowFish(${f.uid})" style="padding:2px 6px;font-size:10px;border-radius:6px;${world.cam.followUid === f.uid ? 'background:#0284c7;border-color:#7dd3fc;color:#fff' : ''}">${world.cam.followUid === f.uid ? '🎥 Đang theo' : '🎥 Theo dõi'}</button></span>
           </div>
           <div style="color:var(--muted);font-size:11px">${f.p.vi} · ${f.p.role} · Giới: ${f.gender} · Cỡ: ${Math.round(fishSize(f))} px</div>
         </div>

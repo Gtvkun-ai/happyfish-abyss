@@ -834,6 +834,7 @@ function spawnLightningBolt(tx, floorY) {
 function handleBossVictory(boss, isTreasureJackpot = false) {
   window.LivingWorld?.survived();
   window.FishEconomy?.victory(boss,isTreasureJackpot);
+  if (boss?.subKind === 'judge') window.FishEconomy?.grantSoulPearl?.(1);
   const bx = boss.x, by = boss.y;
   const bossTitle = boss.name || 'Boss Vực Sâu';
   world.shake = 16;

@@ -49,7 +49,18 @@
 .eco-status #ecoShelter.is-active{border-color:#38bdf8;background:linear-gradient(180deg,#0e6991,#0b4663);color:#e0f7ff;box-shadow:0 0 0 1px rgba(56,189,248,.35)}
 .eco-status #ecoSupport{border-color:#f4c44e;background:linear-gradient(180deg,#6e4e18,#49320c);color:#ffebb0}
 .eco-status #ecoRescueAid{border-color:#34d399;background:linear-gradient(180deg,#11664d,#0b4232);color:#d1fae5}
+.eco-status #ecoSirenRevive{border-color:#5eead4;background:linear-gradient(180deg,#0f766e,#115e59);color:#ccfbf1}
 .eco-upgrades{display:grid;gap:7px;margin:10px 0 12px}
+.eco-soul-altar{display:grid;gap:6px;margin:12px 0;padding:10px 11px;border-radius:12px;background:rgba(255,255,255,.76);border:1.5px solid #c4a7f5;color:#14364b}
+.eco-soul-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.eco-soul-head>b{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:#3b1f6e}
+.eco-soul-head>b img{width:20px;height:20px;object-fit:contain}
+.eco-soul-list{display:grid;gap:6px;margin-top:4px}
+.eco-soul-info{display:flex;align-items:center;gap:8px;min-width:0}
+.eco-soul-info img{width:38px;height:32px;object-fit:contain;flex:none}
+.eco-soul-empty{font-style:italic;color:#4f6b80!important}
+.hf-star-btn{padding:4px 7px!important}
+.hf-star-btn img{width:14px;height:14px}
 .eco-upg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.72);border:1.5px solid #8fd2ea;color:#14364b}
 .eco-upg-row>div{display:grid;gap:2px;min-width:0}
 .eco-upg-row b{font-size:12.5px;color:#0e3d59}

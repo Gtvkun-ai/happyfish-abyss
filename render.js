@@ -344,16 +344,19 @@ function renderOverlayFX() {
       fx.stroke();
       fx.setLineDash([]);
     }
-    if (f.customNamed && !quietUi && (!f.hiddenInCave || isSel)) {
+    if ((f.customNamed || f.favorite) && !quietUi && (!f.hiddenInCave || isSel)) {
       const ny = Math.max(WATER_TOP + 12, headY - (showIcon ? 32 : 12));
+      const label = (f.favorite ? '⭐ ' : '') + (f.customNamed ? f.name : '');
       fx.save();
       fx.font = 'bold 11px system-ui, sans-serif';
       fx.textAlign = 'center';
-      const tw = fx.measureText(f.name).width;
-      fx.fillStyle = isSel ? 'rgba(14, 58, 86, 0.85)' : 'rgba(8, 22, 34, 0.72)';
-      fx.beginPath(); fx.roundRect(f.x - tw * 0.5 - 6, ny - 10, tw + 12, 16, 6); fx.fill();
-      fx.fillStyle = isSel ? '#fde047' : '#e0f2fe';
-      fx.fillText(f.name, f.x, ny + 2);
+      if (f.customNamed) {
+        const tw = fx.measureText(label).width;
+        fx.fillStyle = isSel ? 'rgba(14, 58, 86, 0.85)' : 'rgba(8, 22, 34, 0.72)';
+        fx.beginPath(); fx.roundRect(f.x - tw * 0.5 - 6, ny - 10, tw + 12, 16, 6); fx.fill();
+      }
+      fx.fillStyle = f.favorite || isSel ? '#fde047' : '#e0f2fe';
+      fx.fillText(label.trim(), f.x, ny + 2);
       fx.restore();
     }
   }

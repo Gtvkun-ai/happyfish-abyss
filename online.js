@@ -755,6 +755,7 @@
   let friendSearchResults = [];
   let cachedFriendships = [];
   let friendProfiles = new Map();
+  let onlineDirectory = [];
   let loadingFriends = false;
   let friendTankRaf = 0;
   let friendTankState = null;
@@ -774,13 +775,16 @@
     loadingFriends = true;
     renderFriendsPanel();
     try {
-      const { data: rows } = await sb
-        .from('friendships')
-        .select('id, requester_id, addressee_id, status, created_at')
-        .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
-        .order('created_at', { ascending: false });
+      const [frRes, dirRes] = await Promise.all([
+        sb.from('friendships')
+          .select('id, requester_id, addressee_id, status, created_at')
+          .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
+          .order('created_at', { ascending: false }),
+        sb.rpc('list_online_players', { p_limit: 24 }),
+      ]);
 
-      cachedFriendships = rows || [];
+      cachedFriendships = frRes.data || [];
+      onlineDirectory = dirRes.data?.ok ? (dirRes.data.players || []) : [];
       const ids = [...new Set(cachedFriendships.flatMap(r => [r.requester_id, r.addressee_id]).filter(id => id && id !== user.id))];
       if (ids.length) {
         const { data: profs } = await sb.from('profiles').select('id, display_name').in('id', ids);
@@ -945,7 +949,36 @@
       }
     `;
 
-    host.innerHTML = searchHtml + reqHtml + listHtml;
+    const communityList = onlineDirectory.filter(p => p.id !== user.id);
+    const communityHtml = `
+      <div class="online-section-title">🌐 Cộng Đồng Online (${communityList.length} người chơi gần nhất · tối đa 24)</div>
+      ${loadingFriends && !communityList.length ? '<div class="online-empty">⏳ Đang tải danh sách người chơi Online...</div>' : !communityList.length
+        ? '<div class="online-empty">Chưa có người chơi nào khác online gần đây.</div>'
+        : `<div class="civ-grid">${communityList.map(p => {
+            const rel = getFriendshipWith(p.id);
+            let friendBtn = `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.sendFriendRequest('${p.id}')">➕ Kết bạn</button>`;
+            if (rel?.status === 'accepted') friendBtn = `<span class="civ-pill civ-positive">🤝 Bạn bè</span>`;
+            else if (rel?.status === 'pending' && rel.requester_id === user.id) friendBtn = `<span class="civ-pill">⏳ Đã mời</span>`;
+            else if (rel?.status === 'pending' && rel.addressee_id === user.id) friendBtn = `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.acceptFriendRequest('${rel.id}')">✅ Đồng ý</button>`;
+            const statusLbl = p.is_online ? '<span class="civ-pill civ-positive">🟢 Online</span>' : `<span class="civ-pill">🕒 ${p.last_seen ? formatTimeShort(p.last_seen) : 'Mới'}</span>`;
+            return `
+              <article class="civ-card">
+                <div class="civ-row" style="border:none;padding:0">
+                  <b>👤 ${esc(p.display_name)}</b>
+                  ${statusLbl}
+                </div>
+                <small>Ngày ${p.day} · 🐟 ${p.fish_count} cá · 💰 ${fmtXu(p.coins)}</small>
+                <div class="civ-row" style="border:none;padding-bottom:0;margin-top:6px;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${p.id}')">👁️ Xem bể mini</button>
+                  ${friendBtn}
+                </div>
+              </article>
+            `;
+          }).join('')}</div>`
+      }
+    `;
+
+    host.innerHTML = searchHtml + reqHtml + listHtml + communityHtml;
   }
 
   // Group duplicate species cleanly for mini showcase view

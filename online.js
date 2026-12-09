@@ -3,13 +3,18 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
-  const CLIENT_BUILD = '20261209z69';
+  const CLIENT_BUILD = '20261209z70';
   const UPDATE_POLL_MS = 45000;
   let updateReloading = false;
   let updatePollTimer = null;
 
-  async function triggerAutoUpdate(reason) {
+  async function triggerAutoUpdate(reason, targetBuild) {
     if (updateReloading) return;
+    try {
+      const prev = JSON.parse(sessionStorage.getItem('hf_auto_upd') || 'null');
+      if (prev && prev.build === targetBuild && (Date.now() - Number(prev.at || 0)) < 600000) return;
+      sessionStorage.setItem('hf_auto_upd', JSON.stringify({ build: targetBuild || '', at: Date.now() }));
+    } catch {}
     updateReloading = true;
     try {
       if (user && window.FishEconomy?.ready?.()) await syncCloudSave(true);
@@ -35,7 +40,9 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data?.build && data.build !== CLIENT_BUILD) {
-        await triggerAutoUpdate('🔄 Có bản cập nhật mới (' + data.build + ') — đang tự tải lại...');
+        await triggerAutoUpdate('🔄 Có bản cập nhật mới (' + data.build + ') — đang tự tải lại...', data.build);
+      } else if (data?.build === CLIENT_BUILD) {
+        try { sessionStorage.removeItem('hf_auto_upd'); } catch {}
       }
     } catch {}
   }

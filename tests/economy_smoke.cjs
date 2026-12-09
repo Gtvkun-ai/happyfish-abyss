@@ -34,6 +34,8 @@ eventState.bundleReady=true;buildEnvironmentGeometry();`,context);return context
  const cash=FishEconomy.account().cash;FishEconomy.sell(f.uid);ok(FishEconomy.account().cash===cash,'no sell during raid');
  handleBossVictory(eventState.actors[0]);ok(FishEconomy.account().wins===1&&FishEconomy.account().cash>cash,'raid reward');ok(!eventState.active,'raid ended');
  const a=world.eggs[0];a.progress=a.duration;updateNursery(.033);ok(world.fishes.some(f=>f.generation===5),'hatch restored egg');
+ const esTarget=world.fishes.find(f=>!f.favorite&&f.hp>0);const esCount=world.fishes.length;const esJson=FishEconomy.escrowRemoveFish(esTarget.uid);ok(esJson&&world.fishes.length===esCount-1,'escrow remove');
+ const reImported=FishEconomy.importFishJson(esJson);ok(reImported&&reImported.id===esJson.id&&reImported.name===esJson.name&&world.fishes.length===esCount,'online fish import');
  const count=world.fishes.length;while(FishEconomy.canAdd(1013405))spawnFish(1013405);ok(world.fishes.length>count&&world.fishes.length<=100,'capacity');
  ok(FishEconomy.canAdd(1013405)===false,'cap');
  triggerEvent('boss_shark');const boss=eventState.actors[0];const deaths=world.totalDeaths;for(const f of world.fishes){f.hp=1;f.hiddenInCave=false;f.onDryRock=false;f.intent='wander';}applyBossEscapeConsequence('boss_shark',boss);stopActiveEvent(true);ok(FishEconomy.account().defeats===1&&world.totalDeaths>deaths,'raid defeat casualties');

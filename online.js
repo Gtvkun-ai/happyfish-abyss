@@ -3,7 +3,7 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
-  const CLIENT_BUILD = '20261209z56';
+  const CLIENT_BUILD = '20261209z57';
   const UPDATE_POLL_MS = 45000;
   let updateReloading = false;
   let updatePollTimer = null;
@@ -274,8 +274,62 @@
     }, AUTO_SAVE_DEBOUNCE_MS);
   }
 
+  let deliveringAutoInbox = false;
+  async function processAutoInbox() {
+    if (!sb || !user || !window.FishEconomy?.ready?.() || deliveringAutoInbox) return 0;
+    deliveringAutoInbox = true;
+    let delivered = 0;
+    try {
+      const { data: rows } = await sb
+        .from('player_inbox')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('claimed', false)
+        .like('note', '🎁 [Tự động nhận]%')
+        .order('created_at', { ascending: true })
+        .limit(10);
+
+      for (const item of (rows || [])) {
+        if (item.kind === 'fish' && item.fish_json) {
+          if (!FishEconomy.canAdd(item.fish_json.id, item.fish_json.growth || 1)) continue;
+        }
+        const { data: claimed, error } = await sb.rpc('claim_inbox_item', { p_inbox_id: item.id });
+        if (error || !claimed?.ok) continue;
+
+        if (claimed.kind === 'coins') {
+          const amt = Number(claimed.amount) || 0;
+          FishEconomy.credit(amt, 'Bù/Thưởng Chợ Cá Online');
+          window.addLog?.(`🎁 Đã nhận tự động <b>+${fmtXu(amt)}</b> (${esc(claimed.note)})`, 'birth');
+          FishEconomy.notice(`🎁 Đã cộng +${fmtXu(amt)} vào tài khoản!`);
+          delivered++;
+        } else if (claimed.kind === 'fish' && claimed.fish_json) {
+          try {
+            const f = FishEconomy.importFishJson(claimed.fish_json);
+            if (f) {
+              window.addLog?.(`🎁 Đã thả tự động <b>${esc(f.name)}</b> (Lv.${f.level || 1}) vào bể!`, 'birth');
+              FishEconomy.notice(`🎁 Đã đưa ${f.name} vào bể của bạn!`);
+              delivered++;
+            }
+          } catch (err) {
+            console.warn('Auto inbox fish import failed:', err);
+          }
+        }
+      }
+      if (delivered > 0) {
+        FishEconomy.save();
+        await syncCloudSave(true);
+      }
+    } catch (e) {
+      console.warn('Auto inbox check failed:', e);
+    } finally {
+      deliveringAutoInbox = false;
+    }
+    return delivered;
+  }
+
   async function refreshInboxBadge() {
     if (!sb || !user) { updateNavBadge(0); return 0; }
+    await processAutoInbox();
     const { count, error } = await sb
       .from('player_inbox')
       .select('id', { count: 'exact', head: true })
@@ -723,13 +777,22 @@
       return;
     }
 
-    // Try spawning straight into tank by claiming the buyer's inbox item; if tank is full, keep in Inbox
+    // Try spawning straight into tank FIRST; only claim inbox row if import succeeded cleanly!
     let spawnedDirect = false;
     if (data.inbox_id && FishEconomy.canAdd(item.species_id, item.fish_json?.growth || 1)) {
-      const { data: claimed } = await sb.rpc('claim_inbox_item', { p_inbox_id: data.inbox_id });
-      if (claimed?.ok && claimed.fish_json) {
-        const f = FishEconomy.importFishJson(claimed.fish_json);
-        if (f) spawnedDirect = true;
+      try {
+        const imported = FishEconomy.importFishJson(data.fish_json || item.fish_json);
+        if (imported) {
+          const { data: claimed } = await sb.rpc('claim_inbox_item', { p_inbox_id: data.inbox_id });
+          if (claimed?.ok) {
+            spawnedDirect = true;
+          } else {
+            // Rollback duplicate local spawn if server already claimed elsewhere
+            FishEconomy.escrowRemoveFish(imported.uid);
+          }
+        }
+      } catch (e) {
+        console.warn('Direct fish import failed, keeping safe in inbox:', e);
       }
     }
 
@@ -737,10 +800,11 @@
       window.addLog?.(`🛒 Đã mua <b>${esc(item.fish_name)}</b> từ Chợ Cá Online với giá <b>${fmtXu(item.price)}</b>!`, 'birth');
       FishEconomy.notice(`🎉 Đã mua ${item.fish_name} và thả vào bể!`);
     } else {
-      FishEconomy.notice(`🎉 Đã mua ${item.fish_name}! Bể đang đầy nên cá được cất an toàn trong 📬 Hộp Thư.`);
+      FishEconomy.notice(`🎉 Đã mua ${item.fish_name}! Cá đang chờ an toàn trong 📬 Hộp Thư để bạn thả vào bể.`);
       marketTab = 'inbox';
     }
 
+    FishEconomy.save();
     await syncCloudSave(true);
     await refreshMarketData();
   }
@@ -781,13 +845,21 @@
       FishEconomy.credit(Number(data.amount) || 0, 'Thu tiền Chợ Cá Online');
       window.addLog?.(`💰 Nhận <b>+${fmtXu(data.amount)}</b> từ Chợ Cá Online!`, 'birth');
     } else if (data.kind === 'fish' && data.fish_json) {
-      const f = FishEconomy.importFishJson(data.fish_json);
-      if (f) {
-        window.addLog?.(`🐟 Đã thả <b>${esc(f.name)}</b> từ Hộp Thư Chợ Cá vào bể!`, 'birth');
-        FishEconomy.notice(`🐟 Đã nhận ${f.name} vào bể!`);
+      try {
+        const f = FishEconomy.importFishJson(data.fish_json);
+        if (f) {
+          window.addLog?.(`🐟 Đã thả <b>${esc(f.name)}</b> từ Hộp Thư Chợ Cá vào bể!`, 'birth');
+          FishEconomy.notice(`🐟 Đã nhận ${f.name} vào bể!`);
+        } else {
+          FishEconomy.notice('⚠️ Không thể thả cá vào bể lúc này!');
+        }
+      } catch (e) {
+        console.warn('Inbox fish import error:', e);
+        FishEconomy.notice('⚠️ Lỗi thả cá vào bể: ' + e.message);
       }
     }
 
+    FishEconomy.save();
     await syncCloudSave(true);
     await refreshMarketData();
   }

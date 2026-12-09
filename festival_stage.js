@@ -1,10 +1,12 @@
 'use strict';
-// FestivalStage v3: 3 Distinct Interactive Mini-Games for Tides of Civilization!
-// 1. Beauty / Rare (beauty, rare)  -> Solo Catwalk Photo-Snap (catch the glowing pose flash!)
-// 2. Abyss Racing  (speed)         -> Live 6-Lane Turbo Sprint with Stamina bar!
-// 3. Titan / Line / Gene / Team    -> Head-to-Head Power Clash Tug-of-War!
+// FestivalStage v4: 4 Direct-Control Arcade Mini-Games on Canvas (Mouse / Touch / Keyboard)!
+// 1. sumo      (size, line)          -> Ring-Out Sumo Arena: steer fish, eat Power Pearls, dash-ram rivals out!
+// 2. swarm     (breeder, gene)       -> Golden Egg Swarm Escort: steer fish, grow baby tail chain, dodge jellyfish!
+// 3. race      (speed)               -> 4-Lane Obstacle Race: switch lanes to catch Boost Currents & dodge Rocks!
+// 4. spotlight (beauty, rare, reef)  -> Spotlight Catwalk: steer fish inside sweeping golden beam & hit Pose Rings!
 (() => {
   const W = 760, H = 415;
+  const PLAY_DUR = 18.0;
   const BAND_SPR = [[], [], [], [], []];
   let bandLoaded = false;
   let bandAudio = null;
@@ -53,6 +55,9 @@
 
   let st = null;
   let rafId = 0;
+  let canvasBound = false;
+
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
   function hashNum(seed) {
     const v = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
@@ -60,9 +65,10 @@
   }
 
   function modeOf(contestId) {
+    if (contestId === 'size' || contestId === 'line') return 'sumo';
+    if (contestId === 'breeder' || contestId === 'gene') return 'swarm';
     if (contestId === 'speed') return 'race';
-    if (contestId === 'beauty' || contestId === 'rare') return 'catwalk';
-    return 'clash';
+    return 'spotlight';
   }
 
   function buildContestants(contest, playerFish, basePlayerScore, rivalsList) {
@@ -82,449 +88,942 @@
         player: !!r.player,
         baseScore: r.score,
         roundScore: r.score,
-        racePos: 0,
-        eliminated: false,
-        eliminatedRound: 0,
         phase: idx * 1.1,
       };
     });
   }
 
-  function spawnFireworks(n = 30, cx = null, cy = null) {
+  function addPop(x, y, text, color = '#fef08a') {
+    if (!st) return;
+    st.pops.push({ x, y, text, color, life: 1.05, maxLife: 1.05 });
+  }
+
+  function spawnFireworks(n = 28, cx = null, cy = null) {
     if (!st) return;
     const cols = ['#fde047', '#f472b6', '#38bdf8', '#4ade80', '#fb923c', '#c084fc'];
     for (let i = 0; i < n; i++) {
       st.confetti.push({
-        x: cx != null ? cx + (Math.random() - 0.5) * 60 : (120 + Math.random() * (W - 240)),
-        y: cy != null ? cy + (Math.random() - 0.5) * 40 : (40 + Math.random() * 110),
-        vx: (Math.random() - 0.5) * 180,
-        vy: -70 - Math.random() * 130,
+        x: cx != null ? cx + (Math.random() - 0.5) * 50 : (120 + Math.random() * (W - 240)),
+        y: cy != null ? cy + (Math.random() - 0.5) * 35 : (40 + Math.random() * 110),
+        vx: (Math.random() - 0.5) * 190,
+        vy: -70 - Math.random() * 135,
         col: cols[i % cols.length],
         r: 3.5 + Math.random() * 3.5,
-        life: 1.8 + Math.random() * 1.2,
+        life: 1.6 + Math.random() * 1.1,
       });
     }
   }
 
-  function initRoundState() {
-    st.stage = 'play';
-    st.roundT = 0;
-    st.revealT = 0;
-    st.flashAlpha = 0;
-    // Catwalk Photo-Snap state
-    st.poseOpen = false;
-    st.poseWindow = 0;
-    st.poseNext = 1.0 + Math.random() * 0.9;
-    // Racing state
-    st.raceStamina = 100;
-    st.raceTired = 0;
-    for (const c of st.contestants) c.racePos = 0;
-    // Power Clash state
-    st.clashPos = 0.48; // 0 = NPC pushes you out, 1 = You push NPC out!
-    st.clashPresses = 0;
+  function drawFishSprite(ctx, speciesId, x, y, size, facing = 1, rot = 0, glow = null) {
+    const im = getFishImg(speciesId);
+    ctx.save();
+    ctx.translate(x, y);
+    if (glow) {
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.62, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
+      ctx.fill();
+    }
+    ctx.scale(facing >= 0 ? 1 : -1, 1);
+    ctx.rotate(rot);
+    if (im && im.complete && im.naturalWidth > 0) {
+      ctx.drawImage(im, -size * 0.5, -size * 0.42, size, size * 0.84);
+    } else {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size * 0.42, size * 0.25, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
+  // ==================== INIT MINI-GAME ====================
+  function initGame() {
+    const mode = st.gameMode;
+    const pC = st.contestants.find(c => c.player);
+    const rivals = st.contestants.filter(c => !c.player);
+    st.stage = 'play';
+    st.t = 0;
+    st.playT = 0;
+    st.bonus = 0;
+    st.flashAlpha = 0;
+    st.shake = 0;
+    st.ptrX = W * 0.5;
+    st.ptrY = H * 0.5;
+    st.pops = [];
+    st.confetti = [];
+
+    if (mode === 'sumo') {
+      const cx = W * 0.5, cy = H * 0.52;
+      const fighters = [
+        {
+          c: pC, player: true, x: cx - 70, y: cy, vx: 0, vy: 0, facing: 1,
+          r: 28, mass: 1.0 + (pC.baseScore / 220), dashCd: 0, dashT: 0, stunT: 0, invulnT: 0.8, out: false, respawnT: 0, power: 1.0,
+        },
+        ...rivals.slice(0, 3).map((r, i) => {
+          const ang = (i * 2.1) + 0.5;
+          return {
+            c: r, player: false, x: cx + Math.cos(ang) * 95, y: cy + Math.sin(ang) * 70, vx: 0, vy: 0, facing: -1,
+            r: 26, mass: 0.92 + (r.baseScore / 230), dashCd: 1.4 + i * 0.7, dashT: 0, stunT: 0, invulnT: 0.5, out: false, respawnT: 0, power: 1.0,
+          };
+        }),
+      ];
+      st.sumo = { cx, cy, ringR: 168, fighters, pearls: [], pearlCd: 1.2, koCount: 0, ringOuts: 0 };
+    } else if (mode === 'swarm') {
+      const eggs = [];
+      for (let i = 0; i < 4; i++) {
+        eggs.push({ x: 110 + Math.random() * (W - 220), y: 80 + Math.random() * (H - 170), gold: i === 0, p: Math.random() * 6.28 });
+      }
+      const hazards = [0, 1, 2].map(i => {
+        const ang = i * 2.1 + 0.4;
+        return {
+          x: i === 0 ? 120 : (i === 1 ? W - 120 : W * 0.5),
+          y: i === 2 ? 90 : H * 0.5,
+          vx: Math.cos(ang) * 115,
+          vy: Math.sin(ang) * 105,
+          r: 20,
+          p: i * 1.4,
+        };
+      });
+      st.swarm = {
+        x: W * 0.5, y: H * 0.52, vx: 0, vy: 0, facing: 1, invulnT: 0.6,
+        trail: [], babies: 0, maxBabies: 0, eggs, hazards, collected: 0,
+      };
+    } else if (mode === 'race') {
+      const laneY = [108, 174, 240, 306];
+      const racers = st.contestants.map((c, idx) => ({
+        c, player: c.player,
+        lane: c.player ? 1 : (idx % 4),
+        y: laneY[c.player ? 1 : (idx % 4)],
+        dist: 0,
+        speed: 130 + (c.baseScore * 0.55),
+        boostT: 0,
+        stunT: 0,
+      }));
+      st.race = {
+        laneY, racers, finishDist: 2700, obstacles: [], spawnCd: 0.45, finishedRank: 0,
+      };
+    } else {
+      // spotlight
+      st.spot = {
+        x: W * 0.5, y: H * 0.52, vx: 0, vy: 0, facing: 1,
+        sx: W * 0.5, sy: H * 0.48, sr: 74,
+        combo: 0, inLightSec: 0, hearts: [], heartCd: 0.2,
+        poseOpen: false, poseT: 0, poseNext: 2.2, poseHits: 0,
+      };
+    }
+  }
+
+  // ==================== CONTROLS & UI ====================
   function updateControls() {
     if (!st) return;
-    const phaseBar = document.getElementById('festStagePhase');
-    const status = document.getElementById('festStageStatus');
-    const moveRow = document.getElementById('festMoveRow');
-    const actBtn = document.getElementById('festRhythmBtn');
+    const titleEl = document.getElementById('festTitle');
+    const subEl = document.getElementById('festSub');
+    const actBtn = document.getElementById('festActionBtn');
     const skipBtn = document.getElementById('festSkipBtn');
     const closeBtn = document.getElementById('festCloseBtn');
-    if (moveRow) moveRow.hidden = true;
+    const statusEl = document.getElementById('festStatus');
 
-    if (st.stage === 'podium') {
-      const medal = st.result.rank === 1 ? '🥇 VÔ ĐỊCH!' : (st.result.rank === 2 ? '🥈 Á QUÂN!' : (st.result.rank === 3 ? '🥉 HẠNG 3!' : `Hạng ${st.result.rank}/6`));
-      if (phaseBar) phaseBar.textContent = `🏆 TRAO GIẢI: ${medal} · ${st.contest.name}`;
-      const perkTxt = st.result.perkLabel ? ` · 🎁 ${st.result.perkLabel}` : '';
-      if (status) status.textContent = `Điểm chung cuộc: ${st.result.score}/100 (Kỹ năng: +${st.totalBonus}đ) · Thưởng: ${FishEconomy.fmt(st.result.prize)}${perkTxt}`;
-      if (actBtn) actBtn.hidden = true;
-      if (skipBtn) skipBtn.hidden = true;
-      if (closeBtn) { closeBtn.hidden = false; closeBtn.textContent = '🎉 Nhận giải & Đóng'; }
-      return;
-    }
+    const names = {
+      sumo: '🤼 ĐẤU TRƯỜNG SUMO VÒNG TRÒN',
+      swarm: '🐣 GOM TRỨNG VÀNG & HỘ TỐNG ĐÀN CON',
+      race: '🏁 ĐUA 4 LÀN NÉ ĐÁ NGẦM',
+      spotlight: '👑 CATWALK BÁM ĐÈN SPOTLIGHT',
+    };
+    const hints = {
+      sumo: 'Rê chuột / chạm lái cá · Click / Space để LAO HÚC đẩy đối thủ văng khỏi vòng!',
+      swarm: 'Rê chuột / chạm lái cá ăn Trứng Vàng kéo đàn con nối đuôi · Né Sứa Độc!',
+      race: 'Chạm làn hoặc nhấn ↑ / ↓ (W / S) để đổi làn ăn Dòng Chảy Xanh & né Đá Ngầm!',
+      spotlight: 'Rê chuột / chạm giữ cá bơi trong vùng đèn vàng · Chạm tâm vòng Pose để chụp Flash!',
+    };
 
-    const rNames = ['', 'VÒNG 1: VÒNG LOẠI (6 → 4)', 'VÒNG 2: BÁN KẾT (4 → 2)', 'VÒNG 3: CHUNG KẾT 1v1'];
-    const mNames = { catwalk: '📸 SOLO CATWALK CHỤP ẢNH', race: '🏁 ĐUA BỨT TỐC THỂ LỰC', clash: '🔥 ĐỌ KHÍ THẾ KÉO CO' };
-    if (phaseBar) phaseBar.textContent = `🎪 ${rNames[st.round]} · ${mNames[st.gameMode]}`;
-    if (closeBtn) closeBtn.hidden = true;
-    if (skipBtn) skipBtn.hidden = false;
+    if (titleEl) titleEl.textContent = `${st.contest.icon} ${st.contest.name} — ${names[st.gameMode]}`;
+    if (subEl) subEl.textContent = st.stage === 'podium'
+      ? '🏆 LỄ TRAO GIẢI & PHÁO HOA ĐẠI DƯƠNG'
+      : hints[st.gameMode];
 
-    if (st.stage === 'play') {
-      if (actBtn) {
-        actBtn.hidden = false;
+    if (actBtn) {
+      if (st.stage === 'play' && st.gameMode === 'sumo') {
+        actBtn.style.display = '';
         actBtn.disabled = false;
-        actBtn.textContent = st.gameMode === 'catwalk'
-          ? '📸 CHỤP ẢNH KHOE DÁNG! (Space)'
-          : st.gameMode === 'race'
-            ? '⚡ ĐẠP VÂY BỨT TỐC! (Space)'
-            : '🔥 ĐẨY KHÍ THẾ! (Space)';
-        actBtn.className = 'hf-btn ' + (st.gameMode === 'catwalk' ? 'hf-btn-yellow' : (st.gameMode === 'race' ? 'hf-btn-blue' : 'hf-btn-red'));
+        actBtn.className = 'hf-btn hf-btn-red';
+        actBtn.textContent = '💥 LAO HÚC SUMO! (Click / Space)';
+      } else if (st.stage === 'play' && st.gameMode === 'race') {
+        actBtn.style.display = '';
+        actBtn.disabled = false;
+        actBtn.className = 'hf-btn hf-btn-blue';
+        actBtn.textContent = '↕️ ĐỔI LÀN NHANH (↑ / ↓ hoặc Chạm làn)';
+      } else {
+        actBtn.style.display = 'none';
       }
-      if (status) {
-        status.textContent = st.gameMode === 'catwalk'
-          ? 'Chờ cá của bạn lượn ra giữa thảm đỏ và PHÁT SÁNG TUNG DÁNG rồi bấm chụp đúng khoảnh khắc!'
-          : st.gameMode === 'race'
-            ? 'Nhấp nhịp nút (hoặc Space) để đạp vây vượt NPC — coi chừng cạn thanh Thể lực sẽ bị hụt hơi!'
-            : 'Nhấp nhanh liên tục (hoặc Space) để đẩy vạch khí thế ép đối thủ NPC lùi khỏi sàn!';
+    }
+    if (skipBtn) skipBtn.style.display = st.stage === 'play' ? '' : 'none';
+    if (closeBtn) closeBtn.style.display = st.stage === 'podium' ? '' : 'none';
+    if (statusEl) {
+      if (st.stage === 'play') {
+        const left = Math.max(0, PLAY_DUR - st.playT).toFixed(1);
+        const sign = st.bonus >= 0 ? '+' : '';
+        statusEl.textContent = `⏱️ ${left}s · Điểm kỹ năng: ${sign}${Math.round(st.bonus)}đ`;
+      } else if (st.result) {
+        statusEl.textContent = `🏅 Hạng #${st.result.rank}/6 · +${st.result.prize} xu` + (st.result.perkLabel ? ` · ${st.result.perkLabel}` : '');
       }
-    } else if (st.stage === 'reveal') {
-      if (actBtn) actBtn.hidden = true;
-      if (status) status.textContent = st.lastFeedback || 'Giám khảo đang công bố bảng điểm...';
     }
   }
 
-  function resolveRound(roundGain, feedbackText) {
-    if (!st || st.stage !== 'play') return;
-    st.totalBonus += roundGain;
-    const active = st.contestants.filter(c => !c.eliminated);
-    for (const c of active) {
-      if (c.player) {
-        c.roundScore = Math.min(100, Math.round(c.baseScore * (0.86 + st.round * 0.04) + st.totalBonus));
-      } else {
-        const jitter = (hashNum((world.dayCount || 1) * 23 + st.round * 17 + c.phase * 13) - 0.5) * 6;
-        c.roundScore = clamp(Math.round(c.baseScore * (0.88 + st.round * 0.04) + jitter), 28, 99);
-      }
-    }
-    active.sort((a, b) => b.roundScore - a.roundScore || Number(!!b.player) - Number(!!a.player));
-    const keepCount = st.round === 1 ? 4 : (st.round === 2 ? 2 : 1);
-    if (st.round < 3) {
-      for (let i = keepCount; i < active.length; i++) {
-        active[i].eliminated = true;
-        active[i].eliminatedRound = st.round;
-      }
-    }
-    st.lastFeedback = feedbackText;
-    st.stage = 'reveal';
-    st.revealT = 0;
-    updateControls();
+  function triggerSumoDash() {
+    if (!st || st.stage !== 'play' || st.gameMode !== 'sumo') return;
+    const p = st.sumo.fighters[0];
+    if (!p || p.out || p.stunT > 0 || p.dashCd > 0) return;
+    const dx = st.ptrX - p.x, dy = st.ptrY - p.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const spd = 430 * p.power;
+    p.vx = (dx / d) * spd;
+    p.vy = (dy / d) * spd;
+    p.dashT = 0.28;
+    p.dashCd = 1.1;
+    p.facing = p.vx >= 0 ? 1 : -1;
+    if (typeof soundEffect === 'function') soundEffect('splash');
+    addPop(p.x, p.y - 26, '💥 HÚC!', '#fde047');
+  }
+
+  function shiftRaceLane(delta) {
+    if (!st || st.stage !== 'play' || st.gameMode !== 'race') return;
+    const p = st.race.racers.find(r => r.player);
+    if (!p) return;
+    p.lane = clamp(p.lane + delta, 0, 3);
+    if (typeof soundEffect === 'function') soundEffect('ui');
   }
 
   function handleAction() {
     if (!st || st.stage !== 'play') return;
-    if (st.gameMode === 'catwalk') {
-      st.flashAlpha = 0.85;
-      if (st.poseOpen) {
-        soundEffect?.('birth');
-        spawnFireworks(32, W * 0.5, 165);
-        resolveRound(10, '📸 ẢNH BÌA HOÀN HẢO! Đúng khoảnh khắc tung dáng (+10đ)!');
-      } else {
-        soundEffect?.('ui');
-        resolveRound(2, '📷 Chụp hơi sớm/trễ nhịp tung dáng (+2đ).');
-      }
-      return;
-    }
-    if (st.gameMode === 'race') {
-      if (st.raceTired > 0) return;
-      const p = st.contestants.find(c => c.player);
-      if (!p) return;
-      st.raceStamina = Math.max(0, st.raceStamina - 17);
-      p.racePos = Math.min(1, p.racePos + 0.088);
-      soundEffect?.('splash');
-      if (st.raceStamina <= 2) {
-        st.raceTired = 0.75; // over-spammed! brief gasp
-      }
-      return;
-    }
-    if (st.gameMode === 'clash') {
-      st.clashPresses++;
-      st.clashPos = clamp(st.clashPos + 0.062, 0.05, 0.96);
-      soundEffect?.('hit');
-      spawnFireworks(4, 150 + st.clashPos * (W - 300), 170);
+    if (st.gameMode === 'sumo') triggerSumoDash();
+    else if (st.gameMode === 'race') {
+      const p = st.race.racers.find(r => r.player);
+      if (p) p.lane = (p.lane + 1) % 4;
     }
   }
 
-  function finishTournament() {
+  function bindCanvasInputs(cv) {
+    if (canvasBound || !cv) return;
+    canvasBound = true;
+    const toLocal = (e) => {
+      const rect = cv.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * W,
+        y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * H,
+      };
+    };
+    cv.addEventListener('pointermove', (e) => {
+      if (!st || st.stage !== 'play') return;
+      const pt = toLocal(e);
+      st.ptrX = clamp(pt.x, 12, W - 12);
+      st.ptrY = clamp(pt.y, 12, H - 12);
+    });
+    cv.addEventListener('pointerdown', (e) => {
+      if (!st || st.stage !== 'play') return;
+      const pt = toLocal(e);
+      st.ptrX = clamp(pt.x, 12, W - 12);
+      st.ptrY = clamp(pt.y, 12, H - 12);
+      if (st.gameMode === 'sumo') {
+        triggerSumoDash();
+      } else if (st.gameMode === 'race') {
+        // Click/tap directly picks the closest lane
+        let bestL = 0, bestD = 9999;
+        st.race.laneY.forEach((ly, idx) => {
+          const d = Math.abs(pt.y - ly);
+          if (d < bestD) { bestD = d; bestL = idx; }
+        });
+        const p = st.race.racers.find(r => r.player);
+        if (p) p.lane = bestL;
+      }
+    });
+  }
+
+  // ==================== SETTLE & PODIUM ====================
+  function finishMatch() {
     if (!st || st.committed) return;
     st.committed = true;
-    const ordered = [...st.contestants].sort((a, b) => {
-      const aAlive = a.eliminated ? a.eliminatedRound : 99;
-      const bAlive = b.eliminated ? b.eliminatedRound : 99;
-      return bAlive - aAlive || b.roundScore - a.roundScore || Number(!!b.player) - Number(!!a.player);
-    });
-    const ranking = ordered.map(c => ({ name: c.name, score: c.roundScore, player: c.player }));
-    const res = st.onComplete ? st.onComplete(ranking) : { rank: 1, score: ordered[0].roundScore, prize: 340 };
-    st.result = res;
-    st.ordered = ordered;
     st.stage = 'podium';
-    soundEffect?.(res.rank <= 3 ? 'birth' : 'ui');
-    spawnFireworks(55);
+
+    const pC = st.contestants.find(c => c.player);
+    let finalBonus = clamp(Math.round(st.bonus), -10, 26);
+
+    if (st.gameMode === 'race' && st.race) {
+      const sorted = [...st.race.racers].sort((a, b) => b.dist - a.dist);
+      const rIdx = sorted.findIndex(r => r.player);
+      // Race finish position directly adds major bonus
+      finalBonus = clamp(finalBonus + [18, 10, 4, -2, -6, -10][rIdx] || 0, -12, 26);
+    }
+
+    if (pC) pC.roundScore = clamp(Math.round(pC.baseScore + finalBonus), 1, 100);
+    for (const c of st.contestants) {
+      if (!c.player) c.roundScore = clamp(Math.round(c.baseScore + (Math.random() - 0.5) * 6), 1, 99);
+    }
+    st.ordered = [...st.contestants].sort((a, b) => b.roundScore - a.roundScore);
+    const rank = st.ordered.findIndex(c => c.player) + 1;
+    st.result = st.onComplete ? st.onComplete(rank, pC ? pC.roundScore : 0, st.ordered) : { rank, prize: 0 };
+    spawnFireworks(rank === 1 ? 65 : 32);
+    if (typeof soundEffect === 'function') soundEffect(rank === 1 ? 'victory' : 'coin');
     updateControls();
   }
 
   function skipToPodium() {
     if (!st || st.stage === 'podium') return;
-    while (st.round <= 3 && !st.committed) {
-      const active = st.contestants.filter(c => !c.eliminated);
-      for (const c of active) {
-        c.roundScore = c.player ? Math.min(100, Math.round(c.baseScore + st.totalBonus)) : clamp(Math.round(c.baseScore), 28, 99);
-      }
-      active.sort((a, b) => b.roundScore - a.roundScore || Number(!!b.player) - Number(!!a.player));
-      const keepCount = st.round === 1 ? 4 : (st.round === 2 ? 2 : 1);
-      if (st.round < 3) {
-        for (let i = keepCount; i < active.length; i++) {
-          active[i].eliminated = true;
-          active[i].eliminatedRound = st.round;
-        }
-      }
-      st.round++;
-    }
-    finishTournament();
+    finishMatch();
   }
 
   function close() {
-    if (st && !st.committed) skipToPodium();
-    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     stopMusic();
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     st = null;
     const dlg = document.getElementById('festivalStageModal');
-    if (dlg?.open) dlg.close();
+    if (dlg && dlg.open) dlg.close();
   }
 
+  // ==================== UPDATE PER MODE ====================
+  function updateSumo(dt) {
+    const s = st.sumo;
+    // Arena shrinks gradually over time
+    s.ringR = Math.max(108, 168 - st.playT * 2.8);
+    s.pearlCd -= dt;
+    if (s.pearlCd <= 0 && s.pearls.length < 3) {
+      s.pearlCd = 2.6;
+      const ang = Math.random() * Math.PI * 2;
+      const rad = Math.random() * (s.ringR - 36);
+      s.pearls.push({ x: s.cx + Math.cos(ang) * rad, y: s.cy + Math.sin(ang) * rad, p: Math.random() * 6.28 });
+    }
+
+    for (const f of s.fighters) {
+      if (f.out) {
+        f.respawnT -= dt;
+        if (f.respawnT <= 0) {
+          f.out = false;
+          f.x = s.cx + (Math.random() - 0.5) * 50;
+          f.y = s.cy + (Math.random() - 0.5) * 50;
+          f.vx = 0; f.vy = 0; f.stunT = 0; f.invulnT = 1.2;
+        }
+        continue;
+      }
+      if (f.dashCd > 0) f.dashCd = Math.max(0, f.dashCd - dt);
+      if (f.dashT > 0) f.dashT = Math.max(0, f.dashT - dt);
+      if (f.stunT > 0) f.stunT = Math.max(0, f.stunT - dt);
+      if (f.invulnT > 0) f.invulnT = Math.max(0, f.invulnT - dt);
+
+      if (f.stunT <= 0 && f.dashT <= 0) {
+        if (f.player) {
+          const dx = st.ptrX - f.x, dy = st.ptrY - f.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 8) {
+            const spd = Math.min(230, d * 3.4);
+            f.vx += ((dx / d) * spd - f.vx) * Math.min(1, 7.5 * dt);
+            f.vy += ((dy / d) * spd - f.vy) * Math.min(1, 7.5 * dt);
+          } else {
+            f.vx *= 0.88; f.vy *= 0.88;
+          }
+        } else {
+          // NPC AI: stay inside ring, chase pearls or ram nearest opponent
+          const toCenterD = Math.hypot(s.cx - f.x, s.cy - f.y);
+          let tx = s.cx, ty = s.cy;
+          if (toCenterD > s.ringR * 0.72) {
+            tx = s.cx; ty = s.cy;
+          } else {
+            let target = s.fighters.find(o => o !== f && !o.out);
+            let bestD = 9999;
+            for (const o of s.fighters) {
+              if (o === f || o.out) continue;
+              const d = Math.hypot(o.x - f.x, o.y - f.y);
+              if (d < bestD) { bestD = d; target = o; }
+            }
+            if (target) {
+              tx = target.x; ty = target.y;
+              if (bestD < 130 && f.dashCd <= 0 && Math.random() < 0.04) {
+                const dx = tx - f.x, dy = ty - f.y, dd = Math.hypot(dx, dy) || 1;
+                f.vx = (dx / dd) * 355; f.vy = (dy / dd) * 355;
+                f.dashT = 0.24; f.dashCd = 2.2 + Math.random() * 1.1;
+              }
+            }
+          }
+          const dx = tx - f.x, dy = ty - f.y, dd = Math.hypot(dx, dy) || 1;
+          f.vx += ((dx / dd) * 145 - f.vx) * Math.min(1, 3.6 * dt);
+          f.vy += ((dy / dd) * 145 - f.vy) * Math.min(1, 3.6 * dt);
+        }
+      } else {
+        // Friction during stun / dash
+        const fric = f.dashT > 0 ? 0.965 : 0.93;
+        f.vx *= Math.pow(fric, dt * 60);
+        f.vy *= Math.pow(fric, dt * 60);
+      }
+
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      if (Math.abs(f.vx) > 12) f.facing = f.vx >= 0 ? 1 : -1;
+
+      // Collect Power Pearls
+      for (let i = s.pearls.length - 1; i >= 0; i--) {
+        const pr = s.pearls[i];
+        if (Math.hypot(f.x - pr.x, f.y - pr.y) < f.r + 14) {
+          s.pearls.splice(i, 1);
+          f.power = Math.min(1.45, f.power + 0.14);
+          f.r = Math.min(36, f.r + 2.2);
+          if (f.player) {
+            st.bonus += 2.5;
+            addPop(f.x, f.y - 26, '⚡ +LỰC HÚC! (+2.5đ)', '#fde047');
+            if (typeof soundEffect === 'function') soundEffect('coin');
+          }
+        }
+      }
+
+      // Check Ring-Out
+      const distOut = Math.hypot(f.x - s.cx, f.y - s.cy);
+      if (distOut > s.ringR + 8) {
+        f.out = true;
+        f.respawnT = f.player ? 1.5 : 2.6;
+        if (f.player) {
+          s.ringOuts++;
+          st.bonus -= 4;
+          st.shake = 7;
+          addPop(f.x, f.y - 20, '💦 RƠI VÒNG! (-4đ)', '#f87171');
+          if (typeof soundEffect === 'function') soundEffect('alert');
+        } else {
+          s.koCount++;
+          st.bonus += 7.5;
+          st.shake = 8;
+          spawnFireworks(20, f.x, f.y);
+          addPop(f.x, f.y - 20, `🏆 HÚC VĂNG ${f.c.name}! (+7.5đ)`, '#4ade80');
+          if (typeof soundEffect === 'function') soundEffect('victory');
+        }
+      }
+    }
+
+    // Fighter-vs-Fighter collisions (Knockback & Stun!)
+    for (let i = 0; i < s.fighters.length; i++) {
+      const a = s.fighters[i];
+      if (a.out) continue;
+      for (let j = i + 1; j < s.fighters.length; j++) {
+        const b = s.fighters[j];
+        if (b.out) continue;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const minD = a.r + b.r - 4;
+        if (d < minD) {
+          const nx = dx / d, ny = dy / d;
+          const overlap = (minD - d) * 0.55;
+          a.x -= nx * overlap; a.y -= ny * overlap;
+          b.x += nx * overlap; b.y += ny * overlap;
+
+          const aDash = a.dashT > 0 ? 1.85 : 1.0;
+          const bDash = b.dashT > 0 ? 1.85 : 1.0;
+          const kbToB = 220 * aDash * a.power / Math.max(0.8, b.mass);
+          const kbToA = 220 * bDash * b.power / Math.max(0.8, a.mass);
+
+          if (b.invulnT <= 0) {
+            b.vx += nx * kbToB; b.vy += ny * kbToB;
+            if (a.dashT > 0) {
+              b.stunT = Math.max(b.stunT, 0.72);
+              st.shake = 6;
+              if (a.player) { st.bonus += 1.5; addPop(b.x, b.y - 28, '⚡ CHOÁNG!', '#facc15'); }
+            }
+          }
+          if (a.invulnT <= 0) {
+            a.vx -= nx * kbToA; a.vy -= ny * kbToA;
+            if (b.dashT > 0) {
+              a.stunT = Math.max(a.stunT, 0.6);
+              st.shake = 5;
+            }
+          }
+          if (typeof soundEffect === 'function') soundEffect('splash');
+        }
+      }
+    }
+  }
+
+  function updateSwarm(dt) {
+    const sw = st.swarm;
+    if (sw.invulnT > 0) sw.invulnT = Math.max(0, sw.invulnT - dt);
+
+    // Steer player fish toward pointer
+    const dx = st.ptrX - sw.x, dy = st.ptrY - sw.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 6) {
+      const spd = Math.min(265, d * 4.0);
+      sw.vx += ((dx / d) * spd - sw.vx) * Math.min(1, 9 * dt);
+      sw.vy += ((dy / d) * spd - sw.vy) * Math.min(1, 9 * dt);
+    } else {
+      sw.vx *= 0.86; sw.vy *= 0.86;
+    }
+    sw.x = clamp(sw.x + sw.vx * dt, 36, W - 36);
+    sw.y = clamp(sw.y + sw.vy * dt, 58, H - 84);
+    if (Math.abs(sw.vx) > 10) sw.facing = sw.vx >= 0 ? 1 : -1;
+
+    // Record breadcrumb trail for baby fish chain
+    sw.trail.unshift({ x: sw.x, y: sw.y, facing: sw.facing });
+    const maxTrail = Math.max(16, (sw.babies + 2) * 10);
+    if (sw.trail.length > maxTrail) sw.trail.length = maxTrail;
+
+    // Collect Golden Eggs / Gene Orbs
+    for (let i = sw.eggs.length - 1; i >= 0; i--) {
+      const e = sw.eggs[i];
+      e.p += dt * 4;
+      if (Math.hypot(sw.x - e.x, sw.y - e.y) < 34) {
+        sw.eggs.splice(i, 1);
+        sw.collected++;
+        sw.babies = Math.min(16, sw.babies + (e.gold ? 2 : 1));
+        sw.maxBabies = Math.max(sw.maxBabies, sw.babies);
+        const pts = e.gold ? 3.2 : 1.8;
+        st.bonus += pts;
+        addPop(e.x, e.y - 20, e.gold ? `🌟 TRỨNG VÀNG! (+${pts}đ)` : `+1 Cá Con (+${pts}đ)`, e.gold ? '#fde047' : '#6ee7b7');
+        if (typeof soundEffect === 'function') soundEffect('coin');
+        // Respawn egg away from player
+        let nx = 80 + Math.random() * (W - 160), ny = 75 + Math.random() * (H - 165);
+        if (Math.hypot(nx - sw.x, ny - sw.y) < 120) nx = W - nx;
+        sw.eggs.push({ x: nx, y: ny, gold: Math.random() < 0.28, p: Math.random() * 6.28 });
+      }
+    }
+
+    // Move Jellyfish hazards
+    for (const h of sw.hazards) {
+      h.p += dt * 3.8;
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      if (h.x < 40 || h.x > W - 40) h.vx *= -1;
+      if (h.y < 64 || h.y > H - 90) h.vy *= -1;
+      h.x = clamp(h.x, 40, W - 40);
+      h.y = clamp(h.y, 64, H - 90);
+
+      if (sw.invulnT <= 0 && Math.hypot(sw.x - h.x, sw.y - h.y) < 36) {
+        sw.invulnT = 1.15;
+        st.shake = 7;
+        const lost = Math.min(sw.babies, 2);
+        sw.babies -= lost;
+        st.bonus -= 3;
+        const ang = Math.atan2(sw.y - h.y, sw.x - h.x);
+        sw.vx = Math.cos(ang) * 260; sw.vy = Math.sin(ang) * 260;
+        addPop(sw.x, sw.y - 24, lost ? `🪼 SỨA CHÍCH! -${lost} cá con (-3đ)` : '🪼 SỨA CHÍCH! (-3đ)', '#fb7185');
+        if (typeof soundEffect === 'function') soundEffect('alert');
+      }
+    }
+  }
+
+  function updateRace(dt) {
+    const rc = st.race;
+    const p = rc.racers.find(r => r.player);
+
+    rc.spawnCd -= dt;
+    if (rc.spawnCd <= 0) {
+      rc.spawnCd = 0.62 + Math.random() * 0.35;
+      const lane = Math.floor(Math.random() * 4);
+      const isBoost = Math.random() < 0.45;
+      rc.obstacles.push({
+        lane,
+        dist: p.dist + 560 + Math.random() * 140,
+        kind: isBoost ? 'boost' : 'rock',
+        hit: false,
+      });
+    }
+
+    for (const r of rc.racers) {
+      const targetY = rc.laneY[r.lane];
+      r.y += (targetY - r.y) * Math.min(1, 14 * dt);
+      if (r.boostT > 0) r.boostT = Math.max(0, r.boostT - dt);
+      if (r.stunT > 0) r.stunT = Math.max(0, r.stunT - dt);
+
+      if (!r.player && Math.random() < 0.015) {
+        r.lane = clamp(r.lane + (Math.random() < 0.5 ? -1 : 1), 0, 3);
+      }
+
+      const mult = r.stunT > 0 ? 0.38 : (r.boostT > 0 ? 1.52 : 1.0);
+      r.dist += r.speed * mult * dt;
+    }
+
+    // Check player obstacle interactions
+    for (let i = rc.obstacles.length - 1; i >= 0; i--) {
+      const ob = rc.obstacles[i];
+      const relX = 165 + (ob.dist - p.dist);
+      if (relX < -80) { rc.obstacles.splice(i, 1); continue; }
+      if (!ob.hit && ob.lane === p.lane && Math.abs(ob.dist - p.dist) < 34) {
+        ob.hit = true;
+        if (ob.kind === 'boost') {
+          p.boostT = 1.35;
+          st.bonus += 2.5;
+          addPop(185, p.y - 26, '🌊 BỨT TỐC! (+2.5đ)', '#38bdf8');
+          if (typeof soundEffect === 'function') soundEffect('coin');
+        } else {
+          p.stunT = 0.75;
+          st.bonus -= 2.5;
+          st.shake = 6;
+          addPop(185, p.y - 26, '🪨 VẤP ĐÁ! (-2.5đ)', '#fb7185');
+          if (typeof soundEffect === 'function') soundEffect('alert');
+        }
+      }
+    }
+
+    if (p.dist >= rc.finishDist) {
+      finishMatch();
+    }
+  }
+
+  function updateSpotlight(dt) {
+    const sp = st.spot;
+    // Smooth figure-8 spotlight sweep
+    const t = st.playT;
+    sp.sx = W * 0.5 + Math.sin(t * 0.85) * 235 + Math.cos(t * 1.45) * 45;
+    sp.sy = H * 0.45 + Math.sin(t * 1.7) * 86;
+
+    // Steer fish toward pointer
+    const dx = st.ptrX - sp.x, dy = st.ptrY - sp.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 5) {
+      const spd = Math.min(275, d * 4.2);
+      sp.vx += ((dx / d) * spd - sp.vx) * Math.min(1, 9.5 * dt);
+      sp.vy += ((dy / d) * spd - sp.vy) * Math.min(1, 9.5 * dt);
+    } else {
+      sp.vx *= 0.86; sp.vy *= 0.86;
+    }
+    sp.x = clamp(sp.x + sp.vx * dt, 40, W - 40);
+    sp.y = clamp(sp.y + sp.vy * dt, 62, H - 84);
+    if (Math.abs(sp.vx) > 10) sp.facing = sp.vx >= 0 ? 1 : -1;
+
+    const inLight = Math.hypot(sp.x - sp.sx, sp.y - sp.sy) <= sp.sr;
+    if (inLight) {
+      sp.inLightSec += dt;
+      sp.combo = Math.min(100, sp.combo + 22 * dt);
+      st.bonus += 1.05 * dt;
+      sp.heartCd -= dt;
+      if (sp.heartCd <= 0) {
+        sp.heartCd = 0.24;
+        sp.hearts.push({
+          x: sp.x + (Math.random() - 0.5) * 34,
+          y: sp.y - 14,
+          vy: -45 - Math.random() * 35,
+          glyph: Math.random() < 0.5 ? '❤️' : (Math.random() < 0.5 ? '⭐' : '🌸'),
+          life: 1.0,
+        });
+      }
+    } else {
+      sp.combo = Math.max(0, sp.combo - 32 * dt);
+    }
+
+    // Pose Flash window inside Spotlight center!
+    sp.poseNext -= dt;
+    if (!sp.poseOpen && sp.poseNext <= 0) {
+      sp.poseOpen = true;
+      sp.poseT = 1.25;
+    }
+    if (sp.poseOpen) {
+      sp.poseT -= dt;
+      if (Math.hypot(sp.x - sp.sx, sp.y - sp.sy) < 34) {
+        sp.poseOpen = false;
+        sp.poseNext = 2.6 + Math.random() * 1.1;
+        sp.poseHits++;
+        st.bonus += 4.0;
+        st.flashAlpha = 0.55;
+        spawnFireworks(18, sp.x, sp.y);
+        addPop(sp.x, sp.y - 30, '📸 PERFECT POSE! (+4đ)', '#fde047');
+        if (typeof soundEffect === 'function') soundEffect('victory');
+      } else if (sp.poseT <= 0) {
+        sp.poseOpen = false;
+        sp.poseNext = 2.2 + Math.random() * 0.9;
+      }
+    }
+
+    for (let i = sp.hearts.length - 1; i >= 0; i--) {
+      const h = sp.hearts[i];
+      h.y += h.vy * dt;
+      h.life -= dt;
+      if (h.life <= 0) sp.hearts.splice(i, 1);
+    }
+  }
+
+  // ==================== RENDER ====================
   function drawStage(dt) {
-    if (!st) return;
     const cv = document.getElementById('festivalCanvas');
-    if (!cv) return;
+    if (!cv || !st) return;
     const ctx = cv.getContext('2d');
     if (!ctx) return;
 
     st.t += dt;
     if (st.flashAlpha > 0) st.flashAlpha = Math.max(0, st.flashAlpha - dt * 2.4);
+    if (st.shake > 0) st.shake = Math.max(0, st.shake - dt * 22);
 
-    // Update active mini-game physics
     if (st.stage === 'play') {
-      st.roundT += dt;
-      if (st.gameMode === 'catwalk') {
-        if (!st.poseOpen) {
-          st.poseNext -= dt;
-          if (st.poseNext <= 0) {
-            st.poseOpen = true;
-            st.poseWindow = Math.max(0.45, 0.78 - st.round * 0.11); // tighter in finals!
-          }
-        } else {
-          st.poseWindow -= dt;
-          if (st.poseWindow <= 0) {
-            st.poseOpen = false;
-            st.poseNext = 1.0 + Math.random() * 0.9;
-          }
-        }
-        if (st.roundT >= 7.5) resolveRound(1, '⏳ Hết giờ chụp ảnh catwalk (+1đ).');
-      } else if (st.gameMode === 'race') {
-        if (st.raceTired > 0) st.raceTired = Math.max(0, st.raceTired - dt);
-        st.raceStamina = Math.min(100, st.raceStamina + (st.raceTired > 0 ? 18 : 30) * dt);
-        const active = st.contestants.filter(c => !c.eliminated);
-        let playerFinished = false;
-        for (const c of active) {
-          if (c.player) {
-            c.racePos = Math.min(1, c.racePos + 0.045 * dt);
-            if (c.racePos >= 1) playerFinished = true;
-          } else {
-            const npcSpd = 0.12 + (c.baseScore / 100) * 0.095 + Math.sin(st.t * 4 + c.phase) * 0.02;
-            c.racePos = Math.min(1, c.racePos + npcSpd * dt);
-          }
-        }
-        if (playerFinished || st.roundT >= 5.0) {
-          const p = st.contestants.find(c => c.player);
-          const beaten = active.filter(c => !c.player && p && p.racePos >= c.racePos).length;
-          const gain = Math.min(10, 2 + beaten * 2 + (playerFinished ? 2 : 0));
-          resolveRound(gain, playerFinished ? `🏁 VỀ ĐÍCH BỨT TỐC! (+${gain}đ tốc độ!)` : `🏁 Hết chặng đua — vượt ${beaten} đối thủ (+${gain}đ)!`);
-        }
-      } else if (st.gameMode === 'clash') {
-        const npcPush = 0.15 + st.round * 0.045;
-        st.clashPos = clamp(st.clashPos - npcPush * dt, 0.04, 0.96);
-        if (st.clashPos >= 0.92 || st.roundT >= 4.2) {
-          const gain = st.clashPos >= 0.72 ? 10 : (st.clashPos >= 0.50 ? 6 : 2);
-          resolveRound(gain, st.clashPos >= 0.72 ? `🔥 ÁP ĐẢO KHÍ THẾ HOÀN TOÀN! (+${gain}đ)` : (st.clashPos >= 0.50 ? `✨ Thắng thế kéo co (+${gain}đ)` : `💧 Bị đối thủ ép ngược (+${gain}đ)`));
-        }
-      }
-    } else if (st.stage === 'reveal') {
-      st.revealT += dt;
-      if (st.revealT >= 2.2) {
-        const player = st.contestants.find(c => c.player);
-        if (st.round >= 3 || player?.eliminated) finishTournament();
-        else { st.round++; initRoundState(); soundEffect?.('ui'); updateControls(); }
+      st.playT += dt;
+      if (st.gameMode === 'sumo') updateSumo(dt);
+      else if (st.gameMode === 'swarm') updateSwarm(dt);
+      else if (st.gameMode === 'race') updateRace(dt);
+      else updateSpotlight(dt);
+
+      updateControls();
+      if (st.playT >= PLAY_DUR) {
+        finishMatch();
       }
     }
 
-    // 1. Arena Backdrop
+    ctx.save();
+    if (st.shake > 0.2) {
+      ctx.translate((Math.random() - 0.5) * st.shake * 1.4, (Math.random() - 0.5) * st.shake * 1.4);
+    }
+
+    // Ocean backdrop
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, st.gameMode === 'catwalk' ? '#230b36' : (st.gameMode === 'clash' ? '#2a0f18' : '#071b36'));
-    bg.addColorStop(0.6, st.gameMode === 'catwalk' ? '#3b1557' : (st.gameMode === 'clash' ? '#451a24' : '#0c2f59'));
-    bg.addColorStop(1, '#081b30');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    bg.addColorStop(0, '#072a4f');
+    bg.addColorStop(0.55, '#0b3d6d');
+    bg.addColorStop(1, '#071b33');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle rising bubbles
+    ctx.fillStyle = 'rgba(186,230,253,0.14)';
+    for (let i = 0; i < 14; i++) {
+      const bx = (i * 61 + st.t * 14) % W;
+      const by = H - ((st.t * 32 + i * 37) % H);
+      ctx.beginPath(); ctx.arc(bx, by, 2 + (i % 3), 0, Math.PI * 2); ctx.fill();
+    }
 
     const beat = Math.abs(Math.sin(st.t * 6.4));
 
-    // Spotlights
-    const spotCols = ['rgba(253, 224, 71, 0.13)', 'rgba(244, 114, 182, 0.14)', 'rgba(56, 189, 248, 0.14)'];
-    for (let i = 0; i < 3; i++) {
-      const sx = W * (0.2 + i * 0.3), sway = Math.sin(st.t * (1.1 + i * 0.3) + i * 2) * 105;
-      ctx.fillStyle = spotCols[i];
-      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx + sway - 95, H); ctx.lineTo(sx + sway + 95, H); ctx.closePath(); ctx.fill();
-    }
-
-    // Stage floor
-    ctx.fillStyle = '#142f4f';
-    ctx.beginPath(); ctx.ellipse(W * 0.5, H - 36, W * 0.48, 54, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)'; ctx.lineWidth = 3; ctx.stroke();
-
-    // 2. Render Mode-Specific Stage!
     if (st.stage === 'podium') {
-      const top3 = (st.ordered || st.contestants).slice(0, 3);
-      const slots = [
-        { idx: 1, x: W * 0.25, h: 74, medal: '🥈 HẠNG 2', col: '#cbd5e1' },
-        { idx: 0, x: W * 0.50, h: 102, medal: '🥇 VÔ ĐỊCH', col: '#fde047' },
-        { idx: 2, x: W * 0.75, h: 56, medal: '🥉 HẠNG 3', col: '#fb923c' },
-      ];
-      for (const sl of slots) {
-        const c = top3[sl.idx]; if (!c) continue;
-        const py = H - 86 - sl.h;
-        ctx.fillStyle = c.player ? 'rgba(16, 185, 129, 0.35)' : 'rgba(30, 58, 95, 0.78)';
-        ctx.strokeStyle = sl.col; ctx.lineWidth = 2.5;
-        ctx.fillRect(sl.x - 70, py, 140, sl.h); ctx.strokeRect(sl.x - 70, py, 140, sl.h);
-        const im = getFishImg(c.speciesId);
-        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, sl.x - 44, py - 74 + Math.sin(st.t * 4 + sl.idx) * 6, 88, 68);
-        ctx.fillStyle = sl.col; ctx.font = 'bold 13px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(sl.medal, sl.x, py + 22);
-        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 12px system-ui,sans-serif';
-        ctx.fillText(c.player ? `⭐ ${c.name} (${c.fishLabel})` : c.name, sl.x, py + 40);
-        ctx.fillStyle = '#bae6fd'; ctx.font = '11px system-ui,sans-serif';
-        ctx.fillText(`${c.roundScore} điểm`, sl.x, py + 55);
-      }
-    } else if (st.stage === 'reveal') {
-      // Scoreboard reveal between rounds
-      const visible = st.contestants.filter(c => !c.eliminated || c.eliminatedRound === st.round);
-      const cols = visible.length > 4 ? 3 : 2;
-      visible.forEach((c, i) => {
-        const col = i % cols, row = Math.floor(i / cols);
-        const spacingX = cols === 3 ? 225 : 280;
-        const cx = W * 0.5 - ((cols - 1) * spacingX) * 0.5 + col * spacingX;
-        const cy = visible.length === 2 ? 158 : (104 + row * 98);
-        ctx.save();
-        if (c.eliminated) ctx.globalAlpha = 0.4;
-        const im = getFishImg(c.speciesId);
-        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, cx - 38, cy - 28, 76, 56);
-        ctx.fillStyle = c.eliminated ? '#991b1b' : (c.player ? '#15803d' : '#1e3a8a');
-        ctx.strokeStyle = c.eliminated ? '#fca5a5' : '#fde047'; ctx.lineWidth = 1.5;
-        ctx.fillRect(cx - 38, cy - 50, 76, 22); ctx.strokeRect(cx - 38, cy - 50, 76, 22);
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(c.eliminated ? `❌ ${c.roundScore}đ` : `✨ ${c.roundScore}đ`, cx, cy - 35);
-        ctx.fillStyle = c.player ? '#fde047' : '#e2e8f0'; ctx.font = 'bold 11.5px system-ui,sans-serif';
-        ctx.fillText(c.player ? `⭐ BẠN · ${c.fishLabel}` : c.name, cx, cy + 40);
-        ctx.restore();
+      // PODIUM VIEW
+      const top3 = (st.ordered || []).slice(0, 3);
+      const pX = [W * 0.5, W * 0.24, W * 0.76];
+      const pH = [110, 80, 62];
+      const cols = ['#f59e0b', '#94a3b8', '#b45309'];
+      const medals = ['🥇 #1', '🥈 #2', '🥉 #3'];
+      top3.forEach((c, idx) => {
+        const px = pX[idx], ph = pH[idx], py = H - 72 - ph;
+        ctx.fillStyle = cols[idx];
+        ctx.fillRect(px - 62, py, 124, ph);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px - 62, py, 124, ph);
+        drawFishSprite(ctx, c.speciesId, px, py - 34 - beat * 8, idx === 0 ? 74 : 60, 1, 0, c.player ? 'rgba(250,204,21,0.28)' : null);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 14px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(medals[idx], px, py + 24);
+        ctx.fillText(`${c.name} (${c.roundScore}đ)`, px, py + 45);
       });
-    } else if (st.gameMode === 'catwalk') {
-      // 📸 SOLO CATWALK RUNWAY!
-      const p = st.contestants.find(c => c.player);
-      // Red carpet runway
+    } else if (st.gameMode === 'sumo') {
+      const s = st.sumo;
+      // Outer abyss ring warning
       ctx.save();
-      const rg = ctx.createLinearGradient(90, 0, W - 90, 0);
-      rg.addColorStop(0, 'rgba(225, 29, 72, 0.15)');
-      rg.addColorStop(0.5, 'rgba(244, 63, 94, 0.55)');
-      rg.addColorStop(1, 'rgba(225, 29, 72, 0.15)');
+      ctx.beginPath(); ctx.arc(s.cx, s.cy, s.ringR + 12, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(248,113,113,0.45)'; ctx.lineWidth = 6; ctx.setLineDash([12, 8]); ctx.stroke();
+      ctx.setLineDash([]);
+      // Main Sumo Arena floor
+      const rg = ctx.createRadialGradient(s.cx, s.cy, 20, s.cx, s.cy, s.ringR);
+      rg.addColorStop(0, 'rgba(56,189,248,0.26)');
+      rg.addColorStop(0.75, 'rgba(14,116,144,0.34)');
+      rg.addColorStop(1, 'rgba(239,68,68,0.35)');
       ctx.fillStyle = rg;
-      ctx.fillRect(90, 145, W - 180, 95);
-      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
-      ctx.strokeRect(90, 145, W - 180, 95);
-      // Solo fish gliding gracefully across runway
-      if (p) {
-        const glide = Math.sin(st.t * 2.1) * 190;
-        const dir = Math.cos(st.t * 2.1) >= 0 ? 1 : -1;
-        const fx = W * 0.5 + glide, fy = 186 + Math.sin(st.t * 4.2) * 12;
-        if (st.poseOpen) {
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.38)';
-          ctx.beginPath(); ctx.arc(fx, fy, 74 + beat * 12, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.arc(fx, fy, 68, 0, Math.PI * 2); ctx.stroke();
-          ctx.fillStyle = '#fef08a'; ctx.font = 'bold 16px system-ui,sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('🌟 TUNG DÁNG! CHỤP NGAY! 📸', fx, fy - 76);
-        }
-        const im = getFishImg(p.speciesId);
-        ctx.save();
-        ctx.translate(fx, fy);
-        ctx.scale(dir * (st.poseOpen ? 1.25 : 1), st.poseOpen ? 1.25 : 1);
-        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -58, -44, 116, 88);
-        ctx.restore();
-      }
-      ctx.restore();
-    } else if (st.gameMode === 'race') {
-      // 🏁 LIVE 6-LANE TURBO RACING!
-      const active = st.contestants.filter(c => !c.eliminated);
-      const laneTop = 36, laneH = Math.min(44, Math.floor(225 / Math.max(2, active.length)));
-      const startX = 95, finishX = W - 80;
-      ctx.save();
-      for (let sq = 0; sq < Math.ceil((active.length * laneH) / 10); sq++) {
-        ctx.fillStyle = sq % 2 === 0 ? '#f8fafc' : '#0f172a'; ctx.fillRect(finishX, laneTop + sq * 10, 10, 10);
-        ctx.fillStyle = sq % 2 === 0 ? '#0f172a' : '#f8fafc'; ctx.fillRect(finishX + 10, laneTop + sq * 10, 10, 10);
-      }
-      active.forEach((c, i) => {
-        const ly = laneTop + i * laneH;
-        ctx.fillStyle = c.player ? 'rgba(253, 224, 71, 0.16)' : (i % 2 ? 'rgba(15, 35, 62, 0.55)' : 'rgba(22, 48, 82, 0.45)');
-        ctx.fillRect(46, ly, W - 92, laneH - 4);
-        const cx = startX + c.racePos * (finishX - startX - 24);
-        const cy = ly + (laneH - 4) * 0.5;
-        ctx.strokeStyle = c.player ? '#fde047' : '#38bdf8'; ctx.lineWidth = c.player ? 2.5 : 1.5;
-        for (let s = 0; s < 3; s++) { ctx.beginPath(); ctx.moveTo(cx - 28, cy + (s - 1) * 6); ctx.lineTo(cx - 54 - s * 8, cy + (s - 1) * 6); ctx.stroke(); }
-        const im = getFishImg(c.speciesId);
-        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, cx - 26, cy - 19, 52, 38);
-        ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'left';
-        ctx.fillStyle = c.player ? '#fde047' : '#e2e8f0';
-        ctx.fillText(c.player ? '⭐ BẠN' : c.name, 52, cy + 4);
-      });
-      // Stamina bar at bottom of track
-      const sbX = 160, sbY = H - 118, sbW = W - 320;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'; ctx.fillRect(sbX, sbY, sbW, 18);
-      ctx.fillStyle = st.raceTired > 0 ? '#ef4444' : (st.raceStamina < 30 ? '#f59e0b' : '#38bdf8');
-      ctx.fillRect(sbX + 2, sbY + 2, (sbW - 4) * clamp(st.raceStamina / 100, 0, 1), 14);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(st.raceTired > 0 ? '💨 HỤT HƠI! CHỜ HỒI LỰC!' : `⚡ Thể lực: ${Math.round(st.raceStamina)}%`, W * 0.5, sbY + 13);
-      ctx.restore();
-    } else if (st.gameMode === 'clash') {
-      // 🔥 HEAD-TO-HEAD POWER CLASH TUG-OF-WAR!
-      const p = st.contestants.find(c => c.player);
-      const rival = st.contestants.filter(c => !c.player && !c.eliminated).sort((a, b) => b.baseScore - a.baseScore)[0];
-      const clashX = 160 + st.clashPos * (W - 320);
-      const cy = 172;
-      ctx.save();
-      // Left golden beam (Player) vs Right crimson beam (NPC)
-      ctx.fillStyle = 'rgba(250, 204, 21, 0.55)'; ctx.fillRect(130, cy - 18, Math.max(10, clashX - 130), 36);
-      ctx.fillStyle = 'rgba(244, 63, 94, 0.55)'; ctx.fillRect(clashX, cy - 18, Math.max(10, (W - 130) - clashX), 36);
-      // Energy clash orb
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(clashX, cy, 24 + beat * 8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(s.cx, s.cy, s.ringR, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.stroke();
-      // Player fish left, NPC fish right
-      if (p) {
-        const im = getFishImg(p.speciesId);
-        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, 64, cy - 46, 112, 86);
-        ctx.fillStyle = '#fde047'; ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(`⭐ BẠN · ${p.fishLabel}`, 120, cy + 60);
+
+      // Power Pearls
+      for (const pr of s.pearls) {
+        pr.p += dt * 5;
+        ctx.fillStyle = 'rgba(250,204,21,0.32)';
+        ctx.beginPath(); ctx.arc(pr.x, pr.y, 16 + Math.sin(pr.p) * 3, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚡', pr.x, pr.y + 6);
       }
-      if (rival) {
-        const im = getFishImg(rival.speciesId);
-        ctx.save(); ctx.translate(W - 120, cy); ctx.scale(-1, 1);
-        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -56, -46, 112, 86);
+
+      // Fighters
+      for (const f of s.fighters) {
+        if (f.out) continue;
+        const glow = f.player ? (f.dashT > 0 ? 'rgba(250,204,21,0.55)' : 'rgba(56,189,248,0.32)') : 'rgba(248,113,113,0.24)';
+        drawFishSprite(ctx, f.c.speciesId, f.x, f.y, f.r * 2.05, f.facing, f.stunT > 0 ? Math.sin(st.t * 32) * 0.28 : 0, glow);
+        if (f.stunT > 0) {
+          ctx.fillStyle = '#fde047'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('✦ ⚡ ✦', f.x, f.y - f.r - 8);
+        }
+        ctx.fillStyle = f.player ? '#fde047' : '#e2e8f0';
+        ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(f.c.name, f.x, f.y + f.r + 14);
+      }
+
+      // Dash cooldown HUD
+      const p = s.fighters[0];
+      ctx.fillStyle = 'rgba(15,23,42,0.7)';
+      ctx.fillRect(16, 14, 175, 28);
+      ctx.fillStyle = p.dashCd <= 0 ? '#4ade80' : '#facc15';
+      ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(p.dashCd <= 0 ? '💥 HÚC SẴN SÀNG! (Click)' : `⏳ Hồi Húc: ${p.dashCd.toFixed(1)}s`, 24, 33);
+      ctx.fillStyle = '#fef08a'; ctx.textAlign = 'right';
+      ctx.fillText(`🏆 Húc văng: ${s.koCount}`, W - 18, 32);
+      ctx.restore();
+    } else if (st.gameMode === 'swarm') {
+      const sw = st.swarm;
+      const pC = st.contestants.find(c => c.player);
+
+      // Eggs
+      for (const e of sw.eggs) {
+        const bob = Math.sin(e.p) * 4;
+        ctx.fillStyle = e.gold ? 'rgba(250,204,21,0.32)' : 'rgba(110,231,183,0.26)';
+        ctx.beginPath(); ctx.arc(e.x, e.y + bob, e.gold ? 18 : 14, 0, Math.PI * 2); ctx.fill();
+        ctx.font = e.gold ? '20px sans-serif' : '16px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(st.contest.id === 'gene' ? '🧬' : '🥚', e.x, e.y + bob + 6);
+      }
+
+      // Baby fish chain following trail
+      for (let b = sw.babies; b >= 1; b--) {
+        const idx = Math.min(sw.trail.length - 1, b * 8);
+        const pt = sw.trail[idx];
+        if (!pt) continue;
+        drawFishSprite(ctx, pC.speciesId, pt.x, pt.y, 26, pt.facing, 0, 'rgba(110,231,183,0.22)');
+      }
+
+      // Mother fish
+      const blink = sw.invulnT > 0 && Math.floor(st.t * 16) % 2 === 0;
+      if (!blink) drawFishSprite(ctx, pC.speciesId, sw.x, sw.y, 54, sw.facing, 0, 'rgba(250,204,21,0.30)');
+
+      // Jellyfish hazards
+      for (const h of sw.hazards) {
+        ctx.fillStyle = 'rgba(244,63,94,0.26)';
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 4 + Math.sin(h.p) * 2, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🪼', h.x, h.y + 8);
+      }
+
+      ctx.fillStyle = '#fef08a'; ctx.font = 'bold 13px system-ui,sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(`🐣 Đàn con đang hộ tống: ${sw.babies} (Kỷ lục: ${sw.maxBabies})`, 18, 30);
+    } else if (st.gameMode === 'race') {
+      const rc = st.race;
+      const p = rc.racers.find(r => r.player);
+
+      // Draw 4 water lanes
+      rc.laneY.forEach((ly, idx) => {
+        ctx.fillStyle = idx % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.02)';
+        ctx.fillRect(0, ly - 32, W, 64);
+        ctx.strokeStyle = 'rgba(148,163,184,0.25)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, ly + 32); ctx.lineTo(W, ly + 32); ctx.stroke();
+      });
+
+      // Scrolling water speed lines
+      const off = (p.dist * 0.9) % 90;
+      ctx.strokeStyle = 'rgba(186,230,253,0.18)'; ctx.lineWidth = 2;
+      for (let x = -off; x < W; x += 90) {
+        ctx.beginPath(); ctx.moveTo(x, 76); ctx.lineTo(x + 26, 76); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + 30, 338); ctx.lineTo(x + 56, 338); ctx.stroke();
+      }
+
+      // Finish line if within view
+      const finX = 165 + (rc.finishDist - p.dist);
+      if (finX < W + 40) {
+        for (let r = 0; r < 14; r++) {
+          ctx.fillStyle = r % 2 === 0 ? '#ffffff' : '#0f172a';
+          ctx.fillRect(finX, 76 + r * 19, 12, 19);
+        }
+      }
+
+      // Obstacles & Boosts
+      for (const ob of rc.obstacles) {
+        if (ob.hit) continue;
+        const ox = 165 + (ob.dist - p.dist);
+        if (ox < -30 || ox > W + 30) continue;
+        const oy = rc.laneY[ob.lane];
+        if (ob.kind === 'boost') {
+          ctx.fillStyle = 'rgba(56,189,248,0.34)';
+          ctx.fillRect(ox - 24, oy - 16, 48, 32);
+          ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#7dd3fc';
+          ctx.fillText('🌊»', ox, oy + 6);
+        } else {
+          ctx.fillStyle = 'rgba(244,63,94,0.28)';
+          ctx.beginPath(); ctx.arc(ox, oy, 20, 0, Math.PI * 2); ctx.fill();
+          ctx.font = '22px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('🪨', ox, oy + 7);
+        }
+      }
+
+      // Racers
+      for (const r of rc.racers) {
+        const rx = r.player ? 165 : clamp(165 + (r.dist - p.dist) * 0.65, 36, W - 44);
+        const glow = r.player ? (r.boostT > 0 ? 'rgba(56,189,248,0.55)' : 'rgba(250,204,21,0.35)') : null;
+        drawFishSprite(ctx, r.c.speciesId, rx, r.y, r.player ? 54 : 44, 1, r.stunT > 0 ? Math.sin(st.t * 30) * 0.3 : 0, glow);
+        if (r.player) {
+          ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('BẠN', rx, r.y - 26);
+        }
+      }
+
+      // Progress bar at top
+      const pct = clamp(p.dist / rc.finishDist, 0, 1);
+      ctx.fillStyle = 'rgba(15,23,42,0.75)'; ctx.fillRect(16, 14, W - 32, 16);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(16, 14, (W - 32) * pct, 16);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`🏁 Tiến độ đường đua: ${Math.round(pct * 100)}%`, W * 0.5, 26);
+    } else {
+      // SPOTLIGHT CATWALK
+      const sp = st.spot;
+      const pC = st.contestants.find(c => c.player);
+
+      // Dim stage except spotlight
+      ctx.fillStyle = 'rgba(2,6,23,0.48)';
+      ctx.fillRect(0, 0, W, H);
+
+      // Sweeping golden spotlight cone from top
+      ctx.save();
+      const lg = ctx.createRadialGradient(sp.sx, sp.sy, 10, sp.sx, sp.sy, sp.sr * 1.25);
+      lg.addColorStop(0, 'rgba(254,240,138,0.52)');
+      lg.addColorStop(0.65, 'rgba(250,204,21,0.22)');
+      lg.addColorStop(1, 'rgba(250,204,21,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.arc(sp.sx, sp.sy, sp.sr * 1.25, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(254,240,138,0.72)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(sp.sx, sp.sy, sp.sr, 0, Math.PI * 2); ctx.stroke();
+
+      // Pose Target Ring inside Spotlight
+      if (sp.poseOpen) {
+        const ringR = 20 + sp.poseT * 20;
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(sp.sx, sp.sy, ringR, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fef08a'; ctx.font = 'bold 13px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('📸 VÀO TÂM POSE!', sp.sx, sp.sy - ringR - 8);
+      }
+      ctx.restore();
+
+      // Player fish
+      drawFishSprite(ctx, pC.speciesId, sp.x, sp.y, 64, sp.facing, Math.sin(st.t * 4) * 0.06, sp.combo > 30 ? 'rgba(250,204,21,0.34)' : null);
+
+      // Audience hearts & stars
+      ctx.font = '18px sans-serif'; ctx.textAlign = 'center';
+      for (const h of sp.hearts) {
+        ctx.globalAlpha = clamp(h.life, 0, 1);
+        ctx.fillText(h.glyph, h.x, h.y);
+      }
+      ctx.globalAlpha = 1;
+
+      // Spotlight meter
+      ctx.fillStyle = 'rgba(15,23,42,0.72)'; ctx.fillRect(16, 14, 210, 18);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(16, 14, 210 * (sp.combo / 100), 18);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(`✨ Hào quang: ${Math.round(sp.combo)}% · 📸 Pose: ${sp.poseHits}`, 22, 27);
+    }
+
+    // 5-Member Ocean Band dancing at bottom stage (hidden during race lanes so lanes stay clean)
+    if (st.gameMode !== 'race' || st.stage === 'podium') {
+      ensureBandSprites();
+      for (let b = 0; b < 5; b++) {
+        const frames = BAND_SPR[b];
+        const im = frames[Math.floor(st.t * 7 + b) % 4];
+        const bx = W * 0.5 + (b - 2) * 118, by = H - 36 - beat * 9;
+        ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.sin(st.t * 6.4 + b * 0.9) * 0.08);
+        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -30, -26, 60, 52);
         ctx.restore();
-        ctx.fillStyle = '#fda4af'; ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(`${rival.name} (${rival.fishLabel})`, W - 120, cy + 60);
       }
-      ctx.fillStyle = '#fef08a'; ctx.font = 'bold 14px system-ui,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`🔥 ĐẨY KHÍ THẾ! (${Math.max(0, (4.2 - st.roundT)).toFixed(1)}s)`, W * 0.5, 58);
+    }
+
+    // Floating popups
+    for (let i = st.pops.length - 1; i >= 0; i--) {
+      const pop = st.pops[i];
+      pop.life -= dt;
+      pop.y -= 34 * dt;
+      if (pop.life <= 0) { st.pops.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = clamp(pop.life / pop.maxLife, 0, 1);
+      ctx.font = 'bold 14px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0f172a'; ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
+      ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
       ctx.restore();
     }
 
-    // 3. 5-Member Ocean Band dancing at bottom stage
-    ensureBandSprites();
-    for (let b = 0; b < 5; b++) {
-      const frames = BAND_SPR[b];
-      const im = frames[Math.floor(st.t * 7 + b) % 4];
-      const bx = W * 0.5 + (b - 2) * 118, by = H - 44 - beat * 10;
-      ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.sin(st.t * 6.4 + b * 0.9) * 0.08);
-      if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -34, -30, 68, 60);
-      ctx.restore();
-    }
-
-    // Camera flash overlay for Catwalk Photo-Snap!
+    // Camera flash
     if (st.flashAlpha > 0) {
       ctx.save(); ctx.globalAlpha = st.flashAlpha; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.restore();
     }
@@ -536,6 +1035,8 @@
       if (p.life <= 0) { st.confetti.splice(i, 1); continue; }
       ctx.globalAlpha = clamp(p.life, 0, 1); ctx.fillStyle = p.col; ctx.fillRect(p.x, p.y, p.r, p.r * 1.4);
     }
+    ctx.restore();
+
     ctx.restore();
   }
 
@@ -555,22 +1056,23 @@
     if (!dlg || !cv) return false;
 
     ensureBandSprites();
+    bindCanvasInputs(cv);
     st = {
       contest,
       gameMode: modeOf(contest.id),
       contestants: buildContestants(contest, playerFish, basePlayerScore, rivalsList),
-      round: 1,
       stage: 'play',
-      totalBonus: 0,
-      lastFeedback: '',
+      bonus: 0,
       committed: false,
       onComplete,
       result: null,
       ordered: null,
       t: 0,
+      playT: 0,
+      pops: [],
       confetti: [],
     };
-    initRoundState();
+    initGame();
 
     if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal();
     updateControls();
@@ -583,9 +1085,16 @@
 
   if (typeof window !== 'undefined') {
     window.addEventListener?.('keydown', (e) => {
-      if (st && st.stage === 'play' && e.code === 'Space') {
+      if (!st || st.stage !== 'play') return;
+      if (e.code === 'Space') {
         e.preventDefault();
         handleAction();
+      } else if (st.gameMode === 'race' && (e.code === 'ArrowUp' || e.code === 'KeyW')) {
+        e.preventDefault();
+        shiftRaceLane(-1);
+      } else if (st.gameMode === 'race' && (e.code === 'ArrowDown' || e.code === 'KeyS')) {
+        e.preventDefault();
+        shiftRaceLane(1);
       }
     });
   }

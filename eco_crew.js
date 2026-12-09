@@ -36,7 +36,7 @@
       price: 1950,
       maxHp: 165,
       atk: 8,
-      role: 'Thấy cá ăn thịt dưới 70% độ đói là bơi tới trước mặt rải thịt (tốn 12 xu/lần rải · hết xu tự nghỉ, hồi sinh sau 2 ngày)'
+      role: 'Thấy cá ăn thịt dưới 70% độ đói là bơi lại gần rải 1 nắm thịt như thường rồi nghỉ vài giây (tốn 12 xu/lần · hết xu tự nghỉ, hồi sinh sau 2 ngày)'
     },
     maid_pellet: {
       id: 'maid_pellet',
@@ -45,7 +45,7 @@
       price: 1650,
       maxHp: 165,
       atk: 8,
-      role: 'Thấy cá ăn cám dưới 70% độ đói là bơi tới trước mặt rải cám (tốn 5 xu/lần rải · hết xu tự nghỉ, hồi sinh sau 2 ngày)'
+      role: 'Thấy cá ăn cám dưới 70% độ đói là bơi lại gần rải 1 nắm cám như thường rồi nghỉ vài giây (tốn 5 xu/lần · hết xu tự nghỉ, hồi sinh sau 2 ngày)'
     },
     reindeer: {
       id: 'reindeer',
@@ -884,50 +884,67 @@
           }
         }
       } else if (pet.id === 'maid_meat' || pet.id === 'maid_pellet') {
+        if ((pet.pauseUntil || 0) > world.timeSec) {
+          pet.stamina = Math.min(100, pet.stamina + 3.0 * dt);
+          pet.y = clamp(pet.y + Math.sin(world.timeSec * 2.2 + pet.phase) * 8 * dt, WATER_TOP + 58, floorY - 28);
+          continue;
+        }
         const foodType = pet.id === 'maid_meat' ? 'meat' : 'pellet';
-        const cost = foodType === 'meat' ? (window.FishEconomy?.COST?.meat || 12) : (window.FishEconomy?.COST?.feed || 5);
+        const isMeat = foodType === 'meat';
+        const cost = isMeat ? (window.FishEconomy?.COST?.meat || 12) : (window.FishEconomy?.COST?.feed || 5);
         const allowFighterMeat = pet.id === 'maid_meat' && !hasPet('maid_pellet');
         let target = null, bestScore = Infinity;
         for (const f of world.fishes) {
           if (!f || f.isBoss || f.isArenaNpc || f.isKeeper || f.onDryRock || f.hiddenInCave || f.hp <= 0) continue;
           if ((f.hunger ?? 100) >= 70) continue;
-          if ((world.timeSec - (f._maidFedAt || -999)) < 5.5) continue;
+          if ((world.timeSec - (f._maidFedAt || -999)) < 8.0) continue;
           const isCarn = f.p?.group === 'predator' || f.p?.diet === 'carnivore';
           if (pet.id === 'maid_meat') {
             if (!isCarn && !(allowFighterMeat && f.p?.group === 'fighter' && f.p?.diet !== 'herbivore')) continue;
           } else {
             if (isCarn) continue;
           }
-          const alreadyFed = Array.isArray(world.pellets) && world.pellets.some(p => p.type === foodType && Math.hypot(p.x - f.x, p.y - f.y) < 120);
+          const alreadyFed = Array.isArray(world.pellets) && world.pellets.some(p => p.type === foodType && Math.hypot(p.x - f.x, p.y - f.y) < 130);
           if (alreadyFed) continue;
           const sc = (f.hunger || 0) * 8 + Math.hypot(f.x - pet.x, f.y - pet.y) * 0.15;
           if (sc < bestScore) { bestScore = sc; target = f; }
         }
         if (target) {
-          const frontX = clamp(target.x + (target.facing || 1) * 58, 55, world.w - 55);
-          const frontY = clamp(target.y - 12, WATER_TOP + 62, floorY - 30);
+          const frontX = clamp(target.x + (target.facing || 1) * 34, 55, world.w - 55);
+          const frontY = clamp(target.y - 10, WATER_TOP + 62, floorY - 30);
           const dx = frontX - pet.x, dy = frontY - pet.y, len = Math.max(1, Math.hypot(dx, dy));
           pet.dir = dx >= 0 ? 1 : -1;
-          pet.x = clamp(pet.x + (dx / len) * 198 * dt, 48, world.w - 48);
-          pet.y = clamp(pet.y + (dy / len) * 198 * dt, WATER_TOP + 58, floorY - 28);
+          pet.x = clamp(pet.x + (dx / len) * 208 * dt, 48, world.w - 48);
+          pet.y = clamp(pet.y + (dy / len) * 208 * dt, WATER_TOP + 58, floorY - 28);
           pet.stamina = Math.max(0, pet.stamina - 1.5 * dt);
           pet.hunger = Math.max(0, pet.hunger - 0.35 * dt);
-          if (len < 54 && pet.cd <= 0) {
+          if (len < 36 && pet.cd <= 0) {
             pet.dir = target.x >= pet.x ? 1 : -1;
-            const canPay = !isSurvival() || (window.FishEconomy?.account?.().cash >= cost && window.FishEconomy.spend(cost, pet.id === 'maid_meat' ? 'Mèo Hầu Gái rải thịt' : 'Mèo Hầu Gái rải cám'));
+            const canPay = !isSurvival() || (window.FishEconomy?.account?.().cash >= cost && window.FishEconomy.spend(cost, isMeat ? 'Mèo Hầu Gái rải thịt' : 'Mèo Hầu Gái rải cám'));
             if (canPay) {
-              const dropX = clamp(target.x + (target.facing || 1) * 32, 42, world.w - 42);
-              const dropY = clamp(target.y - 10, WATER_TOP + 45, floorY - 26);
+              const dropX = clamp(target.x + (target.facing || 1) * 26, 36, world.w - 36);
+              const dropY = clamp(target.y - 10, WATER_TOP + 36, floorY - 22);
+              const count = isMeat ? 6 : 14;
               if (typeof window.spawnFoodPellet === 'function') {
-                window.spawnFoodPellet(dropX, dropY, foodType, { vx: (target.x - dropX) * 0.4, vy: 8 });
+                for (let k = 0; k < count; k++) {
+                  const spread = (k / Math.max(1, count - 1) - 0.5) * (isMeat ? 96 : 120) + (Math.random() - 0.5) * 26;
+                  window.spawnFoodPellet(
+                    clamp(dropX + spread * 0.45, 24, world.w - 24),
+                    clamp(dropY + (Math.random() - 0.5) * 24, WATER_TOP + 12, floorY - 14),
+                    foodType,
+                    { vx: spread * 0.85 + (Math.random() - 0.5) * 35, vy: -18 + Math.random() * 48 }
+                  );
+                }
               }
               target._maidFedAt = world.timeSec;
               pet.workCount++;
-              pet.cd = 3.0;
-              fxPuffs.push({ x: dropX, y: dropY, col: foodType === 'meat' ? '#fca5a5' : '#fde047', r: 5.5, life: 0.65, max: 0.65 });
-              addPopup(pet.x, pet.y - 36, foodType === 'meat' ? '🍖 Rải thịt!' : '🥣 Rải cám!', foodType === 'meat' ? '#fda4af' : '#fde047');
-              soundEffect('feed', dropX, dropY);
+              pet.pauseUntil = world.timeSec + 4.0;
+              pet.cd = 4.5;
+              fxPuffs.push({ x: dropX, y: dropY, col: isMeat ? '#fca5a5' : '#fde047', r: 6.5, life: 0.7, max: 0.7 });
+              addPopup(pet.x, pet.y - 36, isMeat ? '🍖 Rải 1 nắm thịt!' : '🥣 Rải 1 nắm cám!', isMeat ? '#fda4af' : '#fde047');
+              soundEffect(isMeat ? 'meat' : 'feed', dropX, dropY);
             } else {
+              pet.pauseUntil = world.timeSec + 4.0;
               pet.cd = 6.5;
             }
           }

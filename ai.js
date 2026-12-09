@@ -982,19 +982,19 @@
       }
       const needsHealInsect = !isCrawler(f) && (hpRatio < 0.92 || (f.eventBleed || 0) > 0 || (f.shockStun || 0) > 0);
       if (needsHealInsect || f.hunger < 92) {
-        const healBug = closest(world.pellets.filter(p => p.type === 'insect' && dTo(p) < 760 && !blocked(p.x, p.y, fishRadius(f) * 0.72)), dTo);
+        const healBug = closest(world.pellets.filter(p => p.type === 'insect' && !blocked(p.x, p.y, fishRadius(f) * 0.72)), dTo);
         if (healBug) {
           offer('feed', (f.eventBleed > 0 || hpRatio < 0.65) ? 148 : (needsHealInsect ? 124 : 96), healBug);
         }
       }
       if(f.hunger<90){
         if(hasTrait(f,'scavenger') || hasTrait(f,'shrimpCleaner') || (hasTrait(f,'plantGrazer') && f.hunger<50)){
-          const corpse=closest(world.corpses.filter(c=>c.mass>0 && dTo(c)<520),dTo);
+          const corpse=closest(world.corpses.filter(c=>c.mass>0),dTo);
           if(corpse) offer('corpse',hungry?112:hasTrait(f,'sandSifter')?92:77,corpse);
         }
         const thief=hasTrait(f,'thief');
         const eatR = fishRadius(f) * 0.72;
-        const food=closest(world.pellets.filter(p=>dTo(p)<(thief?540:420) && (!isCrawler(f) || p.onFloor || p.y > floorY - 45) && !blocked(p.x, p.y, eatR) && (p.type!=='meat'||f.p.diet!=='herbivore') && ((f.p.group!=='predator' && f.p.diet!=='carnivore') || p.type!=='pellet')),p=>{
+        const food=closest(world.pellets.filter(p=>(!isCrawler(f) || p.onFloor || p.y > floorY - 45) && !blocked(p.x, p.y, eatR) && (p.type!=='meat'||f.p.diet!=='herbivore') && ((f.p.group!=='predator' && f.p.diet!=='carnivore') || p.type!=='pellet')),p=>{
           const d=dTo(p) - (p.type==='meat'?55:0) + (hungry ? 0 : speciesRisk(f, p.x, p.y) * 110);
           if(!thief) return d;
           // Prefer a contested pellet that can still be intercepted first.

@@ -31,7 +31,7 @@
     dayFloat: 8 / 24, // starts at 08:00 morning
     dayCount: 1,
     speed: 1,
-    tool: 'feed',
+    tool: 'inspect',
     o2: 86,
     nh3: 8,
     biofilter: 78,

@@ -988,26 +988,26 @@ function spawnLightningBolt(tx, floorY, customYEnd = null) {
   eventState.flashAlpha = Math.max(eventState.flashAlpha, 0.56);
   world.shake = Math.max(world.shake, 11);
   world.shockwaves.push({ x, y: yEnd, r: 14, maxR: 230, life: 0.58, maxLife: 0.58, color: '#fef08a' });
-  world.o2 = Math.max(8, world.o2 - 3.8);
+  world.o2 = Math.max(10, world.o2 - 2.0);
   soundEffect('thunder', tx, yEnd);
 
   const hitSet = new Set();
   const directHits = [];
   for (const f of [...world.fishes]) {
     if (!world.fishes.includes(f) || f.hiddenInCave) continue;
-    const dCol = f.y <= yEnd + 115 ? Math.abs(f.x - tx) : Math.hypot(f.x - tx, f.y - yEnd);
-    if (dCol < 225) {
+    const dCol = f.y <= yEnd + 100 ? Math.abs(f.x - tx) : Math.hypot(f.x - tx, f.y - yEnd);
+    if (dCol < 170) {
       hitSet.add(f);
-      const surfaceMult = f.y < WATER_TOP + 230 ? 1.35 : 1.0;
-      const dmg = Math.max(18, f.maxHp * (0.20 + 0.24 * (1 - dCol / 225))) * surfaceMult;
-      f.vx += (f.x >= tx ? 1 : -1) * 195;
-      f.vy += 140;
-      f.shockStun = Math.max(f.shockStun || 0, 1.35);
-      f.stamina = Math.max(0, (f.stamina ?? 100) - 26);
+      const surfaceMult = f.y < WATER_TOP + 210 ? 1.18 : 1.0;
+      const dmg = Math.max(10, f.maxHp * (0.12 + 0.14 * (1 - dCol / 170))) * surfaceMult;
+      f.vx += (f.x >= tx ? 1 : -1) * 155;
+      f.vy += 110;
+      f.shockStun = Math.max(f.shockStun || 0, 0.85);
+      f.stamina = Math.max(0, (f.stamina ?? 100) - 18);
       directHits.push({ fish: f, x: f.x, y: f.y, dmg });
       damageFishFromEvent(f, dmg, {
         hitsDryRock: true,
-        flash: 0.52,
+        flash: 0.45,
         cause: 'Bị sét lôi đình đánh chết',
         killPopup: '⚡ SÉT ĐÁNH CHẾT!',
       });
@@ -1015,13 +1015,13 @@ function spawnLightningBolt(tx, floorY, customYEnd = null) {
     }
   }
 
-  // Chain Lightning: saltwater conducts electricity to up to 3 nearby exposed fish per source (max 2 sources)
-  let chainBudget = 3;
+  // Chain Lightning: saltwater conducts electricity to up to 2 nearby exposed fish
+  let chainBudget = 2;
   for (const src of directHits.slice(0, 2)) {
     if (chainBudget <= 0) break;
     let curX = src.x, curY = src.y;
-    for (let hop = 0; hop < 2 && chainBudget > 0; hop++) {
-      let best = null, bestD = 240;
+    for (let hop = 0; hop < 1 && chainBudget > 0; hop++) {
+      let best = null, bestD = 175;
       for (const cand of world.fishes) {
         if (hitSet.has(cand) || cand.hiddenInCave || cand.isBoss) continue;
         const d = Math.hypot(cand.x - curX, cand.y - curY);
@@ -1031,9 +1031,9 @@ function spawnLightningBolt(tx, floorY, customYEnd = null) {
       hitSet.add(best);
       chainBudget--;
       spawnChainArc(curX, curY, best.x, best.y);
-      const chainDmg = Math.max(11, best.maxHp * 0.16);
-      best.shockStun = Math.max(best.shockStun || 0, 0.95);
-      best.stamina = Math.max(0, (best.stamina ?? 100) - 18);
+      const chainDmg = Math.max(7, best.maxHp * 0.10);
+      best.shockStun = Math.max(best.shockStun || 0, 0.55);
+      best.stamina = Math.max(0, (best.stamina ?? 100) - 12);
       best.vx += (best.x >= curX ? 1 : -1) * 120;
       curX = best.x; curY = best.y;
       damageFishFromEvent(best, chainDmg, {
@@ -1333,14 +1333,14 @@ function updateEvents(dt) {
   if (key === 'lightning_storm') {
     const healthyReefs = (world.kelps || []).filter(k => (k.hp ?? 0) > 35).length;
     // Electrical interference shorts out aerators -> steady O2 drain (mitigated by >=3 healthy reefs)
-    const o2Drain = healthyReefs >= 3 ? 0.95 : 1.65;
-    world.o2 = Math.max(10, world.o2 - o2Drain * dt);
-    // Surface static shock: exposed fish near the surface lose stamina & take chip shock damage
+    const o2Drain = healthyReefs >= 3 ? 0.60 : 1.05;
+    world.o2 = Math.max(12, world.o2 - o2Drain * dt);
+    // Surface static shock: exposed fish near the surface lose stamina & take mild chip shock damage
     for (const f of [...world.fishes]) {
       if (!world.fishes.includes(f) || f.hiddenInCave || f.isBoss) continue;
-      if (f.y < WATER_TOP + 215 || f.onDryRock) {
-        f.stamina = Math.max(0, (f.stamina ?? 100) - 16 * dt);
-        damageFishFromEvent(f, Math.max(1.2, f.maxHp * 0.018) * dt, {
+      if (f.y < WATER_TOP + 185 || f.onDryRock) {
+        f.stamina = Math.max(0, (f.stamina ?? 100) - 10 * dt);
+        damageFishFromEvent(f, Math.max(0.7, f.maxHp * 0.010) * dt, {
           hitsDryRock: true,
           caveMult: 0.15,
           silentFlash: true,

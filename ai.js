@@ -980,6 +980,13 @@
         const plant=closest(world.kelps.filter(k=>k.hp>0&&(!window.Reef||Reef.isPlant(k))),k=>dist(f.x,f.y,k.x,k.y-kelpHeight(k)*.40));
         if(plant) offer('graze',hungry?110:85,plant);
       }
+      const needsHealInsect = !isCrawler(f) && (hpRatio < 0.92 || (f.eventBleed || 0) > 0 || (f.shockStun || 0) > 0);
+      if (needsHealInsect || f.hunger < 92) {
+        const healBug = closest(world.pellets.filter(p => p.type === 'insect' && dTo(p) < 760 && !blocked(p.x, p.y, fishRadius(f) * 0.72)), dTo);
+        if (healBug) {
+          offer('feed', (f.eventBleed > 0 || hpRatio < 0.65) ? 148 : (needsHealInsect ? 124 : 96), healBug);
+        }
+      }
       if(f.hunger<90){
         if(hasTrait(f,'scavenger') || hasTrait(f,'shrimpCleaner') || (hasTrait(f,'plantGrazer') && f.hunger<50)){
           const corpse=closest(world.corpses.filter(c=>c.mass>0 && dTo(c)<520),dTo);
@@ -1211,9 +1218,25 @@
         }
       }else if((mode==='feed'||mode==='steal') && target){
         f.tx=target.x;f.ty=target.y+(mode==='steal'&&!target.onFloor?12:0);arrive=false;
-        if(mode==='steal' && f.stamina>14){spd*=1.85;staminaRate=-22;}
+        if(target.type==='insect'){ spd *= (f.eventBleed > 0 || hpRatio < 0.75) ? 1.55 : 1.38; staminaRate = 2; }
+        else if(mode==='steal' && f.stamina>14){spd*=1.85;staminaRate=-22;}
         const idx=world.pellets.indexOf(target);
-        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){world.pellets.splice(idx,1);window.wakeFoodNear?.(target.x,target.y,34);rememberSpeciesPlace(f,'food',f.x,f.y);playEat(f);soundEffect('eat',f.x,f.y,size/100);f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);grantFishExp(f,target.type==='meat'?16:10);if(mode==='steal'){window.dexEvent?.(f,'steal');}if(mode==='steal')addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
+        if(idx>=0 && lineClear(f.x,f.y,target.x,target.y,0) && dTo(target)<Math.max(17,size*.23)){
+          world.pellets.splice(idx,1);window.wakeFoodNear?.(target.x,target.y,34);rememberSpeciesPlace(f,'food',f.x,f.y);playEat(f);soundEffect('eat',f.x,f.y,size/100);
+          if(target.type==='insect'){
+            const heal = Math.max(18, f.maxHp * 0.22);
+            const stoppedBleed = (f.eventBleed || 0) > 0;
+            f.hp = Math.min(f.maxHp, f.hp + heal);
+            f.eventBleed = 0; f.wounded = false; f.shockStun = 0;
+            f.hunger = Math.min(100, f.hunger + 28);
+            f.stamina = Math.min(100, (f.stamina ?? 100) + 25);
+            growFish(f, .020); grantFishExp(f, 14);
+            addPopup(f.x, f.y - 24, stoppedBleed ? `🪲 +${Math.round(heal)} HP · Cầm máu!` : `🪲 +${Math.round(heal)} HP`, '#34d399');
+          } else {
+            f.hunger=Math.min(100,f.hunger+(target.type==='meat'?32:24));growFish(f,.018);grantFishExp(f,target.type==='meat'?16:10);
+            if(mode==='steal'){window.dexEvent?.(f,'steal');addPopup(f.x,f.y-22,'⚡ Cướp cám','#fbbf24');}
+          }
+        }
       }else{
         f.wanderTimer-=dt;
         if(f.wanderTimer<=0||dist(f.x,f.y,f.tx,f.ty)<34||oldIntent!=='wander'){

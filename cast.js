@@ -69,7 +69,7 @@
   const isEmergencyFree = () => world.fishes.length === 0;
   const subLevel = () => clamp(window.FishEconomy?.upgradeLevel?.('net') || 0, 0, 3);
   const subSpec = () => SUB_TIERS[subLevel()];
-  const dailyMax = () => (subLevel() >= 3 ? 3 : 2);
+  const dailyMax = () => 1;
 
   function castsLeftToday() {
     if (isEmergencyFree()) return Infinity;

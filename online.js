@@ -160,8 +160,10 @@
     }
 
     if (!data?.save_json) {
-      // First login on this account: upload current local/starter tank to Cloud
+      // Fresh Online account: ALWAYS start cleanly from Day 1 (never inherit old/other-account local tank)
+      FishEconomy.resetGame?.(true);
       await syncCloudSave(true);
+      window.addLog?.(`🌊 Chào mừng <b>${esc(profile?.display_name || user.email)}</b> gia nhập bản Online — bắt đầu công bằng từ Ngày 1!`, 'birth');
       return true;
     }
 
@@ -319,6 +321,7 @@
     if (inboxPollTimer) { clearInterval(inboxPollTimer); inboxPollTimer = null; }
     updateNavBadge(0);
     el('onlineMarketModal')?.close?.();
+    FishEconomy.resetGame?.(true);
     openAuthGate();
   }
 

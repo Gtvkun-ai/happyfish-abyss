@@ -3,7 +3,8 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const enabled = params.get('mode') !== 'sandbox' && params.get('live') !== '1';
-  const KEY = 'happyfish_abyss_tank_economy_v1';
+  const KEY = 'happyfish_abyss_online_s1_v1';
+  const LEGACY_KEYS = ['happyfish_abyss_tank_economy_v1'];
   const COST = {feed: 5, meat: 12, water: 25, medicine: 35, kelp: 280, insects: 20};
   const BASE = {prey:65, support:90, bottom:145, fighter:240, predator:360};
   const WEIGHT = {prey:0.8, support:0.8, bottom:1.2, fighter:1.8, predator:2.8};
@@ -14,7 +15,7 @@
     cave: { name: '🪨 Gia cố Hang đá', desc: 'Giấy phép kỹ thuật chung: hồi +2.2 HP/s khi núp; giảm thêm sát thương. Gia cố từng hang ở menu Địa hình sống.' },
     filter: { name: '🧪 Lọc & Sưởi Sinh Thái', desc: '+5 sức chứa/cấp, lọc NH₃ tốt hơn, tăng O₂ & giảm sốc nhiệt khi thiên tai' },
     nest: { name: '🥚 Lồng Ấp Bảo Vệ', desc: '+16% tốc độ ấp/cấp, giảm 25%/cấp sát thương lên trứng & cá con nở khỏe hơn' },
-    net: { name: '🚢 Nâng cấp Tàu Ngầm', desc: 'Tăng O₂ lặn (16→38s), khoang chứa (1→4 món), đèn pha, giáp & mở Tầng Chạng Vạng (Lv.1) · Đáy Vực (Lv.2) · +1 chuyến/ngày (Lv.3)' },
+    net: { name: '🚢 Nâng cấp Tàu Ngầm', desc: 'Tăng O₂ lặn (16→38s), khoang chứa (1→4 món), đèn pha, giáp & mở Tầng Chạng Vạng (Lv.1) · Đáy Vực (Lv.2) · Đáy Siêu Sâu (Lv.3). Tối đa 1 chuyến/ngày.' },
   };
   const firstEvent = 'rescue_drifter';
   const fresh = () => ({cash:1500, earned:0, spent:0, sold:0, bought:0, wins:0, defeats:0, recovery:0, nextBill:30, nextEvent:firstEvent, lastSupport:-100, lastCast:-999, castDay:1, castsToday:0, marketDay:1, upgrades:{cave:0,filter:0,nest:0,net:0}, soulPearls:0, fallenFavs:[], treasures:{}, ecoPets:[]});
@@ -852,7 +853,7 @@
     }
   }
   function startNew(){window.LivingWorld?.reset();window.FishMarket?.resetUI();window.Civilization?.reset();window.Tides?.reset();window.EcoCrew?.reset?.();stopActiveEvent(true);restoring=true;try{clearTank();}finally{restoring=false;}account=fresh();world.timeSec=0;world.dayFloat=8/24;world.dayCount=1;world.nextFishUid=1;world.disaster.cooldown=120;for(const id of [1013409,1013895,1014613,1014613,1014565,1014565]){const f=spawnFish(id);if(f&&f.p.group==='prey')f.gender=world.fishes.filter(a=>a.id===id).length%2?'M':'F';}resetCameraView();addLog('🌊 Khởi đầu sinh tồn với 6 sinh vật và 1.500 xu. Gây giống từ Tiệm Mira; biển sẽ có biến động nhẹ đầu tiên sau 120 giây.','birth');}
-  async function start(){if(!active())return false;const app=document.querySelector('.app');if(app){app.classList.add('economy-mode','dock-hidden');}let raw=null;try{raw=localStorage.getItem(KEY);}catch{storageOK=false;}
+  async function start(){if(!active())return false;const app=document.querySelector('.app');if(app){app.classList.add('economy-mode','dock-hidden');}try{for(const lk of LEGACY_KEYS)localStorage.removeItem?.(lk);}catch{}let raw=null;try{raw=localStorage.getItem(KEY);}catch{storageOK=false;}
     if(raw){try{const s=decode(raw);if(s.event?.actors?.length&&!eventState.bundleReady){for(let i=0;i<100&&!eventState.bundleReady;i++)await new Promise(r=>setTimeout(r,50));}restore(s);notice('Đã tải bể cũ');}catch(e){console.warn('Tank save not loaded',e);saveBlocked=true;startNew();notice('Save cũ lỗi · chưa ghi đè. Có thể xuất bể mới hoặc nhập bản sao.');}}
     else startNew();ready=true;statusUntil=Math.max(statusUntil,performance.now()+5000);buildDock();updateSidebarUI();refresh();save();return true;
   }

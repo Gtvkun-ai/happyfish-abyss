@@ -55,7 +55,7 @@ const WORLD_EVENT_DEFS = {
     kind: 'disaster',
     dur: 24,
     accent: '#facc15',
-    msg: 'Rồng Lôi Bão Đêm giáng sét chí mạng xuyên mặt nước! Cá không núp hang hoặc nổi gần mặt sẽ bị giật chết!'
+    msg: 'Rồng Lôi Bão Đêm tích điện khóa mục tiêu, giáng sét lan qua nước gây Tê Liệt & chập điện tụt O₂! Hãy lệnh trú hang hoặc ẩn sâu!'
   },
   deep_freeze: {
     title: '❄️ KỶ BĂNG HÀ',
@@ -231,6 +231,8 @@ const eventState = {
   elapsed: 0,
   actors: [],
   bolts: [],
+  boltWarnings: [],
+  chainArcs: [],
   beams: [],
   flashAlpha: 0,
   snow: [],
@@ -355,6 +357,8 @@ function stopActiveEvent(silent = false) {
   eventState.timer = 0;
   eventState.actors = [];
   eventState.bolts = [];
+  eventState.boltWarnings = [];
+  eventState.chainArcs = [];
   eventState.beams = [];
   eventState.snow = [];
   eventState.vents = [];
@@ -414,6 +418,8 @@ function triggerEvent(key, customCaller = null) {
   eventState.elapsed = 0;
   eventState.actors = [];
   eventState.bolts = [];
+  eventState.boltWarnings = [];
+  eventState.chainArcs = [];
   eventState.beams = [];
   eventState.snow = [];
   eventState.vents = [];
@@ -906,38 +912,127 @@ function applyBossEscapeConsequence(key, actor) {
   addLog(`${exposedVictims.length ? '💀 <b>CÁI GIÁ PHẢI TRẢ!</b>' : '🛡️ <b>THỦ HANG AN TOÀN!</b>'} Không hạ kịp <b>${name}</b> — ${deadText}; ${ecoNote}!`, exposedVictims.length ? 'kill' : 'env');
 }
 
-function spawnLightningBolt(tx, floorY) {
+function queueLightningStrike(tx, targetY, floorY, delay = 0.85, isTargeted = true) {
+  const x = clamp(tx, 100, world.w - 100);
+  const yEnd = clamp(targetY || (WATER_TOP + 520 + Math.random() * 440), WATER_TOP + 260, floorY - 20);
+  eventState.boltWarnings.push({ x, yEnd, timer: delay, maxTimer: delay, isTargeted });
+}
+
+function pickLightningTargets(actor, floorY) {
+  const exposed = world.fishes.filter(f => !f.isBoss && !f.hiddenInCave);
+  if (!exposed.length) {
+    queueLightningStrike(actor.x + (Math.random() - 0.5) * 320, WATER_TOP + 460 + Math.random() * 480, floorY, 0.82, false);
+    return;
+  }
+  // Score exposed fish: prioritize surface swimmers and clustered fish
+  const scored = exposed.map(f => {
+    let score = f.y < WATER_TOP + 240 ? 4.0 : 1.5;
+    if (f.onDryRock) score += 3.5;
+    for (const o of exposed) {
+      if (o !== f && Math.hypot(o.x - f.x, o.y - f.y) < 230) score += 1.4;
+    }
+    score += Math.random() * 1.6;
+    return { f, score };
+  }).sort((a, b) => b.score - a.score);
+
+  const primary = scored[0].f;
+  queueLightningStrike(primary.x + (Math.random() - 0.5) * 36, Math.min(floorY - 20, primary.y + 90), floorY, 0.85, true);
+
+  // Secondary bolt: 65% chance, or 100% if 7+ fish are exposed
+  if (exposed.length >= 7 || Math.random() < 0.65) {
+    const second = scored.find(s => Math.abs(s.f.x - primary.x) > 240)?.f;
+    if (second) {
+      queueLightningStrike(second.x + (Math.random() - 0.5) * 44, Math.min(floorY - 20, second.y + 90), floorY, 0.95, true);
+    } else {
+      queueLightningStrike(actor.x + (Math.random() - 0.5) * 380, WATER_TOP + 500 + Math.random() * 420, floorY, 0.92, false);
+    }
+  }
+}
+
+function spawnChainArc(x0, y0, x1, y1) {
+  const pts = [{ x: x0, y: y0 }];
+  const segs = 6;
+  const dx = x1 - x0, dy = y1 - y0;
+  const dist = Math.hypot(dx, dy) || 1;
+  const nx = -dy / dist, ny = dx / dist;
+  for (let i = 1; i < segs; i++) {
+    const t = i / segs;
+    const jitter = (Math.random() - 0.5) * 28;
+    pts.push({ x: x0 + dx * t + nx * jitter, y: y0 + dy * t + ny * jitter });
+  }
+  pts.push({ x: x1, y: y1 });
+  eventState.chainArcs.push({ pts, life: 0.38, maxLife: 0.38 });
+}
+
+function spawnLightningBolt(tx, floorY, customYEnd = null) {
   const pts = [{ x: tx, y: 0 }];
   let x = tx, y = 0;
-  const yEnd = Math.min(floorY - 24, WATER_TOP + 420 + Math.random() * 540);
+  const yEnd = clamp(customYEnd || (WATER_TOP + 480 + Math.random() * 520), WATER_TOP + 260, floorY - 20);
   const segs = 12;
   for (let i = 1; i <= segs; i++) {
     y = (yEnd * i) / segs;
-    x += (Math.random() - 0.5) * 68;
+    x += (Math.random() - 0.5) * 62;
     pts.push({ x, y });
   }
-  eventState.bolts.push({ x: tx, yEnd, pts, life: 0.45, maxLife: 0.45 });
-  eventState.flashAlpha = 0.62;
-  world.shake = Math.max(world.shake, 10);
-  world.shockwaves.push({ x, y: yEnd, r: 14, maxR: 215, life: 0.58, maxLife: 0.58, color: '#fef08a' });
-  world.o2 = Math.max(8, world.o2 - 3.5);
+  eventState.bolts.push({ x: tx, yEnd, pts, life: 0.48, maxLife: 0.48 });
+  eventState.flashAlpha = Math.max(eventState.flashAlpha, 0.56);
+  world.shake = Math.max(world.shake, 11);
+  world.shockwaves.push({ x, y: yEnd, r: 14, maxR: 230, life: 0.58, maxLife: 0.58, color: '#fef08a' });
+  world.o2 = Math.max(8, world.o2 - 3.8);
   soundEffect('thunder', tx, yEnd);
 
+  const hitSet = new Set();
+  const directHits = [];
   for (const f of [...world.fishes]) {
     if (!world.fishes.includes(f) || f.hiddenInCave) continue;
-    const dCol = f.y <= yEnd + 110 ? Math.abs(f.x - tx) : Math.hypot(f.x - tx, f.y - yEnd);
-    if (dCol < 210) {
-      const surfaceMult = f.y < WATER_TOP + 220 ? 1.35 : 1.0;
-      const dmg = Math.max(16, f.maxHp * (0.16 + 0.24 * (1 - dCol / 210))) * surfaceMult;
-      f.vx += (f.x >= tx ? 1 : -1) * 185;
-      f.vy += 135;
+    const dCol = f.y <= yEnd + 115 ? Math.abs(f.x - tx) : Math.hypot(f.x - tx, f.y - yEnd);
+    if (dCol < 225) {
+      hitSet.add(f);
+      const surfaceMult = f.y < WATER_TOP + 230 ? 1.35 : 1.0;
+      const dmg = Math.max(18, f.maxHp * (0.20 + 0.24 * (1 - dCol / 225))) * surfaceMult;
+      f.vx += (f.x >= tx ? 1 : -1) * 195;
+      f.vy += 140;
+      f.shockStun = Math.max(f.shockStun || 0, 1.35);
+      f.stamina = Math.max(0, (f.stamina ?? 100) - 26);
+      directHits.push({ fish: f, x: f.x, y: f.y, dmg });
       damageFishFromEvent(f, dmg, {
         hitsDryRock: true,
         flash: 0.52,
         cause: 'Bị sét lôi đình đánh chết',
         killPopup: '⚡ SÉT ĐÁNH CHẾT!',
       });
-      if (world.fishes.includes(f)) addPopup(f.x, f.y - 22, '⚡ Sốc Điện!', '#fde047');
+      if (world.fishes.includes(f)) addPopup(f.x, f.y - 24, '⚡ Tê Liệt!', '#fde047');
+    }
+  }
+
+  // Chain Lightning: saltwater conducts electricity to up to 3 nearby exposed fish per source (max 2 sources)
+  let chainBudget = 3;
+  for (const src of directHits.slice(0, 2)) {
+    if (chainBudget <= 0) break;
+    let curX = src.x, curY = src.y;
+    for (let hop = 0; hop < 2 && chainBudget > 0; hop++) {
+      let best = null, bestD = 240;
+      for (const cand of world.fishes) {
+        if (hitSet.has(cand) || cand.hiddenInCave || cand.isBoss) continue;
+        const d = Math.hypot(cand.x - curX, cand.y - curY);
+        if (d < bestD) { bestD = d; best = cand; }
+      }
+      if (!best) break;
+      hitSet.add(best);
+      chainBudget--;
+      spawnChainArc(curX, curY, best.x, best.y);
+      const chainDmg = Math.max(11, best.maxHp * 0.16);
+      best.shockStun = Math.max(best.shockStun || 0, 0.95);
+      best.stamina = Math.max(0, (best.stamina ?? 100) - 18);
+      best.vx += (best.x >= curX ? 1 : -1) * 120;
+      curX = best.x; curY = best.y;
+      damageFishFromEvent(best, chainDmg, {
+        hitsDryRock: true,
+        flash: 0.36,
+        cause: 'Bị điện lan dưới nước giật chết',
+        killPopup: '⚡ ĐIỆN LAN GIẬT CHẾT!',
+      });
+      if (world.fishes.includes(best)) addPopup(best.x, best.y - 22, '⚡ Lan Điện!', '#38bdf8');
     }
   }
 }
@@ -1151,6 +1246,10 @@ function updateEvents(dt) {
     eventState.bolts[i].life -= dt;
     if (eventState.bolts[i].life <= 0) eventState.bolts.splice(i, 1);
   }
+  for (let i = eventState.chainArcs.length - 1; i >= 0; i--) {
+    eventState.chainArcs[i].life -= dt;
+    if (eventState.chainArcs[i].life <= 0) eventState.chainArcs.splice(i, 1);
+  }
   for (let i = eventState.beams.length - 1; i >= 0; i--) {
     eventState.beams[i].life -= dt;
     if (eventState.beams[i].life <= 0) eventState.beams.splice(i, 1);
@@ -1177,6 +1276,14 @@ function updateEvents(dt) {
       f.vx *= damp;
       f.vy *= damp;
     }
+    if (f.shockStun > 0) {
+      f.shockStun = Math.max(0, f.shockStun - dt);
+      const damp = Math.max(0.18, 1 - 4.8 * dt);
+      f.vx *= damp;
+      f.vy *= damp;
+      f.x += (Math.random() - 0.5) * 3.2;
+      f.y += (Math.random() - 0.5) * 2.4;
+    }
   }
   if (!eventState.active) return;
 
@@ -1187,7 +1294,35 @@ function updateEvents(dt) {
   window.LivingWorld?.raidTick();
 
   // Environmental impacts per event (genuinely lethal outside shelters, counterable with Burst Sprint & Caves)
-  if (key === 'deep_freeze') {
+  if (key === 'lightning_storm') {
+    const healthyReefs = (world.kelps || []).filter(k => (k.hp ?? 0) > 35).length;
+    // Electrical interference shorts out aerators -> steady O2 drain (mitigated by >=3 healthy reefs)
+    const o2Drain = healthyReefs >= 3 ? 0.95 : 1.65;
+    world.o2 = Math.max(10, world.o2 - o2Drain * dt);
+    // Surface static shock: exposed fish near the surface lose stamina & take chip shock damage
+    for (const f of [...world.fishes]) {
+      if (!world.fishes.includes(f) || f.hiddenInCave || f.isBoss) continue;
+      if (f.y < WATER_TOP + 215 || f.onDryRock) {
+        f.stamina = Math.max(0, (f.stamina ?? 100) - 16 * dt);
+        damageFishFromEvent(f, Math.max(1.2, f.maxHp * 0.018) * dt, {
+          hitsDryRock: true,
+          caveMult: 0.15,
+          silentFlash: true,
+          cause: 'Bị tĩnh điện mặt nước giật',
+          killPopup: '⚡ TĨNH ĐIỆN GIẬT CHẾT!',
+        });
+      }
+    }
+    // Tick telegraphed lightning warnings -> strike exact locked column
+    for (let i = eventState.boltWarnings.length - 1; i >= 0; i--) {
+      const w = eventState.boltWarnings[i];
+      w.timer -= dt;
+      if (w.timer <= 0) {
+        eventState.boltWarnings.splice(i, 1);
+        spawnLightningBolt(w.x, floorY, w.yEnd);
+      }
+    }
+  } else if (key === 'deep_freeze') {
     world.temp = Math.max(10, world.temp - 4.5 * dt);
     const heatResist = Math.max(0.4, 1 - (window.FishEconomy?.upgradeLevel?.('filter') || 0) * 0.2);
     for (const f of [...world.fishes]) {
@@ -1863,9 +1998,8 @@ function updateEvents(dt) {
       if (a.skillCd <= 0) {
         playActorAnim(a, a.sp.hasExt ? 'ext' : 'eat', false);
         if (key === 'lightning_storm') {
-          a.skillCd = 2.6 + Math.random() * 0.8;
-          spawnLightningBolt(clamp(a.x + (Math.random() - 0.5) * 280, 120, world.w - 120), floorY);
-          if (Math.random() < 0.38) spawnLightningBolt(clamp(world.cam.x + (Math.random() - 0.5) * 720, 120, world.w - 120), floorY);
+          a.skillCd = 1.85 + Math.random() * 0.55;
+          pickLightningTargets(a, floorY);
         } else if (key === 'deep_freeze') {
           a.skillCd = 6.2;
           const heatResist = Math.max(0.4, 1 - (window.FishEconomy?.upgradeLevel?.('filter') || 0) * 0.2);
@@ -2185,7 +2319,7 @@ function renderEventsSpine() {
 }
 
 function renderEventsFront(ctx) {
-  if (!eventState.active && eventState.flashAlpha <= 0 && !eventState.bolts.length && !eventState.beams.length) return;
+  if (!eventState.active && eventState.flashAlpha <= 0 && !eventState.bolts.length && !eventState.boltWarnings.length && !eventState.chainArcs.length && !eventState.beams.length) return;
   const key = eventState.active;
 
   // 0. Pitch-black Abyssal Darkness with glowing Lantern Spotlight during Boss Anglerfish!
@@ -2263,6 +2397,36 @@ function renderEventsFront(ctx) {
   }
   ctx.restore();
 
+  // 3a. Telegraphed lightning warning columns (charge-up before bolt strikes)
+  for (const w of eventState.boltWarnings) {
+    const p = 1 - clamp(w.timer / Math.max(0.05, w.maxTimer), 0, 1);
+    const pulse = 0.45 + 0.55 * Math.abs(Math.sin(p * Math.PI * 6));
+    ctx.save();
+    const grad = ctx.createLinearGradient(w.x, 0, w.x, w.yEnd);
+    grad.addColorStop(0, `rgba(250, 204, 21, ${(0.08 + 0.24 * p * pulse).toFixed(3)})`);
+    grad.addColorStop(0.55, `rgba(56, 189, 248, ${(0.12 + 0.28 * p * pulse).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(250, 204, 21, ${(0.04 + 0.14 * p).toFixed(3)})`);
+    ctx.fillStyle = grad;
+    const colW = 26 + (1 - p) * 34;
+    ctx.fillRect(w.x - colW * 0.5, 0, colW, w.yEnd);
+    // Dashed center lock line
+    ctx.strokeStyle = `rgba(254, 240, 138, ${(0.45 + 0.5 * p).toFixed(3)})`;
+    ctx.lineWidth = 1.8 + p * 2.2;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.moveTo(w.x, 0); ctx.lineTo(w.x, w.yEnd); ctx.stroke();
+    ctx.setLineDash([]);
+    // Shrinking target ring at strike depth
+    const ringR = 18 + (1 - p) * 56;
+    ctx.strokeStyle = p > 0.7 ? '#facc15' : '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(w.x, w.yEnd, ringR, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText('⚡', w.x, Math.max(WATER_TOP + 32, w.yEnd - ringR - 6));
+    ctx.restore();
+  }
+
   // 3. Lightning bolts (fast multi-stroke glow — ZERO shadowBlur software stalls!)
   for (const b of eventState.bolts) {
     const a = clamp(b.life / b.maxLife, 0, 1);
@@ -2273,6 +2437,41 @@ function renderEventsFront(ctx) {
     ctx.globalAlpha = a * 0.28; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 22 * a; ctx.stroke();
     ctx.globalAlpha = a * 0.78; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 9 * a; ctx.stroke();
     ctx.globalAlpha = a;        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.2 * a; ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3a2. Chain lightning arcs leaping between shocked fish
+  for (const arc of eventState.chainArcs) {
+    const a = clamp(arc.life / arc.maxLife, 0, 1);
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    arc.pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.globalAlpha = a * 0.35; ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 14 * a; ctx.stroke();
+    ctx.globalAlpha = a * 0.85; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 5.5 * a; ctx.stroke();
+    ctx.globalAlpha = a;        ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = 2.2 * a; ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3a3. Shocked-fish static sparks
+  for (const f of world.fishes) {
+    if (!(f.shockStun > 0)) continue;
+    ctx.save();
+    ctx.strokeStyle = Math.random() < 0.5 ? '#fde047' : '#38bdf8';
+    ctx.lineWidth = 2;
+    const rad = Math.max(18, (f.p?.size || 24) * 0.75);
+    for (let s = 0; s < 2; s++) {
+      const ang = Math.random() * Math.PI * 2;
+      const sx = f.x + Math.cos(ang) * (rad * 0.45);
+      const sy = f.y + Math.sin(ang) * (rad * 0.45);
+      const ex = f.x + Math.cos(ang + 0.5) * rad;
+      const ey = f.y + Math.sin(ang + 0.5) * rad;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo((sx + ex) * 0.5 + (Math.random() - 0.5) * 10, (sy + ey) * 0.5 + (Math.random() - 0.5) * 10);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

@@ -698,11 +698,15 @@
   function nextEvent(){
     if(!active())return null;
     const key=account.nextEvent;
+    const day=world.dayCount||1;
     const peacefulPool=['submarine_tour','ocean_band','bottle_drift','rescue_drifter','biolum_night','whale_fall','golden_rush','siren_song'];
+    const mildNaturePool=['diver_thief','ink_octopus','reef_crab','deep_freeze'];
     const naturePool=['diver_thief','ink_octopus','reef_crab','deep_freeze','whirlpool','lightning_storm','volcano_eruption','blood_moon'];
-    const canBoss=(world.dayCount||1)>=2&&load()>=12;
+    const canBoss=day>=3&&load()>=14;
     const r=Math.random();
-    const pickPool=!canBoss?(r<.55?peacefulPool:naturePool):(r<.28?RAID_BOSS_KEYS:(r<.65?naturePool:peacefulPool));
+    const pickPool=day<=1
+      ? (r<.62?peacefulPool:mildNaturePool)
+      : (!canBoss ? (r<.52?peacefulPool:naturePool) : (r<.28?RAID_BOSS_KEYS:(r<.65?naturePool:peacefulPool)));
     const cand=pickPool.filter(k=>k!==key);const pool=cand.length?cand:pickPool;
     account.nextEvent=pool[Math.floor(Math.random()*pool.length)];
     return key;

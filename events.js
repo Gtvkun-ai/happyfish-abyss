@@ -456,7 +456,9 @@ function triggerEvent(key, customCaller = null) {
   }
   eventState.bossDmgMul = isRaidEvent(key) ? bossDmgMul : 1;
   const baseRaidHp = window.FishEconomy?.active() ? Math.round(280 + Math.min(36, FishEconomy.load()) * 9.5) : Math.round(330 + Math.min(28, world.fishes.length) * 20);
-  const raidHp = Math.round(baseRaidHp * bossHpMul);
+  const earlyDay = world.dayCount || 1;
+  const earlyBossHpMul = window.FishEconomy?.active() ? (earlyDay <= 3 ? 0.80 : (earlyDay === 4 ? 0.90 : 1.0)) : 1.0;
+  const raidHp = Math.round(baseRaidHp * bossHpMul * earlyBossHpMul);
 
   if (key === 'boss_kraken') {
     const a = createEventActor(1014598, {
@@ -723,19 +725,24 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
   if (f.intent === 'shell') mult *= 0.32;
   const reefCover = (isRaidEvent() || isMajorDangerEvent()) && !opts.allowWipe && (f.hiddenInKelp || f.hiddenInCave) ? (window.Reef?.shelter?.(f) || 0) : 0;
   if (reefCover > 0) mult *= (1 - reefCover);
-  // Base-building justice: well-built tanks (caves + reefs) protect fish; barren/exposed or overcrowded-cover fish get punished hard!
+  // Base-building justice: well-built tanks (caves + reefs) protect fish; barren/exposed or overcrowded-cover fish get punished from Day 3+!
   if ((isRaidEvent() || isMajorDangerEvent()) && !opts.allowWipe) {
+    const dayNow = world.dayCount || 1;
+    if (window.FishEconomy?.active?.()) {
+      if (dayNow <= 2) mult *= 0.75;
+      else if (dayNow === 3) mult *= 0.88;
+    }
     const intactCaves = (world.terrainSites || []).filter(s => s.hp > 0 && (window.LivingTerrain?.defs?.[s.type]?.capacity || 0) > 0).length;
     const healthyReefs = (world.kelps || []).filter(k => (k.hp ?? 0) > 35).length;
     const exposed = !f.hiddenInCave && reefCover < 0.05 && f.intent !== 'shell';
-    if (exposed) {
+    if (exposed && (!window.FishEconomy?.active?.() || dayNow >= 3)) {
       const barrenPenalty = (intactCaves === 0 ? 0.15 : 0) + (healthyReefs < 2 ? 0.10 : 0);
       const latePenalty = f.coverDenied ? 0.20 : 0;
       mult *= (1.35 + barrenPenalty + latePenalty); // +35% to +80% extra damage when exposed or locked out of full cover!
       if (f.coverDenied && !opts.silentFlash && Math.random() < 0.22) {
         addPopup(f.x, f.y - 26, '⚠️ Kín chỗ trốn!', '#fca5a5');
       }
-    } else if (intactCaves >= 2 && healthyReefs >= 3) {
+    } else if (!exposed && intactCaves >= 2 && healthyReefs >= 3) {
       mult *= 0.85; // Reward well-built base: extra -15% damage while taking cover!
     }
   }

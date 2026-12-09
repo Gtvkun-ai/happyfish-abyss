@@ -624,15 +624,20 @@
         if (Math.random() < dt * 3) addPopup(f.x, f.y - 22, '☠️', '#a3e635');
       }
 
-      // White Spot (Ich) Disease & Contagion on proximity
+      // White Spot (Ich) Disease: mild debuff in healthy water, spreads slowly ONLY when water quality is poor
       if (f.ichTimer > 0) {
-        f.ichTimer -= dt * f.genes.immuneGene * natImmune;
-        f.hp -= (2.1 / (f.genes.immuneGene * natImmune)) * dt;
-        for (const other of world.fishes) {
-          if (other !== f && other.ichTimer <= 0 && !other.onDryRock && !hasTrait(other, 'doctorFish') && dist(f.x, f.y, other.x, other.y) < 34) {
-            if (Math.random() < (dt * 1.1) / other.genes.immuneGene) {
-              other.ichTimer = 22;
-              addPopup(other.x, other.y - 20, '🍄 Lây nấm!', '#f8fafc');
+        f.ichTimer -= dt * f.genes.immuneGene * natImmune * (env.nh3 < 25 ? 1.35 : 1);
+        const ichFloor = (env.nh3 >= 50 || f.hunger <= 10) ? 0 : f.maxHp * 0.22;
+        if (f.hp > ichFloor) {
+          f.hp = Math.max(ichFloor, f.hp - (0.75 / (f.genes.immuneGene * natImmune)) * dt);
+        }
+        if (env.nh3 >= 28 || env.o2 < 60) {
+          for (const other of world.fishes) {
+            if (other !== f && other.ichTimer <= 0 && !other.onDryRock && !hasTrait(other, 'doctorFish') && dist(f.x, f.y, other.x, other.y) < 30) {
+              if (Math.random() < (dt * 0.14) / other.genes.immuneGene) {
+                other.ichTimer = 14;
+                addPopup(other.x, other.y - 20, '🍄 Lây nấm!', '#f8fafc');
+              }
             }
           }
         }

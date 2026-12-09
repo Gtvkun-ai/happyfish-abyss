@@ -393,16 +393,16 @@
           k.hp = Math.max(10, k.hp - Math.min(0.65, nearRot * 0.12) * dt);
         }
       }
-      // Mild bottom Ich risk only when heavily polluted (skipped if water is relatively clean)
-      if ((world.nh3 || 0) >= 35 || rottingCount >= 22) {
+      // Mild bottom Ich risk ONLY when huge tank water is actually heavily polluted (NH3 >= 52% & many rotting piles)
+      if ((world.nh3 || 0) >= 52 && rottingCount >= 22) {
         const CLEANER_IDS = new Set([1013895, 1014540, 1013498, 1013409, 1014112, 1013064, 1014343, 1014184, 1014185]);
-        const ichProb = clamp((rottingCount - 16) * 0.0022, 0.002, 0.020) * dt;
+        const ichProb = clamp((rottingCount - 20) * 0.0012, 0.001, 0.008) * dt;
         for (const f of world.fishes) {
           if (f.isBoss || f.isKeeper || f.hiddenInCave || f.onDryRock || CLEANER_IDS.has(f.id)) continue;
-          if (f.y > floorY - 140) {
-            f.stamina = Math.max(0, (f.stamina ?? 100) - 1.8 * dt);
+          if (f.y > floorY - 120) {
+            f.stamina = Math.max(0, (f.stamina ?? 100) - 1.2 * dt);
             if ((f.ichTimer || 0) <= 0 && Math.random() < ichProb) {
-              f.ichTimer = 14 + Math.random() * 8;
+              f.ichTimer = 12 + Math.random() * 6;
               addPopup(f.x, f.y - 24, '☣️ Nhiễm Nấm từ đáy bẩn!', '#a3e635');
             }
           }

@@ -51,10 +51,11 @@
       id: 'reindeer',
       name: 'Tuần Lộc Tặng Quà',
       icon: 'ui/pets/reindeer_0.png',
-      price: 1400,
+      price: 0,
+      free: true,
       maxHp: 175,
-      atk: 10,
-      role: 'Bơi mang túi quà khắp bể · BẤM VÀO NAI để mở bảng Tặng Cá hoặc Tặng Xu cho Bạn Bè Online! (hồi sinh sau 2 ngày)'
+      atk: 0,
+      role: 'Pet mặc định miễn phí · Bơi mang túi quà sẵn trong bể · BẤM VÀO NAI để mở bảng Tặng Cá hoặc Tặng Xu cho Bạn Bè Online!'
     }
   };
   const PET_IDS = Object.keys(PET_DEFS);
@@ -111,11 +112,13 @@
   function ownedList() {
     if (isSurvival()) {
       const acc = window.FishEconomy?._rawAccount?.();
-      if (!acc) return [];
+      if (!acc) return ['reindeer'];
       if (!Array.isArray(acc.ecoPets)) acc.ecoPets = [];
-      return acc.ecoPets;
+      return acc.ecoPets.includes('reindeer') ? acc.ecoPets : ['reindeer', ...acc.ecoPets];
     }
-    return [...sandboxOwned];
+    const list = [...sandboxOwned];
+    if (!list.includes('reindeer')) list.unshift('reindeer');
+    return list;
   }
   function hasPet(id) { return ownedList().includes(id); }
   function validPets(arr) {
@@ -165,7 +168,7 @@
   }
 
   function damagePet(pet, dmg) {
-    if (!pet || dmg <= 0) return;
+    if (!pet || dmg <= 0 || PET_DEFS[pet.id]?.free) return;
     pet.hp = Math.max(0, pet.hp - dmg);
     pet.hitFlash = 0.25;
     if (pet.hp <= 0) {
@@ -752,8 +755,8 @@
         }
       }
 
-      // Priority 5: Nest & Tank Defense during Boss Raids! (Only when NOT under shelter command!)
-      if (activeBoss && !pet.resting) {
+      // Priority 5: Nest & Tank Defense during Boss Raids! (Combat guardian pets only; maids & free reindeer stay safe!)
+      if (activeBoss && !pet.resting && pet.id !== 'reindeer' && pet.id !== 'maid_meat' && pet.id !== 'maid_pellet') {
         const anchorEgg = pet.id === 'seahorse' && Array.isArray(world.eggs) && world.eggs.length ? world.eggs[0] : null;
         const tx = anchorEgg && Math.hypot(activeBoss.x - anchorEgg.x, activeBoss.y - anchorEgg.y) > 260 ? anchorEgg.x : activeBoss.x;
         const ty = pet.id === 'starfish' ? floorY - 12 : (anchorEgg && tx === anchorEgg.x ? anchorEgg.y - 24 : activeBoss.y);
@@ -1073,15 +1076,17 @@
 
   function shopHtml(cash) {
     const owned = new Set(ownedList());
-    return `<div class="tide-bm-head" style="margin-top:12px"><h3>🐾 Pet Hệ Sinh Thái (Vĩnh Viễn · Tối đa 1/loài)</h3><small>Tự dọn chất thải đáy, chủ động gom ngọc rơi &amp; sục O₂ tự nhiên</small></div><div class="tide-stock">${PET_IDS.map(id => {
+    return `<div class="tide-bm-head" style="margin-top:12px"><h3>🐾 Pet Hệ Sinh Thái (Vĩnh Viễn · Tối đa 1/loài)</h3><small>Tự dọn chất thải đáy, rải cám/thịt cho cá đói, gom ngọc, sục O₂ &amp; Tuần Lộc miễn phí tặng quà bạn bè</small></div><div class="tide-stock">${PET_IDS.map(id => {
       const d = PET_DEFS[id];
       const has = owned.has(id);
       const rev = has && isReviving(id);
       const btnText = rev
         ? `⏳ Hồi sinh (~${reviveLeftPct(id)}% ngày)`
-        : has
-          ? '✅ Đang nuôi trong bể'
-          : `<img src="ui/hf/coin.png" alt="">${window.FishEconomy?.fmt?.(d.price) || d.price + ' xu'} · Mua`;
+        : d.free
+          ? '🎁 Miễn phí · Sẵn trong bể'
+          : has
+            ? '✅ Đang nuôi trong bể'
+            : `<img src="ui/hf/coin.png" alt="">${window.FishEconomy?.fmt?.(d.price) || d.price + ' xu'} · Mua`;
       return `<article><img src="${d.icon}" alt="${d.name}"><div><b>${d.name}</b><small>${d.role}</small><button class="hf-btn ${has ? 'hf-btn-blue' : 'hf-btn-green'}" onclick="EcoCrew.buyPet('${id}')" ${has || (isSurvival() && cash < d.price) ? 'disabled' : ''}>${btnText}</button></div></article>`;
     }).join('')}</div>`;
   }

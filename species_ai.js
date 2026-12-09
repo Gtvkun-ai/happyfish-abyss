@@ -37,7 +37,21 @@ const SPECIES_AI = Object.freeze({
   1014184:{tier:3,role:'Bầy sục đáy có độc',style:'bottom',curiosity:.45,social:.85,memory:4,school:true,parent:true,egg:'guardian'},
   1014690:{tier:3,role:'Giữ thăng bằng dòng xiết',style:'grazer',curiosity:.5,social:.3,memory:4,egg:'hider'},
   1013064:{tier:3,role:'Trôi tầng mặt chích tê',style:'surface',curiosity:.4,social:0,memory:2,egg:'peaceful'},
-  1013824:{tier:3,role:'Bám rong quanh ổ trứng',style:'kelp',curiosity:.35,social:.55,memory:4,parent:true,egg:'guardian'}
+  1013824:{tier:3,role:'Bám rong quanh ổ trứng',style:'kelp',curiosity:.35,social:.55,memory:4,parent:true,egg:'guardian'},
+  1012841:{tier:2,role:'Đàn đèn xanh tầng mặt',style:'school',curiosity:.55,social:.85,memory:3,school:true,egg:'hider'},
+  1013588:{tier:2,role:'Bướm rạn ẩn tán',style:'kelp',curiosity:.45,social:.65,memory:3,school:true,egg:'hider'},
+  1013217:{tier:2,role:'Đàn mặt trời ưa nắng',style:'hardy',curiosity:.5,social:.75,memory:3,school:true,egg:'hider'},
+  1014497:{tier:3,role:'Cảnh giới rạn sáng',style:'sentinel',curiosity:.55,social:.8,memory:4,school:true,parent:true,egg:'guardian'},
+  1013308:{tier:2,role:'Đàn chép đỏ chịu bẩn',style:'hardy',curiosity:.5,social:.8,memory:3,school:true,egg:'hider'},
+  1014472:{tier:3,role:'Bảo mẫu rạn mắt vàng',style:'kelp',curiosity:.4,social:.55,memory:4,parent:true,egg:'guardian'},
+  1013028:{tier:3,role:'Trinh sát thiên thần',style:'sentinel',curiosity:.5,social:.7,memory:5,school:true,parent:true,egg:'guardian'},
+  1014185:{tier:3,role:'Dọn đáy có độc về đêm',style:'night',curiosity:.45,social:.4,memory:4,egg:'peaceful'},
+  1013092:{tier:4,role:'Võ sĩ rồng tầng mặt',style:'surface',curiosity:.6,social:0,memory:6,parent:true,egg:'guardian'},
+  1013148:{tier:3,role:'Kiếm sĩ rỉa vây nhanh',style:'rival',curiosity:.65,social:.3,memory:5,egg:'raider'},
+  1013921:{tier:4,role:'Mực nang ngụy trang',style:'rival',curiosity:.6,social:0,memory:6,egg:'raider'},
+  1014533:{tier:4,role:'Thần tiên giữ lãnh địa',style:'territory',curiosity:.35,social:0,memory:6,parent:true,egg:'guardian'},
+  1013246:{tier:4,role:'Cá voi chắn bão vực sâu',style:'territory',curiosity:.4,social:.3,memory:6,parent:true,egg:'guardian'},
+  1014599:{tier:4,role:'Sát thủ sonar vực thẳm',style:'sonar',curiosity:.5,social:0,memory:7,egg:'raider'}
 });
 const EGG_ROLE_LABEL = Object.freeze({
   guardian: '🛡️ Giữ ổ gắt',

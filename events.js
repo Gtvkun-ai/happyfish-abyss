@@ -527,22 +527,21 @@ function triggerEvent(key, customCaller = null) {
     world.shake = 11; soundEffect('boss');
   } else if (key === 'mushroom_plague') {
     const mushIds = [
-      { id: 1012601, name: 'Nấm Độc Amanita', x: world.w * 0.28, len: 255 },
-      { id: 1012600, name: 'Nấm Cầu Bào Tử', x: world.w * 0.50, len: 245 },
-      { id: 1012602, name: 'Nấm Mào Gà Độc', x: world.w * 0.72, len: 250 },
+      { id: 1012601, name: 'Nấm Độc Amanita', x: world.w * 0.34, len: 260 },
+      { id: 1012602, name: 'Nấm Mào Gà Độc', x: world.w * 0.66, len: 255 },
     ];
-    const clusterHp = Math.round(raidHp * 0.40);
+    const clusterHp = Math.round(raidHp * 0.55);
     for (let i = 0; i < mushIds.length; i++) {
       const m = mushIds[i];
       const a = createEventActor(m.id, {
         kind: 'mushroom', name: m.name,
         bodyLength: m.len, x: m.x, y: floorY - 65, hp: clusterHp,
-        facing: i === 2 ? -1 : 1, skillCd: 2.2 + i * 1.1,
+        facing: i === 1 ? -1 : 1, skillCd: 2.6 + i * 2.2,
       });
       if (a) eventState.actors.push(a);
     }
-    for (let i = 0; i < 85; i++) {
-      eventState.snow.push({ x: Math.random() * world.w, y: WATER_TOP + Math.random() * (floorY - WATER_TOP), vx: (Math.random() - 0.5) * 28, vy: -24 - Math.random() * 34, r: 2.5 + Math.random() * 3.8, p: Math.random() * 6.28, kind: 'spore', hue: 92 + (i % 3) * 24 });
+    for (let i = 0; i < 36; i++) {
+      eventState.snow.push({ x: Math.random() * world.w, y: WATER_TOP + Math.random() * (floorY - WATER_TOP), vx: (Math.random() - 0.5) * 26, vy: -22 - Math.random() * 28, r: 2.6 + Math.random() * 3.4, p: Math.random() * 6.28, kind: 'spore', col: i % 2 === 0 ? '#a3e635' : '#4ade80' });
     }
     world.shake = 9; soundEffect('poison');
   } else if (key === 'blood_moon') {
@@ -1584,7 +1583,7 @@ function updateEvents(dt) {
         world.nh3 = Math.min(100, world.nh3 + 0.55 * dt);
         a.skillCd -= dt;
         if (a.skillCd <= 0) {
-          a.skillCd = 4.8;
+          a.skillCd = 6.8;
           playActorAnim(a, a.sp.hasExt ? 'ext' : 'eat', false);
           world.shockwaves.push({ x: a.x, y: a.y - 25, r: 16, maxR: 310, life: 0.75, maxLife: 0.75, color: '#a3e635' });
           addPopup(a.x, a.y - 80, '🍄 PHÁT TÁN BÀO TỬ ĐỘC!', '#bef264');
@@ -2324,7 +2323,10 @@ function renderEventsBack(ctx) {
 }
 
 function renderEventsSpine() {
+  const cam = world.cam;
+  const hw = (world.vw || 1280) / (2 * (cam?.zoom || 1)) + 380;
   for (const a of eventState.actors) {
+    if (cam && Math.abs(a.x - cam.x) > hw) continue;
     renderer.drawSkeleton(a.skel, false);
   }
 }
@@ -2395,9 +2397,12 @@ function renderEventsFront(ctx) {
       ctx.fillStyle = 'rgba(248, 113, 113, 0.62)';
       ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
     } else if (pt.kind === 'glow' || pt.kind === 'spore') {
+      if (world.cam && Math.abs(pt.x - world.cam.x) > (world.vw || 1280) / (2 * (world.cam.zoom || 1)) + 60) continue;
       const tw = 0.45 + 0.55 * Math.sin(eventState.elapsed * 3.5 + pt.p);
-      ctx.fillStyle = `hsla(${pt.hue || 105}, 95%, ${pt.kind === 'spore' ? '64%' : '72%'}, ${tw.toFixed(2)})`;
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * (0.8 + tw * 0.5), 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = tw;
+      ctx.fillStyle = pt.col || (pt.kind === 'spore' ? '#a3e635' : '#5eead4');
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * (0.8 + tw * 0.45), 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
     } else if (pt.kind === 'vortex' && eventState.whirlpool) {
       const wp = eventState.whirlpool;
       const vx = wp.x + Math.cos(pt.ang) * pt.dist;

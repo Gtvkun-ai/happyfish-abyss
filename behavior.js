@@ -56,8 +56,9 @@ function nestPersonality(f){
 }
 function everydayChoices(f,others,offer,ctx){const e=ecologyState();if(!e.enabled)return;const a=fishDaily(f),now=world.timeSec,{threat,hpRatio,floorY,isNight,hungry,oldIntent}=ctx;const d=o=>dist(f.x,f.y,o.x,o.y);if(f.onDryRock||f.postSpawn||f.isFrenzy||f.isBoss)return;
   // Explicit food patches with hysteresis + cooldown + timeout to prevent forage <-> home/roam ping-pong or stuck loops.
-  const keepForage = a.foraging && f.hunger < 92 && now < (a.forageUntil || 0);
-  if(dailyFoodFish(f)&&!f.exhausted&&(keepForage||(f.hunger<72&&(hungry||now>=(a.forageCd||0))))){
+  const hasRealFood = world.pellets && world.pellets.length > 0;
+  const keepForage = !hasRealFood && a.foraging && f.hunger < 92 && now < (a.forageUntil || 0);
+  if(!hasRealFood&&dailyFoodFish(f)&&!f.exhausted&&(keepForage||(f.hunger<72&&(hungry||now>=(a.forageCd||0))))){
     const old=e.patches.find(p=>p.id===a.patchId&&p.mass>3&&d(p)<1250);
     const p=old||closest(e.patches.filter(p=>p.mass>6&&d(p)<(hungry?1500:860)&&!blocked(p.x,p.y,fishRadius(f))),p=>d(p)-p.mass*.8+speciesRisk(f,p.x,p.y)*70);
     if(p){

@@ -1002,7 +1002,7 @@
           const contest=rival && dist(rival.x,rival.y,p.x,p.y)<140 && d/(f.p.spd*1.8)<dist(rival.x,rival.y,p.x,p.y)/rival.p.spd;
           return d-(contest?75:0);
         });
-        if(food) offer(thief?'steal':'feed',hungry?111:thief?91:55,food);
+        if(food) offer(thief?'steal':'feed',hungry?115:thief?96:88,food);
       }
       everydayChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       speciesChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});

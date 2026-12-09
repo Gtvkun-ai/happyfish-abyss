@@ -1053,6 +1053,32 @@ function handleBossVictory(boss, isTreasureJackpot = false) {
   if (boss?.subKind === 'judge') window.FishEconomy?.grantSoulPearl?.(1);
   const bx = boss.x, by = boss.y;
   const bossTitle = boss.name || 'Boss Vực Sâu';
+  // Boss-Parent Offspring Drop: defeating Kraken drops Baby Blue Vampire Squid (1014599);
+  // defeating Shark or Angler drops Baby Deep Sea Blue Thorn Whale (1013246)!
+  const bossChildMap = {
+    kraken: { id: 1014599, tag: '🩸 Huyết Thống Kraken', label: 'Mực Ma Cà Rồng Lam' },
+    shark:  { id: 1013246, tag: '🌊 Huyết Thống Vực Sâu', label: 'Cá Voi Gai Xanh Vực Sâu' },
+    angler: { id: 1013246, tag: '🌊 Huyết Thống Vực Sâu', label: 'Cá Voi Gai Xanh Vực Sâu' },
+  };
+  const childDrop = boss?.subKind ? bossChildMap[boss.subKind] : null;
+  if (childDrop && SPECIES[childDrop.id] && Math.random() < 0.60) {
+    const canFit = !window.FishEconomy?.active?.() || FishEconomy.canAdd(childDrop.id);
+    if (canFit) {
+      const baby = spawnFish(childDrop.id, clamp(bx, 120, world.w - 120), clamp(by, WATER_TOP + 80, world.h - SAND_H - 80), 0.72, false, null, null, true);
+      if (baby) {
+        baby.genes.sizeGene = Math.max(baby.genes.sizeGene || 1, 1.15);
+        baby.genes.courageGene = Math.max(baby.genes.courageGene || 0.5, 0.78);
+        baby.genes.mutations = [...new Set([...(baby.genes.mutations || []), childDrop.tag])];
+        window.dexEncounter?.(baby);
+        addPopup(bx, by - 64, `🥚 THU PHỤC CON BOSS: ${childDrop.label}!`, '#c084fc');
+        addLog(`🥚 <b>CHIẾN LỢI PHẨM HUYẾT THỐNG BOSS!</b> Hạ gục <b>${boss.name}</b> rơi ra cá con <b>${childDrop.label}</b> (${childDrop.tag}) gia nhập bể!`, 'birth');
+      }
+    } else if (window.FishEconomy?.active?.()) {
+      FishEconomy.addTreasure?.('chest', 1);
+      FishEconomy.credit?.(180, `Bù Rương con Boss ${childDrop.label}`);
+      addLog(`📦 <b>Bể đã đầy sức chứa!</b> Phần thưởng cá con <b>${childDrop.label}</b> được quy đổi thành <b>1 Rương Kho Báu + 180 xu</b>!`, 'birth');
+    }
+  }
   world.shake = 16;
   eventState.flashAlpha = 0.72;
   soundEffect(isTreasureJackpot ? 'chest' : 'victory', bx, by);

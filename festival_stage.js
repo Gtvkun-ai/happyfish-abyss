@@ -384,7 +384,13 @@
     }
     st.ordered = [...st.contestants].sort((a, b) => b.roundScore - a.roundScore);
     const rank = st.ordered.findIndex(c => c.player) + 1;
-    st.result = st.onComplete ? st.onComplete(rank, pC ? pC.roundScore : 0, st.ordered) : { rank, prize: 0 };
+    const finalRanking = st.ordered.map(c => ({ name: c.name, score: c.roundScore, player: !!c.player }));
+    try {
+      st.result = st.onComplete ? st.onComplete(finalRanking) : { rank, prize: 0 };
+    } catch (err) {
+      console.error('Festival settle error:', err);
+      st.result = { rank, prize: 0 };
+    }
     spawnFireworks(rank === 1 ? 65 : 32);
     if (typeof soundEffect === 'function') soundEffect(rank === 1 ? 'victory' : 'coin');
     updateControls();

@@ -63,8 +63,8 @@
     if (SPR.loaded || typeof Image === 'undefined') return;
     SPR.loaded = true;
     const mk = (src) => { const im = new Image(); im.src = src; return im; };
+    for (let i = 0; i < 6; i++) SPR.diver.push(mk(`ui/events/diver_${i}.png`));
     for (let i = 0; i < 4; i++) {
-      SPR.diver.push(mk(`ui/events/diver_${i}.png`));
       SPR.octoSwim.push(mk(`ui/events/octo_swim_${i}.png`));
       SPR.crabSwim.push(mk(`ui/events/crab_swim_${i}.png`));
       for (let b = 0; b < 5; b++) SPR.band[b].push(mk(`ui/events/band${b + 1}_${i}.png`));
@@ -585,7 +585,7 @@
 
     if (key === 'diver_thief' && st.diver) {
       const d = st.diver;
-      const im = SPR.diver[Math.floor(d.frameT) % 4];
+      const im = SPR.diver[Math.floor(d.frameT) % SPR.diver.length];
       ctx.save();
       ctx.translate(d.x, d.y);
       ctx.scale(d.dir > 0 ? -1 : 1, 1); // original sprite faces left

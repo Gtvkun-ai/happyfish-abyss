@@ -31,7 +31,7 @@
     if (SPR.loaded || typeof Image === 'undefined') return;
     SPR.loaded = true;
     const mk = (src) => { const im = new Image(); im.src = src; return im; };
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       SPR.starfish.push(mk(`ui/pets/starfish_${i}.png`));
       SPR.seahorse.push(mk(`ui/pets/seahorse_${i}.png`));
       SPR.dolphin.push(mk(`ui/pets/dolphin_${i}.png`));
@@ -456,8 +456,8 @@
       const flip = pet.id === 'dolphin' ? (pet.dir < 0 ? -1 : 1) : (pet.id === 'seahorse' ? (pet.dir > 0 ? -1 : 1) : 1);
       ctx.scale(flip, 1);
       if (pet.resting) ctx.globalAlpha = 0.72;
-      const w = pet.id === 'dolphin' ? 108 : (pet.id === 'seahorse' ? 56 : 64);
-      const h = pet.id === 'dolphin' ? 72 : (pet.id === 'seahorse' ? 76 : 56);
+      const w = pet.id === 'dolphin' ? 114 : (pet.id === 'seahorse' ? 56 : 62);
+      const h = pet.id === 'dolphin' ? 72 : (pet.id === 'seahorse' ? 78 : 61);
       if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -w * 0.5, -h * 0.5, w, h);
       else { ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();

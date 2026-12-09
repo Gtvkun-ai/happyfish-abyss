@@ -3,6 +3,43 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
+  const CLIENT_BUILD = '20261209z44';
+  const UPDATE_POLL_MS = 45000;
+  let updateReloading = false;
+  let updatePollTimer = null;
+
+  async function triggerAutoUpdate(reason) {
+    if (updateReloading) return;
+    updateReloading = true;
+    try {
+      if (user && window.FishEconomy?.ready?.()) await syncCloudSave(true);
+    } catch {}
+    const msg = reason || '🔄 Đã có bản cập nhật mới — đang tự tải lại game...';
+    window.FishEconomy?.notice?.(msg);
+    window.addPopup?.(getWorld()?.cam?.x || 900, 140, msg, '#38bdf8');
+    setTimeout(() => {
+      try {
+        const u = new URL(location.href);
+        u.searchParams.set('v', String(Date.now()));
+        location.replace(u.toString());
+      } catch {
+        location.reload();
+      }
+    }, 1800);
+  }
+
+  async function checkClientUpdate() {
+    if (updateReloading || typeof fetch !== 'function') return;
+    try {
+      const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.build && data.build !== CLIENT_BUILD) {
+        await triggerAutoUpdate('🔄 Có bản cập nhật mới (' + data.build + ') — đang tự tải lại...');
+      }
+    } catch {}
+  }
+
   const AUTO_SAVE_DEBOUNCE_MS = 25000;
   const INBOX_POLL_MS = 60000;
 
@@ -208,6 +245,9 @@
 
       if (error) {
         console.warn('Cloud save upload failed:', error.message);
+        if (/player_saves_season_check/i.test(error.message || '')) {
+          triggerAutoUpdate('🔄 Server vừa chuyển mùa mới — đang tự tải lại bản mới nhất...');
+        }
         return false;
       }
 
@@ -1249,10 +1289,14 @@
     const client = ensureClient();
     if (!client) return;
 
-    // Sync cloud save when tab hides
+    // Sync cloud save when tab hides & check updates when tab becomes visible
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && user && cloudDirty) syncCloudSave(false);
+      else if (!document.hidden) checkClientUpdate();
     });
+    if (!updatePollTimer) {
+      updatePollTimer = setInterval(checkClientUpdate, UPDATE_POLL_MS);
+    }
 
     const { data } = await client.auth.getSession();
     if (data?.session?.user) {

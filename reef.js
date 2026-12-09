@@ -4,9 +4,9 @@
  const defs={
   soft:{name:'Rong mềm',price:120,w:112,h:175,grow:.68,photo:1.05,clean:1,kind:'plant',desc:'Mọc nhanh, làm thức ăn cho cá gặm rong.'},
   kelp:{name:'Tảo bẹ cao',price:280,w:142,h:285,grow:.40,photo:1.65,clean:1.5,kind:'plant',guard:.15,desc:'Tạo O₂, tán trú ẩn giảm 15% sát thương, dễ gãy khi bão.'},
-  grass:{name:'Cỏ biển',price:160,w:145,h:115,grow:.55,photo:.85,clean:1,kind:'plant',nest:.16,desc:'Bãi ươm cá con, tăng nhẹ tốc độ ấp.'},
+  grass:{name:'Cỏ biển',price:160,w:145,h:115,grow:.55,photo:.85,clean:1.35,kind:'plant',nest:.16,wasteFilter:.60,desc:'Hút -60% độc NH₃ từ phân đáy & tự phân hủy phân quanh rễ; đồng thời là bãi ươm cá con.'},
   hard:{name:'San hô cứng',price:1100,w:155,h:180,grow:.13,photo:0,clean:.12,kind:'coral',nest:.24,guard:.32,desc:'Nơi trú ẩn bền, giảm 32% sát thương Raid/Thiên tai và bảo vệ trứng.'},
-  fan:{name:'San hô quạt',price:550,w:170,h:175,grow:.24,photo:0,clean:.55,kind:'coral',nest:.13,desc:'Lọc nước nhẹ, tạo nơi ươm trứng; dễ tổn thương khi bão.'},
+  fan:{name:'San hô quạt',price:550,w:170,h:175,grow:.24,photo:0,clean:.85,kind:'coral',nest:.13,wasteFilter:.45,desc:'Lọc nước & giảm -45% độc NH₃ từ phân đáy quanh rạn, tạo nơi ươm trứng; nhạy với bão.'},
   glow:{name:'San hô phát quang',price:1800,w:145,h:170,grow:.12,photo:0,clean:.18,kind:'coral',nest:.20,guard:.20,desc:'Phát sáng ban đêm, giảm 20% sát thương và ươm trứng.'},
   rose:{name:'Hải quỳ hồng',price:750,w:140,h:115,grow:.22,photo:0,clean:.12,kind:'anemone',nest:.26,guard:.26,desc:'Che chở cá đàn/cộng sinh nhỏ (-26% sát thương); nhạy với nước bẩn.'},
   blue:{name:'Hải quỳ lam',price:1400,w:155,h:125,grow:.17,photo:0,clean:.15,kind:'anemone',nest:.18,guard:.38,desc:'Nơi trú cực tốt cho cá nhỏ (-38% sát thương), phục hồi chậm.'}

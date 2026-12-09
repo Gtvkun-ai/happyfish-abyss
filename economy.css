@@ -5,12 +5,13 @@
 .economy-mode #btnDock,.economy-mode .dock-wrap{display:none!important}
 .app.economy-mode{grid-template-rows:auto minmax(0,1fr) 0!important}
 .economy-mode #btnAbyssDex{--tool-icon:url(ui/hf/icon_dex.png)}
-.economy-mode .topbar{gap:8px;padding:6px 12px;min-height:50px}
-.brand-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.eco-load-chip{align-items:center;gap:3px;color:#b8e1da!important;font-size:10.5px!important;white-space:nowrap;padding:1px 6px;border-radius:999px;background:rgba(15,44,60,.75);border:1px solid rgba(117,185,206,.35)}
-.economy-mode .meters{gap:10px;font-size:11.5px;flex-wrap:nowrap}
-.economy-mode .meters>.meter+.meter{padding-left:10px}
-.economy-mode .bar-wrap{width:46px}
+.economy-mode .topbar{gap:6px;padding:5px 10px;min-height:48px}
+.brand-meta{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;min-width:0}
+.economy-mode #seasonLabel{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eco-load-chip{align-items:center;gap:3px;color:#b8e1da!important;font-size:10.5px!important;white-space:nowrap;padding:1px 6px;border-radius:999px;background:rgba(15,44,60,.75);border:1px solid rgba(117,185,206,.35);flex-shrink:0}
+.economy-mode .meters{gap:7px;font-size:11px;flex-wrap:nowrap;flex-shrink:0}
+.economy-mode .meters>.meter+.meter{padding-left:7px}
+.economy-mode .bar-wrap{width:34px}
 .economy-mode #btnLive{display:none!important}
 .economy-mode .primary-tools,.economy-mode .view-tools{width:136px;background:rgba(15,36,48,.84);backdrop-filter:blur(8px);border-color:rgba(110,165,180,.35);box-shadow:0 8px 22px rgba(3,14,22,.36)}
 .economy-mode .primary-tools>button{white-space:nowrap}

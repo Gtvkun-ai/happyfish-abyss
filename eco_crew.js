@@ -333,6 +333,9 @@
       }
     }
     const overload = settledCount >= 22 ? 2.35 : (settledCount >= 14 ? 1.55 : 1.0);
+    // Seagrass ('grass') & Sea Fan ('fan') filter bottom waste NH3 and absorb nearby waste cleanly!
+    const wasteFilters = (world.kelps || []).filter(k => k.hp > 25 && (k.reefType === 'grass' || k.reefType === 'fan'));
+    const globalFilterMul = Math.max(0.45, 1 - wasteFilters.reduce((s, k) => s + (k.reefType === 'grass' ? 0.09 : 0.07) * (k.hp / 100), 0));
     for (let i = world.wastes.length - 1; i >= 0; i--) {
       const w = world.wastes[i];
       w.age += dt;
@@ -341,23 +344,32 @@
         w.x = clamp(w.x + Math.sin(w.age * 2.1 + i) * 6 * dt, 36, world.w - 36);
       } else {
         const rot=window.LivingSeasons?.factors().rot??1;
+        const nearFilter = wasteFilters.find(k => Math.abs(k.x - w.x) < (k.reefType === 'grass' ? 145 : 160));
+        const localMul = nearFilter ? (nearFilter.reefType === 'grass' ? 0.40 : 0.55) : globalFilterMul;
+        if (nearFilter && w.age >= 20) {
+          // Roots absorb bottom waste cleanly as fertilizer (no toxic NH3 burst!)
+          nearFilter.hp = Math.min(100, nearFilter.hp + 0.65);
+          fxPuffs.push({ x: w.x, y: w.y - 4, col: 'rgba(52, 211, 153, 0.85)', r: 4.5, life: 0.7, max: 0.7 });
+          world.wastes.splice(i, 1);
+          continue;
+        }
         w.rotting = w.age >= 25/rot;
         if (w.age > 140/rot) {
           // Burst of toxic decay gas when left uncleaned until full decomposition!
-          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 1.8 : 1.1));
-          world.o2 = Math.max(8, world.o2 - (w.kind === 'large' ? 1.2 : 0.7));
+          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 1.8 : 1.1) * localMul);
+          world.o2 = Math.max(8, world.o2 - (w.kind === 'large' ? 1.2 : 0.7) * localMul);
           fxPuffs.push({ x: w.x, y: w.y - 4, col: '#84cc16', r: 7.5, life: 0.9, max: 0.9 });
           world.wastes.splice(i, 1);
           continue;
         }
         if (w.rotting) {
-          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.036 : 0.020) * overload * dt * rot);
-          world.o2 = Math.max(8, world.o2 - (w.kind === 'large' ? 0.028 : 0.016) * overload * dt * rot);
+          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.036 : 0.020) * overload * localMul * dt * rot);
+          world.o2 = Math.max(8, world.o2 - (w.kind === 'large' ? 0.028 : 0.016) * overload * localMul * dt * rot);
           if (Math.random() < 0.018 * dt * 60) {
             fxPuffs.push({ x: w.x + (Math.random() - 0.5) * 8, y: w.y - 4, col: 'rgba(132, 204, 22, 0.85)', r: 3.2, life: 0.75, max: 0.75 });
           }
         } else {
-          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.010 : 0.005) * dt);
+          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.010 : 0.005) * localMul * dt);
         }
       }
     }

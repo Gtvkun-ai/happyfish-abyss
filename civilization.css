@@ -27,4 +27,10 @@
 .civ-card .civ-row{padding:3px 0;border-bottom:1px dashed #cbd5e1}
 .civ-card .civ-row:last-child{border-bottom:none}
 .civ-range{width:100%;accent-color:#0284c7;cursor:pointer;margin:4px 0}
+#festivalStageModal{width:min(800px,96vw);max-height:92dvh;overflow:auto;color:#0f2d47}
+.fest-stage-wrap{display:grid;gap:8px}
+.fest-phase-bar{padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#0c2f59,#1e3a8a);color:#fef08a;font-weight:800;font-size:13.5px;text-align:center;border:1.5px solid #fbbf24}
+#festivalCanvas{width:100%;height:auto;border-radius:12px;border:2px solid #0284c7;background:#071b36;display:block}
+.fest-status{margin:0;text-align:center;font-size:12.5px;font-weight:700;color:#1e4a6d}
+.fest-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 @media(max-width:520px){.civ-grid{grid-template-columns:1fr}#civilizationPanel{max-height:90dvh}}

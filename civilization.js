@@ -113,7 +113,9 @@
   const prize=[340,190,95,0,0,0][rank-1];s.claimed[key]=true;if(prize)FishEconomy.credit(prize,'Giải '+c.name);
   if(rank<=3){const t={day:day(),contest:c.name,rank,score:value,fish:f?.name||'Toàn bể',ranking};s.trophies.unshift(t);s.trophies=s.trophies.slice(0,80);rep('pearl',rank===1?3:1);
    if(f&&!teamContest(c)){const title=`${c.name} · ${rank===1?'Vô địch':'Top '+rank}`;s.titles[f.uid]=[...new Set([...(s.titles[f.uid]||[]),title])].slice(0,8);if(rank===1)s.lineTitles[lineKey(f)]=[...new Set([...(s.lineTitles[lineKey(f)]||[]),c.name])].slice(0,8);}}
-  s.lastResult={day:day(),name:c.name,rank,score:value,prize,ranking};record('contest',`${c.name}: hạng ${rank}/6 · ${value} điểm · ${fmt(prize)}`);notify(`${c.name}: hạng ${rank}/6 · ${value} điểm`);done();return true;
+  s.lastResult={day:day(),name:c.name,rank,score:value,prize,ranking,contestId:c.id,fishUid:f?.uid||0};record('contest',`${c.name}: hạng ${rank}/6 · ${value} điểm · ${fmt(prize)}`);notify(`${c.name}: hạng ${rank}/6 · ${value} điểm`);done();
+  window.FestivalStage?.show?.(c,teamContest(c)?null:f,s.lastResult);
+  return true;
  }
  function auctionBid(f){const base=FishEconomy.sellPrice(f);return Math.floor(base*(1.05+hash('bid',day(),f.uid)*.55));}
  function auctionSell(uid){if(!safe())return fail('Đấu giá tạm đóng trong Raid.');const s=state(),key=`${day()}:sell`,f=fish().find(f=>f.uid===Number(uid));if(s.auction[key]||!f||!mature(f)||!surplus(reservePairs()).has(f.uid)||(!gene(f).colorLabel&&quality(f)<63&&f.generation<3))return fail('Cần cá dư quý, trưởng thành. Mỗi ngày một phiên bán.');

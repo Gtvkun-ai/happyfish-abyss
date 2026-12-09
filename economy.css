@@ -6,6 +6,8 @@
 .app.economy-mode{grid-template-rows:auto minmax(0,1fr) 0!important}
 .economy-mode #btnAbyssDex{--tool-icon:url(ui/hf/icon_dex.png)}
 .economy-mode .topbar{gap:8px;padding:6px 12px;min-height:50px}
+.brand-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.eco-load-chip{align-items:center;gap:3px;color:#b8e1da!important;font-size:10.5px!important;white-space:nowrap;padding:1px 6px;border-radius:999px;background:rgba(15,44,60,.75);border:1px solid rgba(117,185,206,.35)}
 .economy-mode .meters{gap:10px;font-size:11.5px;flex-wrap:nowrap}
 .economy-mode .meters>.meter+.meter{padding-left:10px}
 .economy-mode .bar-wrap{width:46px}

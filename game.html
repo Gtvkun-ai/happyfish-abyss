@@ -184,7 +184,7 @@
     <div class="brand">
       <img class="brand-crest" src="ui/marine-crest.svg" alt="">
       <div class="brand-copy"><span>HappyFish <em>Abyss</em></span>
-      <small id="clockLabel">Ngày 1 · 08:00 ☀️</small><small id="seasonLabel" title="Chu kỳ sinh thái">🌸 Xuân · 1/4</small></div>
+      <small id="clockLabel">Ngày 1 · 08:00 ☀️</small><div class="brand-meta"><small id="seasonLabel" title="Chu kỳ sinh thái">🌸 Xuân · 1/4</small><small class="eco-only eco-load-chip" title="Tải sinh học / Sức chứa">⚖ <span id="ecoLoad">0</span></small></div></div>
     </div>
     <div class="meters">
       <div class="meter" title="Oxy hòa tan trong nước. Giảm khi đông cá/nước nóng; tăng nhờ rong ban ngày & máy sục.">
@@ -199,7 +199,7 @@
       </div>
       <div class="meter"><span><b id="popVal">0</b> cá · <b id="eggCount">0</b> trứng</span></div>
     </div>
-    <div id="ecoBar" class="eco-bar" aria-label="Tài chính bể"><span class="hf-coin-pill"><img src="ui/hf/coin.png" alt=""><strong id="ecoCash">1.500 xu</strong></span><small title="Tải sinh học / Sức chứa">⚖ <span id="ecoLoad">0</span></small><button class="hf-nav-btn hf-online-nav" onclick="HappyOnline.openMarket()" title="Chợ Cá Online P2P · Cloud Save"><img src="ui/hf/icon_luckcat.png" alt="">Chợ Online<span id="onlineInboxBadge" class="hf-online-badge" hidden></span></button><button class="hf-nav-btn hf-cast-trigger" onclick="FishCast.open()"><img src="ui/sub/hull.png" alt="">Tàu ngầm</button><button class="hf-nav-btn hf-sell-trigger" onclick="FishEconomy.openSell()"><img src="ui/hf/coins.png" alt=""><span class="hf-sell-lbl">Bán cá</span></button><button class="hf-nav-btn" onclick="Civilization.open()"><img src="ui/hf/crown.png" alt="">Văn minh</button><button class="hf-nav-btn hf-gem-trigger" onclick="GemMarket.open()"><img src="ui/hf/gem_rare.png" alt=""><span id="gemNavLbl">Kho ngọc</span></button><button class="hf-nav-btn" onclick="document.getElementById('tideShop').showModal();Tides.reset()"><img src="ui/hf/icon_store.png" alt="">Mira</button><button class="hf-nav-btn tide-noir-btn" id="tideDebtBadge" onclick="document.getElementById('tideLoan').showModal();Tides.reset()"><img src="ui/hf/cash.png" alt="">Noir</button><button class="hf-nav-btn" onclick="document.getElementById('ecoPanel').showModal();FishEconomy.refresh()"><img src="ui/marine-gear.svg" alt="">Nâng cấp</button></div>
+    <div id="ecoBar" class="eco-bar" aria-label="Tài chính bể"><span class="hf-coin-pill"><img src="ui/hf/coin.png" alt=""><strong id="ecoCash">1.500 xu</strong></span><button class="hf-nav-btn hf-online-nav" onclick="HappyOnline.openMarket()" title="Chợ Cá Online P2P · Cloud Save"><img src="ui/hf/icon_luckcat.png" alt="">Chợ Online<span id="onlineInboxBadge" class="hf-online-badge" hidden></span></button><button class="hf-nav-btn hf-cast-trigger" onclick="FishCast.open()"><img src="ui/sub/hull.png" alt="">Tàu ngầm</button><button class="hf-nav-btn hf-sell-trigger" onclick="FishEconomy.openSell()"><img src="ui/hf/coins.png" alt=""><span class="hf-sell-lbl">Bán cá</span></button><button class="hf-nav-btn" onclick="Civilization.open()"><img src="ui/hf/crown.png" alt="">Văn minh</button><button class="hf-nav-btn hf-gem-trigger" onclick="GemMarket.open()"><img src="ui/hf/gem_rare.png" alt=""><span id="gemNavLbl">Kho ngọc</span></button><button class="hf-nav-btn" onclick="document.getElementById('tideShop').showModal();Tides.reset()"><img src="ui/hf/icon_store.png" alt="">Mira</button><button class="hf-nav-btn tide-noir-btn" id="tideDebtBadge" onclick="document.getElementById('tideLoan').showModal();Tides.reset()"><img src="ui/hf/cash.png" alt="">Noir</button><button class="hf-nav-btn" onclick="document.getElementById('ecoPanel').showModal();FishEconomy.refresh()"><img src="ui/marine-gear.svg" alt="">Nâng cấp</button></div>
     <div class="controls">
       <button onclick="setSpeed(0)" id="spd0" title="Tạm dừng" aria-label="Tạm dừng"></button>
       <button onclick="setSpeed(1)" id="spd1" class="active">1x</button>
@@ -369,7 +369,7 @@
 <link rel="stylesheet" href="online.css?v=20261209z31">
 <link rel="stylesheet" href="terrain_living.css?v=20261209z5">
 <link rel="stylesheet" href="reef.css?v=20261209z5">
-<link rel="stylesheet" href="economy.css?v=20261209z35">
+<link rel="stylesheet" href="economy.css?v=20261209z38">
 <link rel="stylesheet" href="living.css?v=20261209z5">
 <link rel="stylesheet" href="tides.css?v=20261209z5">
 <link rel="stylesheet" href="civilization.css?v=20261209z5">

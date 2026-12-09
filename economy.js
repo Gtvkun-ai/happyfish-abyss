@@ -5,7 +5,7 @@
   const enabled = params.get('mode') !== 'sandbox' && params.get('live') !== '1';
   const KEY = 'happyfish_abyss_online_s2_v1';
   const LEGACY_KEYS = ['happyfish_abyss_tank_economy_v1', 'happyfish_abyss_online_s1_v1'];
-  const COST = {feed: 5, meat: 12, water: 25, medicine: 35, kelp: 280, insects: 20};
+  const COST = {feed: 5, meat: 12, water: 25, medicine: 35, deepClean: 500, kelp: 280, insects: 20};
   const BASE = {prey:65, support:90, bottom:145, fighter:240, predator:360};
   const WEIGHT = {prey:0.8, support:0.8, bottom:1.2, fighter:1.8, predator:2.8};
   const HARD_CAP = 100;

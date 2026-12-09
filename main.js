@@ -1417,6 +1417,34 @@
       : '💧 Đã thay 40% nước sạch mát, hạ NH₃!', 'env');
     window.FishEconomy?.save();
   };
+  window.deepCleanTank = () => {
+    if (window.FishEconomy?.active() && !FishEconomy.spend(FishEconomy.COST.deepClean, 'Tổng vệ sinh hồ')) return;
+    soundEffect('heal');
+    soundEffect('water');
+    const corpseCount = world.corpses.length;
+    const wasteCount = Array.isArray(world.wastes) ? world.wastes.length : 0;
+    const pelletCount = world.pellets.length;
+    world.corpses.length = 0;
+    if (Array.isArray(world.wastes)) world.wastes.length = 0;
+    world.pellets.length = 0;
+    world.nh3 = 0;
+    world.o2 = Math.max(world.o2, 92);
+    world.biofilter = Math.max(world.biofilter ?? 78, 90);
+    world.temp = world.userTemp;
+    let cured = 0;
+    for (const f of world.fishes) {
+      if (f.ichTimer > 0) { f.ichTimer = 0; cured++; }
+      if (f.venomTimer > 0) f.venomTimer = 0;
+    }
+    if (world.disaster && (world.disaster.active === 'ichOutbreak' || world.disaster.active === 'algalBloom')) {
+      world.disaster.active = null;
+      world.disaster.timer = 0;
+    }
+    window.LivingSeasons?.update?.(0);
+    addPopup(world.cam.x, WATER_TOP + 90, '🧽 Dọn sạch toàn bộ hồ! NH₃ → 0%', '#6ee7b7');
+    addLog(`🧽 <b>Tổng vệ sinh hồ (500 xu)</b>: Xóa sạch ${corpseCount} xác cá, ${wasteCount} chất thải đáy, ${pelletCount} mồi thừa${cured ? `, diệt ${cured} ca nấm/độc` : ''} — nước trong vắt NH₃ về 0%!`, 'birth');
+    window.FishEconomy?.save();
+  };
   window.addKelp = () => {
     if(window.Reef)return Reef.plant('kelp');
     if(window.FishEconomy?.active()&&!FishEconomy.spend(FishEconomy.COST.kelp,'Trồng rong'))return;

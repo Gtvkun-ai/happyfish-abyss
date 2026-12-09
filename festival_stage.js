@@ -77,17 +77,33 @@
     const seedBase = (world.dayCount || 1) * 31 + contest.id.length * 17;
     const raw = [
       { name: 'Bạn', score: basePlayerScore, player: true },
-      ...rivalsList.map(r => ({ name: r.name, score: r.score, player: false })),
+      ...rivalsList.map(r => ({
+        name: r.name, score: r.score, player: false,
+        npcId: r.npcId || null,
+        diff: clamp(Number(r.diff) || 1, 0.76, 1.30),
+        aggro: clamp(Number(r.aggro) || 0.5, 0.14, 0.95),
+        tierIcon: r.tierIcon || '⚖️',
+        tierLabel: r.tierLabel || 'Ngang cơ',
+        speciesId: r.speciesId || null,
+        mood: r.mood || null,
+      })),
     ];
     return raw.map((r, idx) => {
-      const spId = r.player ? playerSpeciesId : allIds[Math.floor(hashNum(seedBase + idx * 13) * allIds.length)];
+      const spId = r.player ? playerSpeciesId : (r.speciesId && SPECIES[r.speciesId] ? r.speciesId : allIds[Math.floor(hashNum(seedBase + idx * 13) * allIds.length)]);
       return {
         name: r.name,
+        npcId: r.npcId || null,
         fishLabel: r.player ? (playerFish ? playerFish.name : 'Đội hình Bể') : (SPECIES[spId]?.profile?.vi || 'Cá Đại Dương'),
         speciesId: spId,
         player: !!r.player,
         baseScore: r.score,
         roundScore: r.score,
+        liveDelta: 0,
+        diff: r.diff || 1,
+        aggro: r.aggro || 0.5,
+        tierIcon: r.tierIcon || '⚖️',
+        tierLabel: r.tierLabel || 'Ngang cơ',
+        mood: r.mood || null,
         phase: idx * 1.1,
       };
     });
@@ -162,9 +178,13 @@
         },
         ...rivals.slice(0, 3).map((r, i) => {
           const ang = (i * 2.1) + 0.5;
+          const diff = r.diff || 1;
+          const massMul = clamp(0.74 + (diff - 0.76) * 1.0, 0.74, 1.28);
           return {
             c: r, player: false, x: cx + Math.cos(ang) * 95, y: cy + Math.sin(ang) * 70, vx: 0, vy: 0, facing: -1,
-            r: 26, mass: 0.92 + (r.baseScore / 230), dashCd: 1.4 + i * 0.7, dashT: 0, stunT: 0, invulnT: 0.5, out: false, respawnT: 0, power: 1.0,
+            r: Math.round(23 + (diff - 0.76) * 12), mass: (0.92 + (r.baseScore / 250)) * massMul,
+            dashCd: 1.4 + i * 0.65, dashT: 0, stunT: 0, invulnT: 0.5, out: false, respawnT: 0,
+            power: clamp(0.84 + (diff - 0.76) * 0.68, 0.84, 1.24),
           };
         }),
       ];
@@ -174,18 +194,24 @@
       for (let i = 0; i < 6; i++) {
         eggs.push({ x: 90 + Math.random() * (W - 180), y: 74 + Math.random() * (H - 160), gold: i < 2, p: Math.random() * 6.28 });
       }
-      const swarmRivals = rivals.slice(0, 3).map((r, i) => ({
-        c: r,
-        x: i === 0 ? 110 : (i === 1 ? W - 110 : W * 0.5),
-        y: i === 2 ? 95 : H * 0.52,
-        vx: (i === 0 ? 1 : -1) * 140,
-        vy: 0,
-        facing: i === 0 ? 1 : -1,
-        babies: 3,
-        trail: [],
-        invulnT: 0.6,
-      }));
-      const hazards = [{ x: W * 0.25, y: 120, vx: 95, vy: 82, r: 19, p: 0.5 }];
+      const swarmRivals = rivals.slice(0, 3).map((r, i) => {
+        const diff = r.diff || 1;
+        return {
+          c: r,
+          x: i === 0 ? 110 : (i === 1 ? W - 110 : W * 0.5),
+          y: i === 2 ? 95 : H * 0.52,
+          vx: (i === 0 ? 1 : -1) * 140,
+          vy: 0,
+          facing: i === 0 ? 1 : -1,
+          babies: diff >= 1.12 ? 4 : diff <= 0.88 ? 2 : 3,
+          trail: [],
+          invulnT: 0.6,
+          spd: 148 + (diff - 0.76) * 175,
+        };
+      });
+      const moodTier = st.mood?.tier || 'normal';
+      const hazards = [{ x: W * 0.25, y: 120, vx: moodTier === 'easy' ? 78 : 102, vy: moodTier === 'easy' ? 68 : 88, r: 19, p: 0.5 }];
+      if (moodTier === 'hard') hazards.push({ x: W * 0.75, y: H - 130, vx: -108, vy: -90, r: 19, p: 2.1 });
       st.swarm = {
         x: W * 0.5, y: H * 0.62, vx: 0, vy: 0, facing: 1, invulnT: 0.8,
         trail: [], babies: 2, maxBabies: 2, cuts: 0, eggs, rivals: swarmRivals, hazards, collected: 0,
@@ -197,7 +223,7 @@
         lane: c.player ? 1 : (idx % 4),
         y: laneY[c.player ? 1 : (idx % 4)],
         dist: 0,
-        speed: 130 + (c.baseScore * 0.55),
+        speed: 130 + (c.baseScore * 0.50) + (c.player ? 0 : ((c.diff || 1) - 1) * 20),
         boostT: 0,
         stunT: 0,
       }));
@@ -205,15 +231,21 @@
         laneY, racers, finishDist: 2700, obstacles: [], spawnCd: 0.45, finishedRank: 0,
       };
     } else {
-      // spotlight: competitive Spotlight Showdown against 3 rival NPCs!
-      const spotRivals = rivals.slice(0, 3).map((r, i) => ({
-        c: r,
-        x: 140 + i * 220,
-        y: 120 + (i % 2) * 130,
-        vx: 0, vy: 0, facing: 1, stunT: 0,
-      }));
+      // spotlight: competitive Spotlight Showdown against 3 rival NPCs with varied real personalities!
+      const spotRivals = rivals.slice(0, 3).map((r, i) => {
+        const diff = r.diff || 1;
+        return {
+          c: r,
+          x: 140 + i * 220,
+          y: 120 + (i % 2) * 130,
+          vx: 0, vy: 0, facing: 1, stunT: 0,
+          spd: 148 + (diff - 0.76) * 185,
+          massMul: clamp(0.72 + (diff - 0.76) * 1.05, 0.72, 1.30),
+          shoveCd: 1.8 + Math.random() * 1.6,
+        };
+      });
       st.spot = {
-        x: W * 0.5, y: H * 0.52, vx: 0, vy: 0, facing: 1, shoveCd: 0,
+        x: W * 0.5, y: H * 0.52, vx: 0, vy: 0, facing: 1, shoveCd: 0, wobbleT: 0,
         sx: W * 0.5, sy: H * 0.48, sr: 76,
         combo: 0, inLightSec: 0, hearts: [], heartCd: 0.2,
         poseOpen: false, poseT: 0, poseNext: 2.0, poseHits: 0, shoves: 0,
@@ -246,9 +278,10 @@
     };
 
     if (titleEl) titleEl.textContent = `${st.contest.icon} ${st.contest.name} — ${names[st.gameMode]}`;
+    const moodTag = st.mood?.label ? `${st.mood.label} · ` : '';
     if (subEl) subEl.textContent = st.stage === 'podium'
       ? '🏆 LỄ TRAO GIẢI & PHÁO HOA ĐẠI DƯƠNG'
-      : hints[st.gameMode];
+      : moodTag + hints[st.gameMode];
 
     if (actBtn) {
       if (st.stage === 'play' && st.gameMode === 'sumo') {
@@ -315,7 +348,10 @@
       for (const r of sp.rivals) {
         const dx = r.x - sp.x, dy = r.y - sp.y, d = Math.hypot(dx, dy) || 1;
         if (d < 135) {
-          r.vx = (dx / d) * 360; r.vy = (dy / d) * 320; r.stunT = 0.75;
+          const pushScale = 1 / Math.max(0.72, r.massMul || 1);
+          r.vx = (dx / d) * 360 * pushScale; r.vy = (dy / d) * 320 * pushScale;
+          r.stunT = clamp(0.78 * pushScale, 0.52, 1.05);
+          r.c.liveDelta = (r.c.liveDelta || 0) - 0.8;
           hitAny = true; sp.shoves++; st.bonus += 2.0;
           addPop(r.x, r.y - 24, `💥 HẤT VĂNG ${r.c.name}! (+2đ)`, '#fde047');
         }
@@ -380,7 +416,10 @@
 
     if (pC) pC.roundScore = clamp(Math.round(pC.baseScore + finalBonus), 1, 100);
     for (const c of st.contestants) {
-      if (!c.player) c.roundScore = clamp(Math.round(c.baseScore + (Math.random() - 0.5) * 6), 1, 99);
+      if (!c.player) {
+        const live = clamp(Math.round(c.liveDelta || 0), -8, 12);
+        c.roundScore = clamp(Math.round(c.baseScore + live + (Math.random() - 0.5) * 4), 1, 95);
+      }
     }
     st.ordered = [...st.contestants].sort((a, b) => b.roundScore - a.roundScore);
     const rank = st.ordered.findIndex(c => c.player) + 1;
@@ -465,16 +504,20 @@
             }
             if (target) {
               tx = target.x; ty = target.y;
-              if (bestD < 130 && f.dashCd <= 0 && Math.random() < 0.04) {
+              const diff = f.c.diff || 1, aggro = f.c.aggro || 0.5;
+              const dashChance = 0.015 + aggro * 0.055;
+              if (bestD < 135 && f.dashCd <= 0 && Math.random() < dashChance) {
                 const dx = tx - f.x, dy = ty - f.y, dd = Math.hypot(dx, dy) || 1;
-                f.vx = (dx / dd) * 355; f.vy = (dy / dd) * 355;
-                f.dashT = 0.24; f.dashCd = 2.2 + Math.random() * 1.1;
+                const dSpd = 325 * clamp(0.84 + (diff - 0.76) * 0.6, 0.84, 1.22);
+                f.vx = (dx / dd) * dSpd; f.vy = (dy / dd) * dSpd;
+                f.dashT = 0.24; f.dashCd = clamp(2.8 - aggro * 1.1 + Math.random() * 0.9, 1.5, 3.6);
               }
             }
           }
           const dx = tx - f.x, dy = ty - f.y, dd = Math.hypot(dx, dy) || 1;
-          f.vx += ((dx / dd) * 145 - f.vx) * Math.min(1, 3.6 * dt);
-          f.vy += ((dy / dd) * 145 - f.vy) * Math.min(1, 3.6 * dt);
+          const moveSpd = 128 + ((f.c.diff || 1) - 0.76) * 95;
+          f.vx += ((dx / dd) * moveSpd - f.vx) * Math.min(1, 3.6 * dt);
+          f.vy += ((dy / dd) * moveSpd - f.vy) * Math.min(1, 3.6 * dt);
         }
       } else {
         // Friction during stun / dash
@@ -591,19 +634,21 @@
     // Rival NPC snakes competing for eggs & hunting tails!
     for (const r of sw.rivals) {
       if (r.invulnT > 0) r.invulnT = Math.max(0, r.invulnT - dt);
-      // Pick closest egg or player's tail if long
+      const aggro = r.c.aggro || 0.5, diff = r.c.diff || 1;
+      // Pick closest egg or ambush player's tail based on rival aggression!
       let tx = W * 0.5, ty = H * 0.5, bestD = 9999;
       for (const e of sw.eggs) {
-        const de = Math.hypot(e.x - r.x, e.y - r.y);
+        const de = Math.hypot(e.x - r.x, e.y - r.y) * (e.gold ? 0.78 : 1.0);
         if (de < bestD) { bestD = de; tx = e.x; ty = e.y; }
       }
-      if (sw.babies >= 3 && sw.trail.length > 24 && Math.random() < 0.35) {
-        const tp = sw.trail[Math.min(sw.trail.length - 1, sw.babies * 7)];
-        if (tp && Math.hypot(tp.x - r.x, tp.y - r.y) < bestD * 1.15) { tx = tp.x; ty = tp.y; }
+      if (sw.babies >= 2 && sw.trail.length > 20 && Math.random() < (0.14 + aggro * 0.52)) {
+        const tp = sw.trail[Math.min(sw.trail.length - 1, Math.max(8, sw.babies * 6))];
+        if (tp && Math.hypot(tp.x - r.x, tp.y - r.y) < bestD * (1.05 + aggro * 0.45)) { tx = tp.x; ty = tp.y; }
       }
       const rdx = tx - r.x, rdy = ty - r.y, rd = Math.hypot(rdx, rdy) || 1;
-      r.vx += ((rdx / rd) * 165 - r.vx) * Math.min(1, 3.8 * dt);
-      r.vy += ((rdy / rd) * 165 - r.vy) * Math.min(1, 3.8 * dt);
+      const rSpd = r.spd || 180;
+      r.vx += ((rdx / rd) * rSpd - r.vx) * Math.min(1, (3.4 + aggro * 1.6) * dt);
+      r.vy += ((rdy / rd) * rSpd - r.vy) * Math.min(1, (3.4 + aggro * 1.6) * dt);
       r.x = clamp(r.x + r.vx * dt, 38, W - 38);
       r.y = clamp(r.y + r.vy * dt, 58, H - 84);
       if (Math.abs(r.vx) > 10) r.facing = r.vx >= 0 ? 1 : -1;
@@ -619,9 +664,10 @@
           if (pt && Math.hypot(sw.x - pt.x, sw.y - pt.y) < 30) {
             const cut = Math.min(r.babies, 3);
             r.babies -= cut;
-            r.invulnT = 1.4;
+            r.invulnT = diff < 0.92 ? 1.0 : 1.5;
             sw.cuts++;
             st.bonus += 4.5;
+            r.c.liveDelta = (r.c.liveDelta || 0) - 2.5;
             st.shake = 6;
             for (let k = 0; k < cut; k++) {
               sw.eggs.push({ x: clamp(pt.x + (Math.random() - 0.5) * 48, 60, W - 60), y: clamp(pt.y + (Math.random() - 0.5) * 42, 70, H - 90), gold: true, p: Math.random() * 6 });
@@ -637,13 +683,15 @@
       if (sw.invulnT <= 0 && sw.babies > 0) {
         for (let b = 1; b <= sw.babies; b++) {
           const pt = sw.trail[Math.min(sw.trail.length - 1, b * 8)];
-          if (pt && Math.hypot(r.x - pt.x, r.y - pt.y) < 26) {
-            const lost = Math.min(sw.babies, 2);
+          if (pt && Math.hypot(r.x - pt.x, r.y - pt.y) < (diff >= 1.12 ? 30 : 25)) {
+            const biteMax = diff >= 1.12 ? 3 : 2;
+            const lost = Math.min(sw.babies, biteMax);
             sw.babies -= lost;
             sw.invulnT = 1.3;
-            st.bonus -= 2.5;
+            st.bonus -= diff >= 1.12 ? 3.2 : 2.2;
+            r.c.liveDelta = (r.c.liveDelta || 0) + 2.8;
             st.shake = 6;
-            addPop(pt.x, pt.y - 22, `💥 ${r.c.name} CẮN ĐUÔI! -${lost} con (-2.5đ)`, '#fb7185');
+            addPop(pt.x, pt.y - 22, `💥 ${r.c.name} CẮN ĐUÔI! -${lost} con`, '#fb7185');
             if (typeof soundEffect === 'function') soundEffect('alert');
             break;
           }
@@ -669,7 +717,8 @@
         for (const r of sw.rivals) {
           if (Math.hypot(r.x - e.x, r.y - e.y) < 30) {
             eaten = true;
-            r.babies = Math.min(10, r.babies + 1);
+            r.babies = Math.min(11, r.babies + (e.gold ? 2 : 1));
+            r.c.liveDelta = (r.c.liveDelta || 0) + (e.gold ? 2.0 : 1.0);
             break;
           }
         }
@@ -760,47 +809,72 @@
   function updateSpotlight(dt) {
     const sp = st.spot;
     if (sp.shoveCd > 0) sp.shoveCd = Math.max(0, sp.shoveCd - dt);
+    if (sp.wobbleT > 0) sp.wobbleT = Math.max(0, sp.wobbleT - dt);
     const t = st.playT;
     sp.sx = W * 0.5 + Math.sin(t * 0.85) * 235 + Math.cos(t * 1.45) * 45;
     sp.sy = H * 0.45 + Math.sin(t * 1.7) * 86;
 
-    // Steer player fish toward pointer
-    const dx = st.ptrX - sp.x, dy = st.ptrY - sp.y;
-    const d = Math.hypot(dx, dy);
-    if (d > 5) {
-      const spd = Math.min(285, d * 4.3);
-      sp.vx += ((dx / d) * spd - sp.vx) * Math.min(1, 9.5 * dt);
-      sp.vy += ((dy / d) * spd - sp.vy) * Math.min(1, 9.5 * dt);
+    // Steer player fish toward pointer (briefly reduced control if knocked by a tough rival)
+    if (sp.wobbleT <= 0) {
+      const dx = st.ptrX - sp.x, dy = st.ptrY - sp.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 5) {
+        const spd = Math.min(285, d * 4.3);
+        sp.vx += ((dx / d) * spd - sp.vx) * Math.min(1, 9.5 * dt);
+        sp.vy += ((dy / d) * spd - sp.vy) * Math.min(1, 9.5 * dt);
+      } else {
+        sp.vx *= 0.86; sp.vy *= 0.86;
+      }
     } else {
-      sp.vx *= 0.86; sp.vy *= 0.86;
+      sp.vx *= Math.pow(0.92, dt * 60); sp.vy *= Math.pow(0.92, dt * 60);
     }
     sp.x = clamp(sp.x + sp.vx * dt, 40, W - 40);
     sp.y = clamp(sp.y + sp.vy * dt, 62, H - 84);
     if (Math.abs(sp.vx) > 10) sp.facing = sp.vx >= 0 ? 1 : -1;
 
-    // 3 Rival NPCs actively competing for the Spotlight & bumping player!
+    // 3 Rival NPCs actively competing for the Spotlight — weak push easily, strong counter-shove!
     let rivalInLight = 0;
     for (const r of sp.rivals) {
+      if (r.shoveCd > 0) r.shoveCd = Math.max(0, r.shoveCd - dt);
+      const rSpd = r.spd || 180, mMul = r.massMul || 1, aggro = r.c.aggro || 0.5, diff = r.c.diff || 1;
       if (r.stunT > 0) {
         r.stunT = Math.max(0, r.stunT - dt);
         r.vx *= Math.pow(0.92, dt * 60); r.vy *= Math.pow(0.92, dt * 60);
       } else {
         const rdx = sp.sx - r.x, rdy = sp.sy - r.y, rd = Math.hypot(rdx, rdy) || 1;
-        r.vx += ((rdx / rd) * 168 - r.vx) * Math.min(1, 3.4 * dt);
-        r.vy += ((rdy / rd) * 168 - r.vy) * Math.min(1, 3.4 * dt);
+        r.vx += ((rdx / rd) * rSpd - r.vx) * Math.min(1, (3.2 + aggro * 1.4) * dt);
+        r.vy += ((rdy / rd) * rSpd - r.vy) * Math.min(1, (3.2 + aggro * 1.4) * dt);
       }
       r.x = clamp(r.x + r.vx * dt, 40, W - 40);
       r.y = clamp(r.y + r.vy * dt, 62, H - 84);
       if (Math.abs(r.vx) > 10) r.facing = r.vx >= 0 ? 1 : -1;
 
-      // Body bump between player & rival
+      // Body bump between player & rival scaled by rival mass/strength
       const bdx = r.x - sp.x, bdy = r.y - sp.y, bd = Math.hypot(bdx, bdy) || 1;
       if (bd < 46) {
         const nx = bdx / bd, ny = bdy / bd;
-        r.vx += nx * 165; r.vy += ny * 165;
-        sp.vx -= nx * 70; sp.vy -= ny * 70;
+        const rBounce = 180 / mMul, pBounce = 62 * mMul;
+        r.vx += nx * rBounce; r.vy += ny * rBounce;
+        sp.vx -= nx * pBounce; sp.vy -= ny * pBounce;
       }
-      if (Math.hypot(r.x - sp.sx, r.y - sp.sy) <= sp.sr) rivalInLight++;
+
+      // Strong/aggressive NPC counter-shoves player out of the Spotlight!
+      if (r.stunT <= 0 && r.shoveCd <= 0 && aggro >= 0.45 && bd < 105 && Math.hypot(r.x - sp.sx, r.y - sp.sy) < sp.sr + 45) {
+        r.shoveCd = clamp(3.6 - aggro * 1.4 + Math.random() * 1.1, 2.0, 4.2);
+        const nx = -bdx / bd, ny = -bdy / bd;
+        sp.vx += nx * 245 * diff;
+        sp.vy += ny * 225 * diff;
+        sp.wobbleT = diff >= 1.12 ? 0.34 : 0.22;
+        r.c.liveDelta = (r.c.liveDelta || 0) + 1.0;
+        st.shake = 5;
+        addPop(sp.x, sp.y - 26, `💢 ${r.c.name} HÚC BẬT!`, '#fb7185');
+        if (typeof soundEffect === 'function') soundEffect('splash');
+      }
+
+      if (Math.hypot(r.x - sp.sx, r.y - sp.sy) <= sp.sr) {
+        rivalInLight++;
+        r.c.liveDelta = (r.c.liveDelta || 0) + 0.35 * diff * dt;
+      }
     }
 
     const inLight = Math.hypot(sp.x - sp.sx, sp.y - sp.sy) <= sp.sr;
@@ -843,12 +917,14 @@
         addPop(sp.x, sp.y - 30, '📸 CHIẾM SPOTLIGHT! (+4.5đ)', '#fde047');
         if (typeof soundEffect === 'function') soundEffect('victory');
       } else {
-        const thief = sp.rivals.find(r => r.stunT <= 0 && Math.hypot(r.x - sp.sx, r.y - sp.sy) < 24);
+        const thief = sp.rivals.find(r => r.stunT <= 0 && Math.hypot(r.x - sp.sx, r.y - sp.sy) < 28);
         if (thief) {
           sp.poseOpen = false;
           sp.poseNext = 2.2 + Math.random() * 0.8;
           st.flashAlpha = 0.25;
-          addPop(thief.x, thief.y - 28, `📸 ${thief.c.name} CƯỚP POSE!`, '#fb7185');
+          st.bonus -= 1.2;
+          thief.c.liveDelta = (thief.c.liveDelta || 0) + 3.2;
+          addPop(thief.x, thief.y - 28, `📸 ${thief.c.name} CƯỚP POSE! (+3.2đ)`, '#fb7185');
         } else if (sp.poseT <= 0) {
           sp.poseOpen = false;
           sp.poseNext = 2.0 + Math.random() * 0.8;
@@ -963,9 +1039,9 @@
           ctx.fillStyle = '#fde047'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('✦ ⚡ ✦', f.x, f.y - f.r - 8);
         }
-        ctx.fillStyle = f.player ? '#fde047' : '#e2e8f0';
+        ctx.fillStyle = f.player ? '#fde047' : ((f.c.diff || 1) >= 1.12 ? '#fca5a5' : (f.c.diff || 1) <= 0.88 ? '#86efac' : '#e2e8f0');
         ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(f.c.name, f.x, f.y + f.r + 14);
+        ctx.fillText(f.player ? f.c.name : `${f.c.tierIcon || ''} ${f.c.name}`, f.x, f.y + f.r + 14);
       }
 
       // Dash cooldown HUD
@@ -998,8 +1074,9 @@
           if (pt) drawFishSprite(ctx, r.c.speciesId, pt.x, pt.y, 24, pt.facing, 0, 'rgba(248,113,113,0.22)');
         }
         drawFishSprite(ctx, r.c.speciesId, r.x, r.y, 46, r.facing, 0, 'rgba(244,63,94,0.28)');
-        ctx.fillStyle = '#fda4af'; ctx.font = 'bold 10px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(r.c.name, r.x, r.y - 24);
+        ctx.fillStyle = (r.c.diff || 1) >= 1.12 ? '#fca5a5' : (r.c.diff || 1) <= 0.88 ? '#86efac' : '#fda4af';
+        ctx.font = 'bold 10px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`${r.c.tierIcon || ''} ${r.c.name}`, r.x, r.y - 24);
       }
 
       // Baby fish chain following trail
@@ -1121,9 +1198,11 @@
 
       // Rival NPC show-stealers
       for (const r of sp.rivals) {
-        drawFishSprite(ctx, r.c.speciesId, r.x, r.y, 52, r.facing, r.stunT > 0 ? Math.sin(st.t * 32) * 0.3 : 0, 'rgba(248,113,113,0.26)');
-        ctx.fillStyle = '#fda4af'; ctx.font = 'bold 10px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(r.c.name, r.x, r.y - 26);
+        const strongR = (r.c.diff || 1) >= 1.12, weakR = (r.c.diff || 1) <= 0.88;
+        drawFishSprite(ctx, r.c.speciesId, r.x, r.y, strongR ? 56 : weakR ? 46 : 52, r.facing, r.stunT > 0 ? Math.sin(st.t * 32) * 0.3 : 0, strongR ? 'rgba(244,63,94,0.34)' : weakR ? 'rgba(74,222,128,0.22)' : 'rgba(248,113,113,0.26)');
+        ctx.fillStyle = strongR ? '#fca5a5' : weakR ? '#86efac' : '#fda4af';
+        ctx.font = 'bold 10px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`${r.c.tierIcon || ''} ${r.c.name}`, r.x, r.y - 26);
       }
 
       // Player fish
@@ -1207,6 +1286,7 @@
     bindCanvasInputs(cv);
     st = {
       contest,
+      mood: rivalsList?.[0]?.mood || null,
       gameMode: modeOf(contest.id),
       contestants: buildContestants(contest, playerFish, basePlayerScore, rivalsList),
       stage: 'play',

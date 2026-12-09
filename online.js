@@ -749,6 +749,434 @@
     await refreshMarketData();
   }
 
+  // ==================== ONLINE FRIENDS & MINI TANK VIEWER ====================
+  let friendsHostId = 'civFriendsHost';
+  let friendSearchQuery = '';
+  let friendSearchResults = [];
+  let cachedFriendships = [];
+  let friendProfiles = new Map();
+  let loadingFriends = false;
+  let friendTankRaf = 0;
+  let friendTankState = null;
+  const friendIconCache = new Map();
+
+  function getMiniIcon(url) {
+    if (!url) return null;
+    if (friendIconCache.has(url)) return friendIconCache.get(url);
+    const im = new Image();
+    im.src = url;
+    friendIconCache.set(url, im);
+    return im;
+  }
+
+  async function refreshFriends() {
+    if (!sb || !user) return renderFriendsPanel();
+    loadingFriends = true;
+    renderFriendsPanel();
+    try {
+      const { data: rows } = await sb
+        .from('friendships')
+        .select('id, requester_id, addressee_id, status, created_at')
+        .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
+        .order('created_at', { ascending: false });
+
+      cachedFriendships = rows || [];
+      const ids = [...new Set(cachedFriendships.flatMap(r => [r.requester_id, r.addressee_id]).filter(id => id && id !== user.id))];
+      if (ids.length) {
+        const { data: profs } = await sb.from('profiles').select('id, display_name').in('id', ids);
+        friendProfiles = new Map((profs || []).map(p => [p.id, p.display_name]));
+      } else {
+        friendProfiles = new Map();
+      }
+    } catch (e) {
+      console.warn('Refresh friends failed:', e);
+    } finally {
+      loadingFriends = false;
+      renderFriendsPanel();
+    }
+  }
+
+  function mountFriendsPanel(hostId = 'civFriendsHost') {
+    friendsHostId = hostId;
+    if (!user) {
+      renderFriendsPanel();
+      return;
+    }
+    refreshFriends();
+  }
+
+  function getFriendshipWith(otherId) {
+    return cachedFriendships.find(r =>
+      (r.requester_id === user?.id && r.addressee_id === otherId) ||
+      (r.addressee_id === user?.id && r.requester_id === otherId)
+    ) || null;
+  }
+
+  async function searchFriends(ev) {
+    if (ev) ev.preventDefault();
+    if (!sb || !user) return openAuthGate();
+    const input = el('civFriendSearchInput');
+    friendSearchQuery = (input?.value || '').trim();
+    if (friendSearchQuery.length < 2) {
+      FishEconomy.notice('Nhập ít nhất 2 ký tự tên bạn bè để tìm');
+      return;
+    }
+    const { data, error } = await sb
+      .from('profiles')
+      .select('id, display_name')
+      .ilike('display_name', `%${friendSearchQuery}%`)
+      .neq('id', user.id)
+      .limit(12);
+
+    if (error) {
+      FishEconomy.notice('Lỗi tìm bạn bè: ' + error.message);
+      return;
+    }
+    friendSearchResults = data || [];
+    renderFriendsPanel();
+  }
+
+  async function sendFriendRequest(targetId) {
+    if (!sb || !user) return openAuthGate();
+    const { error } = await sb.from('friendships').insert({
+      requester_id: user.id,
+      addressee_id: targetId,
+      status: 'pending',
+    });
+    if (error) {
+      FishEconomy.notice(error.code === '23505' ? 'Đã có lời mời kết bạn với người này' : ('Lỗi gửi lời mời: ' + error.message));
+      return;
+    }
+    FishEconomy.notice('📩 Đã gửi lời mời kết bạn!');
+    await refreshFriends();
+  }
+
+  async function acceptFriendRequest(friendshipId) {
+    if (!sb || !user) return openAuthGate();
+    const { error } = await sb
+      .from('friendships')
+      .update({ status: 'accepted', updated_at: new Date().toISOString() })
+      .eq('id', friendshipId);
+    if (error) {
+      FishEconomy.notice('Không thể chấp nhận: ' + error.message);
+      return;
+    }
+    FishEconomy.notice('🤝 Đã kết bạn thành công! Giờ bạn có thể ghé xem bể nhau.');
+    await refreshFriends();
+  }
+
+  async function removeFriendship(friendshipId) {
+    if (!sb || !user) return openAuthGate();
+    const { error } = await sb.from('friendships').delete().eq('id', friendshipId);
+    if (error) {
+      FishEconomy.notice('Không thể thực hiện: ' + error.message);
+      return;
+    }
+    FishEconomy.notice('Đã cập nhật danh sách bạn bè');
+    await refreshFriends();
+  }
+
+  function renderFriendsPanel() {
+    const host = el(friendsHostId);
+    if (!host) return;
+    if (!user) {
+      host.innerHTML = `<div class="online-empty">🔒 Đăng nhập tài khoản Online để tìm bạn bè, kết bạn và ghé thăm bể cá của nhau.<div style="margin-top:8px"><button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.openAuthGate()">🔑 Đăng nhập ngay</button></div></div>`;
+      return;
+    }
+
+    const incoming = cachedFriendships.filter(r => r.status === 'pending' && r.addressee_id === user.id);
+    const outgoing = cachedFriendships.filter(r => r.status === 'pending' && r.requester_id === user.id);
+    const accepted = cachedFriendships.filter(r => r.status === 'accepted');
+
+    const searchHtml = `
+      <div class="civ-card" style="margin-bottom:10px">
+        <div class="civ-row" style="border:none;padding-top:0;flex-wrap:wrap;gap:6px">
+          <b>🔍 Tìm người chơi &amp; Kết bạn</b>
+          <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${user.id}')">👁️ Xem thử bể mini của tôi</button>
+        </div>
+        <form class="online-filters" style="margin:6px 0 0" onsubmit="HappyOnline.searchFriends(event)">
+          <input id="civFriendSearchInput" type="text" placeholder="Nhập tên hiển thị bạn bè..." value="${esc(friendSearchQuery)}">
+          <button type="submit" class="hf-btn hf-btn-green hf-btn-sm">🔍 Tìm kiếm</button>
+          <button type="button" class="hf-btn hf-btn-sm" onclick="HappyOnline.refreshFriends()">🔄</button>
+        </form>
+        ${friendSearchQuery ? (friendSearchResults.length ? `<div style="margin-top:8px">${friendSearchResults.map(p => {
+          const rel = getFriendshipWith(p.id);
+          let action = `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.sendFriendRequest('${p.id}')">➕ Kết bạn</button>`;
+          if (rel?.status === 'accepted') action = `<button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${p.id}')">👁️ Xem bể mini</button>`;
+          else if (rel?.status === 'pending' && rel.requester_id === user.id) action = `<span class="civ-pill">⏳ Đã gửi lời mời</span>`;
+          else if (rel?.status === 'pending' && rel.addressee_id === user.id) action = `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.acceptFriendRequest('${rel.id}')">✅ Chấp nhận</button>`;
+          return `<div class="online-list-row" style="margin-bottom:6px"><b>👤 ${esc(p.display_name)}</b>${action}</div>`;
+        }).join('')}</div>` : '<small style="display:block;margin-top:6px;color:#64748b">Không tìm thấy người chơi nào khớp tên này.</small>') : ''}
+      </div>
+    `;
+
+    const reqHtml = (incoming.length || outgoing.length) ? `
+      <div class="online-section-title">📩 Lời mời kết bạn (${incoming.length + outgoing.length})</div>
+      ${incoming.map(r => {
+        const name = friendProfiles.get(r.requester_id) || 'Ngư Dân';
+        return `<div class="online-list-row"><div><b>👤 ${esc(name)}</b><small style="display:block;color:#475569">Muốn kết bạn và xem bể cá của nhau</small></div><div style="display:flex;gap:6px"><button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.acceptFriendRequest('${r.id}')">✅ Chấp nhận</button><button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.removeFriendship('${r.id}')">✖ Từ chối</button></div></div>`;
+      }).join('')}
+      ${outgoing.map(r => {
+        const name = friendProfiles.get(r.addressee_id) || 'Ngư Dân';
+        return `<div class="online-list-row"><div><b>👤 ${esc(name)}</b><small style="display:block;color:#64748b">⏳ Đang chờ đồng ý</small></div><button type="button" class="hf-btn hf-btn-sm" onclick="HappyOnline.removeFriendship('${r.id}')">Hủy lời mời</button></div>`;
+      }).join('')}
+    ` : '';
+
+    const listHtml = `
+      <div class="online-section-title">👥 Bạn bè đã kết nối (${accepted.length})</div>
+      ${loadingFriends ? '<div class="online-empty">⏳ Đang tải danh sách bạn bè...</div>' : !accepted.length
+        ? '<div class="online-empty">Chưa có bạn bè nào. Hãy tìm tên người chơi ở ô phía trên để kết bạn và xem bể mini của nhau!</div>'
+        : `<div class="civ-grid">${accepted.map(r => {
+            const otherId = r.requester_id === user.id ? r.addressee_id : r.requester_id;
+            const name = friendProfiles.get(otherId) || 'Ngư Dân';
+            return `
+              <article class="civ-card">
+                <div class="civ-row" style="border:none;padding:0">
+                  <b>👤 ${esc(name)}</b>
+                  <span class="civ-pill civ-positive">🤝 Bạn bè</span>
+                </div>
+                <div class="civ-row" style="border:none;padding-bottom:0;margin-top:6px;gap:6px">
+                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${otherId}')">👁️ Xem bể mini</button>
+                  <button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.removeFriendship('${r.id}')">✖ Hủy bạn</button>
+                </div>
+              </article>
+            `;
+          }).join('')}</div>`
+      }
+    `;
+
+    host.innerHTML = searchHtml + reqHtml + listHtml;
+  }
+
+  // Group duplicate species cleanly for mini showcase view
+  function buildCondensedTank(fishes) {
+    const groups = new Map();
+    const orderRank = { predator: 5, fighter: 4, bottom: 3, support: 2, prey: 1 };
+    for (const f of (fishes || [])) {
+      const spId = Number(f.id);
+      if (!window.SPECIES?.[spId]) continue;
+      let g = groups.get(spId);
+      if (!g) {
+        g = { id: spId, count: 0, maxLv: 1, maxGen: 0, hasCrown: false, rareColor: '', sampleName: f.name || '' };
+        groups.set(spId, g);
+      }
+      g.count++;
+      g.maxLv = Math.max(g.maxLv, Number(f.level) || 1);
+      g.maxGen = Math.max(g.maxGen, Number(f.generation) || 0);
+      if (f.kingCrown) g.hasCrown = true;
+      if (f.colorLabel && !g.rareColor) g.rareColor = f.colorLabel;
+    }
+
+    const sorted = [...groups.values()].sort((a, b) =>
+      (b.hasCrown - a.hasCrown) ||
+      ((orderRank[window.SPECIES[b.id]?.profile?.group] || 0) - (orderRank[window.SPECIES[a.id]?.profile?.group] || 0)) ||
+      (b.count - a.count)
+    );
+
+    // Build mini swimmers: if >=3 of same species, condense into 1 representative with ×N badge; max 18 animated swimmers!
+    const swimmers = [];
+    for (const g of sorted) {
+      if (swimmers.length >= 18) break;
+      const copies = g.count <= 2 ? g.count : 1;
+      for (let c = 0; c < copies && swimmers.length < 18; c++) {
+        const sp = window.SPECIES[g.id];
+        const grp = sp?.profile?.group || 'prey';
+        const baseSz = grp === 'predator' ? 54 : grp === 'fighter' ? 46 : grp === 'bottom' ? 42 : 36;
+        const yBand = grp === 'bottom' ? [230, 295] : grp === 'predator' ? [85, 220] : [55, 240];
+        swimmers.push({
+          id: g.id,
+          icon: sp?.iconUrl || '',
+          badgeCount: g.count >= 3 ? g.count : 1,
+          hasCrown: g.hasCrown && c === 0,
+          lv: g.maxLv,
+          x: 60 + Math.random() * 620,
+          y: yBand[0] + Math.random() * (yBand[1] - yBand[0]),
+          vx: (24 + Math.random() * 34) * (Math.random() < 0.5 ? 1 : -1),
+          bobPhase: Math.random() * Math.PI * 2,
+          size: baseSz,
+        });
+      }
+    }
+    return { sorted, swimmers };
+  }
+
+  function closeFriendTank() {
+    if (friendTankRaf) { cancelAnimationFrame(friendTankRaf); friendTankRaf = 0; }
+    friendTankState = null;
+    const dlg = el('friendTankModal');
+    if (dlg?.open) dlg.close();
+  }
+
+  function renderFriendTankFrame(ts) {
+    if (!friendTankState) return;
+    const cv = el('friendTankCanvas');
+    const ctx = cv?.getContext?.('2d');
+    if (!ctx) return;
+
+    const dt = Math.min(0.05, Math.max(0.008, (ts - friendTankState.lastTs) / 1000));
+    friendTankState.lastTs = ts;
+    friendTankState.t += dt;
+    const W = cv.width, H = cv.height, t = friendTankState.t;
+
+    // Ocean backdrop
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0f4c6e');
+    grad.addColorStop(0.55, '#0b324b');
+    grad.addColorStop(1, '#071f31');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Gentle light shafts
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const rx = 110 + i * 185 + Math.sin(t * 0.4 + i) * 18;
+      const lg = ctx.createLinearGradient(rx, 0, rx + 50, H * 0.85);
+      lg.addColorStop(0, 'rgba(186,230,253,0.14)');
+      lg.addColorStop(1, 'rgba(186,230,253,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(rx - 28, 0); ctx.lineTo(rx + 28, 0);
+      ctx.lineTo(rx + 85, H * 0.88); ctx.lineTo(rx - 5, H * 0.88);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Sand floor & mini kelp silhouettes
+    ctx.fillStyle = '#163848';
+    ctx.beginPath();
+    ctx.moveTo(0, H); ctx.lineTo(0, H - 28);
+    ctx.quadraticCurveTo(W * 0.3, H - 42, W * 0.55, H - 24);
+    ctx.quadraticCurveTo(W * 0.8, H - 14, W, H - 30);
+    ctx.lineTo(W, H); ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(52,211,153,0.32)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const kx = 70 + i * 120;
+      const sway = Math.sin(t * 1.4 + i) * 10;
+      ctx.beginPath();
+      ctx.moveTo(kx, H - 22);
+      ctx.quadraticCurveTo(kx + sway, H - 62, kx + sway * 1.4, H - 96);
+      ctx.stroke();
+    }
+
+    // Bubbles
+    ctx.fillStyle = 'rgba(224,242,254,0.32)';
+    for (let i = 0; i < 14; i++) {
+      const bx = ((i * 63 + Math.sin(t + i) * 12) % W + W) % W;
+      const by = H - ((t * (18 + (i % 4) * 6) + i * 29) % H);
+      ctx.beginPath(); ctx.arc(bx, by, 2 + (i % 3), 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Condensed mini swimmers
+    for (const f of friendTankState.swimmers) {
+      f.x += f.vx * dt;
+      if (f.x < 42) { f.x = 42; f.vx = Math.abs(f.vx); }
+      if (f.x > W - 42) { f.x = W - 42; f.vx = -Math.abs(f.vx); }
+      const y = f.y + Math.sin(t * 2.2 + f.bobPhase) * 6;
+      const img = getMiniIcon(f.icon);
+
+      ctx.save();
+      ctx.translate(f.x, y);
+      if (f.vx < 0) ctx.scale(-1, 1);
+      if (img && img.complete && img.naturalWidth > 0) {
+        const aspect = img.naturalHeight / img.naturalWidth;
+        const w = f.size, h = Math.max(20, w * aspect);
+        ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+      } else {
+        ctx.fillStyle = '#7dd3fc';
+        ctx.beginPath(); ctx.ellipse(0, 0, 16, 10, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      if (f.hasCrown) {
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('👑', f.x, y - f.size * 0.38);
+      }
+      if (f.badgeCount > 1) {
+        const lbl = '×' + f.badgeCount;
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        const tw = Math.max(24, ctx.measureText(lbl).width + 10);
+        const bx = f.x + f.size * 0.34, by = y - f.size * 0.32;
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.92)';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(bx - tw / 2, by - 9, tw, 18, 9) : ctx.rect(bx - tw / 2, by - 9, tw, 18);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lbl, bx, by + 0.5);
+      }
+    }
+
+    if (!friendTankState.swimmers.length) {
+      ctx.fillStyle = 'rgba(224,242,254,0.75)';
+      ctx.font = '600 15px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Bể cá này hiện chưa có sinh vật nào đang bơi.', W / 2, H / 2);
+    }
+
+    friendTankRaf = requestAnimationFrame(renderFriendTankFrame);
+  }
+
+  async function openFriendTank(friendId) {
+    if (!sb || !user) return openAuthGate();
+    const dlg = el('friendTankModal');
+    const meta = el('friendTankMeta');
+    const roster = el('friendTankRoster');
+    if (!dlg || !meta || !roster) return;
+
+    closeFriendTank();
+    meta.innerHTML = `<div class="online-user-info"><b>⏳ Đang ghé thăm bể mini...</b><small>Đang tải dữ liệu Cloud Save</small></div>`;
+    roster.innerHTML = '';
+    dlg.showModal();
+
+    // If viewing own tank, sync fresh snapshot first so preview is up to date
+    if (friendId === user.id) await syncCloudSave(true);
+
+    const { data, error } = await sb.rpc('get_friend_tank_preview', { p_friend_id: friendId });
+    if (error || !data?.ok) {
+      meta.innerHTML = `<div class="online-user-info"><b>⚠️ Không thể mở bể cá</b><small>${esc(data?.error || error?.message || 'Chưa kết bạn')}</small></div>`;
+      return;
+    }
+
+    const { sorted, swimmers } = buildCondensedTank(data.fishes || []);
+    const condensedNote = sorted.some(g => g.count >= 3) ? ' · Đã gộp gọn đàn cùng loài (×N)' : '';
+    meta.innerHTML = `
+      <div class="online-user-info">
+        <b>🐠 Bể Mini của ${esc(data.display_name)}</b>
+        <small>Ngày ${data.day} · 💰 ${fmtXu(data.coins)} · 🐟 ${data.fish_count} cá (${sorted.length} loài)${condensedNote}</small>
+      </div>
+      <div class="online-user-actions">
+        <button type="button" class="hf-btn hf-btn-sm" onclick="HappyOnline.closeFriendTank()">Đóng</button>
+      </div>
+    `;
+
+    roster.innerHTML = !sorted.length
+      ? '<div class="online-empty">Chưa có cá nào trong bể này.</div>'
+      : `<div class="online-grid" style="max-height:22vh">${sorted.map(g => {
+          const sp = window.SPECIES?.[g.id];
+          return `
+            <div class="online-card" style="padding:7px 10px">
+              <div class="online-card-top">
+                <img class="online-card-ico" style="width:40px;height:34px" src="${esc(sp?.iconUrl || 'icons/pwa-192.png')}" alt="">
+                <div class="online-card-meta">
+                  <b>${esc(sp?.profile?.vi || ('Loài #' + g.id))} ${g.count > 1 ? `<span class="online-tag">×${g.count}</span>` : ''}</b>
+                  <small>Lv.${g.maxLv} · F${g.maxGen}${g.hasCrown ? ' · 👑 Vua Biển' : ''}${g.rareColor ? ' · 🎨 ' + esc(g.rareColor) : ''}</small>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}</div>`;
+
+    friendTankState = { swimmers, t: 0, lastTs: performance.now() };
+    friendTankRaf = requestAnimationFrame(renderFriendTankFrame);
+  }
+
   async function init() {
     if (initialized || !isEnabled()) return;
     initialized = true;
@@ -790,5 +1218,13 @@
     buyListing,
     reclaimListing,
     claimInbox,
+    mountFriendsPanel,
+    refreshFriends,
+    searchFriends,
+    sendFriendRequest,
+    acceptFriendRequest,
+    removeFriendship,
+    openFriendTank,
+    closeFriendTank,
   };
 })();

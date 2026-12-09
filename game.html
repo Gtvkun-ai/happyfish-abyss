@@ -226,7 +226,6 @@
         <button onclick="toggleSidebar()" id="btnSidebar" title="Mở nhật ký và cá thể" aria-controls="inspectorBody" aria-expanded="false">Nhật ký</button>
         <button id="btnZen" onclick="toggleZen()" aria-pressed="false">Ngắm bể</button>
         <button id="btnFullscreen" onclick="toggleMobileFullscreen()" title="Toàn màn hình & xoay ngang">⛶</button>
-        <button id="btnLive" onclick="toggleLiveMode(true)" title="Chế độ xem toàn màn hình TikTok LIVE (phím L thoát, phím H mở bảng Host ẩn)">Live</button>
         <details id="moreTools" class="more-tools">
           <summary title="Công cụ nâng cao">Công cụ <span aria-hidden="true">▾</span></summary>
           <div class="tool-menu">
@@ -282,7 +281,7 @@
               <button onclick="stopActiveEvent()" class="danger">⏹️ Dừng Event</button>
             </div>
             <div class="menu-title">Hiển thị &amp; âm thanh</div>
-            <div class="menu-grid"><button onclick="toggleIntent()" id="btnIntent" class="active" aria-pressed="true" title="Hiện ý định AI trên đầu cá">🎯 Ý định: BẬT</button><button id="btnAtmosphere" onclick="toggleAtmosphere()" class="active" aria-pressed="true">✨ Nước: BẬT</button><button onclick="toggleSound()" id="btnSound" class="active" aria-pressed="true">🔊 Âm thanh: BẬT</button><button onclick="toggleMusic()" id="btnMusic" class="active" aria-pressed="true">🎵 Nhạc: BẬT</button><button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍 Thu nhỏ</button><button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍 Phóng to</button><button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460" style="grid-column:1/-1">🖼️ Xem toàn cảnh bể</button><button onclick="viewSurface()" style="grid-column:1/-1" title="Đưa camera lên bờ và mặt nước">🌤️ Ngắm mặt nước</button><button onclick="document.getElementById('moreTools').open=false;toggleLiveMode(true)" style="grid-column:1/-1" title="Chế độ trình chiếu TikTok LIVE (phím L thoát)">📺 Chế độ TikTok LIVE</button><button data-sandbox="1" id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button><button data-sandbox="1" id="btnEveryday" onclick="toggleEveryday()" class="active" aria-pressed="true">🐟 Đời sống cá: BẬT</button><button data-sandbox="1" onclick="toggleLiveHostPanel(true)" style="border-color:#38bdf8;color:#7dd3fc;grid-column:1/-1">🎛️ Bảng Host TikTok (H)</button></div>
+            <div class="menu-grid"><button onclick="toggleIntent()" id="btnIntent" class="active" aria-pressed="true" title="Hiện ý định AI trên đầu cá">🎯 Ý định: BẬT</button><button id="btnAtmosphere" onclick="toggleAtmosphere()" class="active" aria-pressed="true">✨ Nước: BẬT</button><button onclick="toggleSound()" id="btnSound" class="active" aria-pressed="true">🔊 Âm thanh: BẬT</button><button onclick="toggleMusic()" id="btnMusic" class="active" aria-pressed="true">🎵 Nhạc: BẬT</button><button onclick="zoomCamera(0.82)" title="Thu nhỏ góc nhìn">🔍 Thu nhỏ</button><button onclick="zoomCamera(1.22)" title="Phóng to góc nhìn">🔍 Phóng to</button><button onclick="fitWholeMap()" title="Xem toàn cảnh bể 2600×1460" style="grid-column:1/-1">🖼️ Xem toàn cảnh bể</button><button onclick="viewSurface()" style="grid-column:1/-1" title="Đưa camera lên bờ và mặt nước">🌤️ Ngắm mặt nước</button><button data-sandbox="1" id="btnTerrain" onclick="toggleTerrain()" title="Hiện collider, dòng nước và vi khí hậu">🗺️ Địa hình: TẮT</button><button data-sandbox="1" id="btnEveryday" onclick="toggleEveryday()" class="active" aria-pressed="true">🐟 Đời sống cá: BẬT</button></div>
             <div class="audio-mix" aria-label="Bộ trộn âm thanh"><label>Tổng<input type="range" min="0" max="100" value="72" oninput="setFishAudioVolume('master',this.value)" aria-label="Tổng"><span id="audio-master-value">72%</span></label><label>Nhạc nền<input type="range" min="0" max="100" value="42" oninput="setFishAudioVolume('music',this.value)" aria-label="Nhạc nền"><span id="audio-music-value">42%</span></label><label>Dòng nước<input type="range" min="0" max="100" value="68" oninput="setFishAudioVolume('amb',this.value)" aria-label="Dòng nước"><span id="audio-amb-value">68%</span></label><label>Sinh vật<input type="range" min="0" max="100" value="82" oninput="setFishAudioVolume('sfx',this.value)" aria-label="Sinh vật"><span id="audio-sfx-value">82%</span></label><label>Giao diện<input type="range" min="0" max="100" value="62" oninput="setFishAudioVolume('ui',this.value)" aria-label="Giao diện"><span id="audio-ui-value">62%</span></label></div>
           </div>
         </details>
@@ -292,32 +291,6 @@
     <div class="hint-pill" id="hintPill">Kéo để di chuyển · Cuộn để zoom · Click đúp để theo cá</div>
     <div class="minimap-wrap" id="minimapWrap" title="Bản đồ toàn bể 2600×1460 — Click/kéo để di chuyển camera ngang & dọc">
       <canvas id="minimapCanvas" width="200" height="112"></canvas>
-    </div>
-    <!-- Pure Viewer-Only Broadcast HUD (only visible in Live Fullscreen Mode) -->
-    <div class="live-hud-top" id="liveHudTop">
-      <div class="live-stats-pill" id="liveStatsPill"></div>
-      <div class="live-top-kings" id="liveTopKings"></div>
-      <div class="live-ticker" id="liveTicker" title="Băng chạy quà tự động (bấm M để ẩn/hiện · click vào thẻ để test nhanh)">
-        <div class="live-ticker-track" id="liveTickerTrack"></div>
-      </div>
-    </div>
-    <div class="live-toasts" id="liveToasts"></div>
-    <div class="live-legend hidden" id="liveLegend" title="Thanh Demo Test nhanh (bấm D để ẩn/hiện — tự ẩn hoàn toàn khi lên Live thật)">
-      <span onclick="simulateTikTok('like100')">❤️<b>100</b> Cám</span>
-      <span onclick="simulateTikTok('follow')">➕<b>Follow</b> Thịt</span>
-      <span onclick="simulateTikTok('share')">↗️<b>Share</b> +Rong</span>
-      <span onclick="simulateTikTok('rose')">🌹<b>1xu</b> Cá đàn</span>
-      <span onclick="simulateTikTok('tiktok')">🎵<b>1xu</b> Dọn bể</span>
-      <span onclick="simulateTikTok('icecream')">🍦<b>1xu</b> Lọc nước</span>
-      <span onclick="simulateTikTok('heartme')">🤍<b>1xu</b> Mưa bọ</span>
-      <span onclick="simulateTikTok('finger')">🫰<b>5xu</b> Tầng đáy</span>
-      <span onclick="simulateTikTok('panda')">🐼<b>5xu</b> Thay nước/Trị nấm</span>
-      <span onclick="simulateTikTok('boxing')">🥊<b>10xu</b> Chiến binh</span>
-      <span onclick="simulateTikTok('perfume')">🧴<b>20xu</b> Săn mồi</span>
-      <span onclick="simulateTikTok('donut')">🍩<b>30xu</b> Thảm họa</span>
-      <span onclick="simulateTikTok('bouquet')">💐<b>30xu</b> Cứu bể</span>
-      <span onclick="simulateTikTok('boss')">🎩<b>99xu</b> Boss Hoàng Kim</span>
-      <span onclick="simulateTikTok('world')">🕶️<b>199xu</b> Đổi Map</span>
     </div>
   </main>
 
@@ -367,95 +340,6 @@
 <div class="tooltip" id="tooltip"></div>
 
 <!-- Hidden Host Panel (Press H to open/close; NEVER shown to viewers on ?live=1!) -->
-<div class="live-host-panel" id="liveHostPanel">
-  <div class="lhp-head">
-    <span>🎛️ Bảng Điều Khiển Host TikTok</span>
-    <button onclick="toggleLiveHostPanel(false)" style="padding:2px 7px;font-size:11px">✕</button>
-  </div>
-  <div class="lhp-row">
-    <input id="liveWsInput" value="ws://localhost:21213/" placeholder="ws://localhost:21213/">
-    <button onclick="connectTikFinity()" class="good active" style="padding:4px 8px;font-size:11px">Nối</button>
-    <button onclick="disconnectTikFinity()" style="padding:4px 8px;font-size:11px">Ngắt</button>
-  </div>
-  <div style="font-size:11px;color:#93c5fd;margin-bottom:8px" id="liveWsStatus">⚪ Chưa nối TikFinity</div>
-  <div class="lhp-grid">
-    <button onclick="toggleLiveMode()" style="border-color:#38bdf8">📡 Bật/Tắt Live (L)</button>
-    <button onclick="toggleBrowserFullscreen()">🖥️ Fullscreen (F)</button>
-    <button id="btnLiveDirector" class="active" onclick="setLiveDirector(!world.live.director)">🎬 Đạo diễn Auto: BẬT</button>
-    <button id="btnLiveVoice" class="active" onclick="setLiveVoice(!world.live.voiceOn)">🎙️ MC AI (V): BẬT</button>
-    <button id="btnLiveLegend" onclick="setLiveLegend(!world.live.showLegend)">🧪 Thanh Test (D): ẨN</button>
-    <button id="btnLiveTicker" class="active" onclick="setLiveTicker(!world.live.showTicker)">🎞️ Băng Chạy (M): HIỆN</button>
-    <button id="btnLiveCleanHud" onclick="setLiveCleanHud(!world.live.cleanHud)">🧼 Ẩn HUD trên: TẮT</button>
-    <button id="btnLivePortrait" onclick="setLivePortrait(!world.live.portraitPreview)">📱 Khung 9:16: TẮT</button>
-    <button onclick="toggleSound()">🔊 Bật/Tắt Âm thanh</button>
-    <button onclick="loadLiveStarterPreset()" style="border-color:#10b981;color:#6ee7b7">🌊 Reset Bể Live (2 con)</button>
-    <button onclick="Reef.open()">🌿 Trồng rạn (Host)</button><button onclick="LivingTerrain.open()">🪨 Xây địa hình (Host)</button><button onclick="simulateTikTok('terraincave')">!hang</button><button onclick="simulateTikTok('terrainstone')">!da</button><button onclick="simulateTikTok('terrainrepair')">!suahang</button><button onclick="LivingTerrain.cancel()">Hủy đặt (Esc)</button>
-    <button onclick="window.open(location.href.split('?')[0] + '?live=1', '_blank')">🪟 Mở Tab Live Sạch</button>
-  </div>
-  <div class="lhp-row" style="align-items:center">
-    <span style="font-size:11px;color:#93c5fd">Giọng MC:</span>
-    <select id="liveVoiceSelect" onchange="setLiveVoiceUri(this.value)" style="flex:1;background:#0f2436;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);border-radius:7px;padding:4px 6px;font-size:11px"></select>
-  </div>
-  <div class="menu-title">Rạn sống · chat miễn phí</div><div class="lhp-grid"><button onclick="simulateTikTok('reefkelp')">!rong</button><button onclick="simulateTikTok('reefcoral')">!sanho</button><button onclick="simulateTikTok('reefanemone')">!haiquy</button></div><small>12s/người · 3s toàn bể · tối đa 24 cụm.</small>
-  <div class="menu-title">Giả lập quà TikTok (Test nhanh)</div>
-  <div class="lhp-grid">
-    <button onclick="simulateTikTok('like100')">❤️ 100 Tym (Cám)</button>
-    <button onclick="simulateTikTok('likeboss')" style="border-color:#f472b6;color:#fbcfe8">💖 Bắn Tim Boss</button>
-    <button onclick="simulateTikTok('chatbuff')" style="border-color:#38bdf8;color:#bae6fd">💬 Chat !buff</button>
-    <button onclick="simulateTikTok('chatatk')" style="border-color:#facc15;color:#fef08a">💬 Chat !danh Boss</button>
-    <button onclick="startArenaDuel()" style="border-color:#fbbf24;color:#fde047">⚔️ Mở Kèo Solo 1v1</button>
-    <button onclick="simulateTikTok('cheer1')" style="border-color:#f43f5e;color:#fda4af">🔴 Cổ vũ [1]</button>
-    <button onclick="simulateTikTok('cheer2')" style="border-color:#38bdf8;color:#bae6fd">🔵 Cổ vũ [2]</button>
-    <button onclick="clearLivePersistence()" class="danger">🗑️ Xoá BXH Lưu</button>
-    <button onclick="simulateTikTok('follow')">➕ Follow (Thịt)</button>
-    <button onclick="simulateTikTok('share')">↗️ Share (+Rong)</button>
-    <button onclick="simulateTikTok('rose')">🌹 1xu · Cá Đàn</button>
-    <button onclick="simulateTikTok('tiktok')">🎵 1xu · Dọn Bể</button>
-    <button onclick="simulateTikTok('icecream')">🍦 1xu · Lọc Nước</button>
-    <button onclick="simulateTikTok('heartme')">🤍 1xu · Mưa Bọ</button>
-    <button onclick="simulateTikTok('finger')">🫰 5xu · Tầng Đáy</button>
-    <button onclick="simulateTikTok('panda')">🐼 5xu · Thay Nước/Nấm</button>
-    <button onclick="simulateTikTok('boxing')">🥊 10xu · Chiến Binh</button>
-    <button onclick="simulateTikTok('perfume')">🧴 20xu · Săn Mồi</button>
-    <button onclick="simulateTikTok('donut')">🍩 30xu · Thảm Họa</button>
-    <button onclick="simulateTikTok('bouquet')">💐 30xu · Đại Cứu Bể</button>
-    <button onclick="simulateTikTok('boss')">🎩 99xu · Boss Vàng</button>
-    <button onclick="simulateTikTok('world')" style="grid-column:1/-1">🕶️ 199xu · Đổi Map + Cặp Cá Hồi Vàng</button>
-  </div>
-  <div class="menu-title">🌟 Kích hoạt 24 Sự Kiện &amp; Boss Raid</div>
-  <div class="lhp-grid">
-    <button onclick="triggerEvent('boss_kraken')" style="border-color:#f43f5e;color:#fda4af">🐙 Boss Kraken</button>
-    <button onclick="triggerEvent('boss_angler')" style="border-color:#a3e635;color:#d9f99d">🏮 Boss Đèn Lồng</button>
-    <button onclick="triggerEvent('boss_shark')" style="border-color:#38bdf8;color:#bae6fd">🦈 Boss Cá Mập</button>
-    <button onclick="triggerEvent('boss_judge')" style="border-color:#c084fc;color:#e9d5ff">⚖️ Phán Quan</button>
-    <button onclick="triggerEvent('boss_naga')" style="border-color:#34d399;color:#a7f3d0">🐍 Thần Rắn Naga</button>
-    <button onclick="triggerEvent('boss_witch')" style="border-color:#a855f7;color:#d8b4fe">🧙 Phù Thủy</button>
-    <button onclick="triggerEvent('boss_dragon_rider')" style="border-color:#fb923c;color:#fed7aa">🔥 Kỵ Sĩ Rồng</button>
-    <button onclick="triggerEvent('mushroom_plague')" style="border-color:#84cc16;color:#d9f99d">🍄 Nấm Độc</button>
-    <button onclick="triggerEvent('treasure_mimic')" style="border-color:#fbbf24;color:#fde68a">📦 Rương Mimic</button>
-    <button onclick="triggerEvent('blood_moon')" style="border-color:#ef4444;color:#fca5a5">🩸 Trăng Máu PvP</button>
-    <button onclick="triggerEvent('lightning_storm')" style="border-color:#facc15;color:#fef08a">⚡ Bão Sét Rồng</button>
-    <button onclick="triggerEvent('deep_freeze')" style="border-color:#38bdf8;color:#bae6fd">❄️ Kỷ Băng Hà</button>
-    <button onclick="triggerEvent('volcano_eruption')" style="border-color:#fb923c;color:#fed7aa">🌋 Núi Lửa Rồng</button>
-    <button onclick="triggerEvent('whirlpool')" style="border-color:#22d3ee;color:#a5f3fc">🌀 Xoáy Nước</button>
-    <button onclick="triggerEvent('siren_song')" style="border-color:#2dd4bf;color:#99f6e4">🧜‍♀️ Hát Siren</button>
-    <button onclick="triggerEvent('golden_rush')" style="border-color:#fde047;color:#fef08a">🐉 Rồng Vàng x3</button>
-    <button onclick="triggerEvent('biolum_night')" style="border-color:#a855f7;color:#e9d5ff">✨ Đêm Phát Quang</button>
-    <button onclick="triggerEvent('whale_fall')" style="border-color:#34d399;color:#a7f3d0">🐋 Tiệc Cá Voi</button>
-    <button onclick="triggerEvent('submarine_tour')" style="border-color:#fbbf24;color:#fde047">🚢 Tàu Ngầm Du Lịch</button>
-    <button onclick="triggerEvent('diver_thief')" style="border-color:#f59e0b;color:#fde68a">🤿 Hải Cẩu Trộm Đồ</button>
-    <button onclick="triggerEvent('ink_octopus')" style="border-color:#a855f7;color:#e9d5ff">🐙 Lau Mực Bạch Tuộc</button>
-    <button onclick="triggerEvent('reef_crab')" style="border-color:#ef4444;color:#fecaca">🦀 Cua Phá San Hô</button>
-    <button onclick="triggerEvent('ocean_band')" style="border-color:#f472b6;color:#fbcfe8">🎵 Ban Nhạc Đại Dương</button>
-    <button onclick="triggerEvent('bottle_drift')" style="border-color:#38bdf8;color:#bae6fd">🍾 7 Chai Thủy Tinh</button>
-    <button onclick="stopActiveEvent()" class="danger">⏹️ Dừng Event</button>
-  </div>
-  <div class="lhp-note">
-    <b>Phím tắt Host (ẩn với người xem):</b> <code>L</code> Live · <code>H</code> Bảng Host · <code>D</code> Thanh Test Quà · <code>V</code> MC AI · <code>F</code> Fullscreen · <code>Esc</code> Thoát.<br>
-    <b>OBS / TikTok LIVE Studio:</b> Dùng <code>game.html?live=1</code> (sạch trơn không thanh dưới) hoặc <code>game.html?live=1&amp;clean=1</code> (chỉ bể cá + tên viewer để bạn tự chèn overlay TikTok riêng).
-  </div>
-</div>
-
 <dialog id="ecoPanel" class="eco-panel hf-dialog" aria-labelledby="ecoTitle"><header><h2><img class="hf-title-ico" src="ui/hf/crown.png" alt=""><span id="ecoTitle">Tài chính &amp; Nâng cấp Bể</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="ecoStats"></p><p id="ecoBiome" class="lw-biome"></p><div id="ecoUpgrades" class="eco-upgrades"></div><div id="ecoSoulAltar" class="eco-soul-altar"></div><p>Sinh tồn: Tiệm Mira bán 4 cá giống lẻ mỗi ngày (đổi lúc 00:00). Tự gây giống, lặn tàu ngầm hoặc giao dịch Chợ Cá Online để săn cặp hiếm — cá sinh tại bể (F1+) nhận buff HP bản địa &amp; kháng bệnh cao hơn.</p><p>Chi phí: cám 5 · thịt 12 · thay nước 25 · thuốc 35 · rong 65 · mưa bọ 20 · đổi map 100 · sục O₂ 8 xu/30s mô phỏng.</p><div class="eco-actions"><button class="hf-btn hf-btn-green" onclick="FishEconomy.openSell()">Bán cá trong bể</button><button class="hf-btn hf-btn-blue" onclick="FishEconomy.manualSave()">Lưu ngay</button><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.download()">Xuất bể JSON</button><button class="hf-btn" onclick="document.getElementById('ecoFile').click()">Nhập bể JSON</button><input id="ecoFile" type="file" accept=".json,application/json" hidden onchange="FishEconomy.upload(this.files[0])"></div><small>Đóng trang không làm cá già hoặc đói. Dữ liệu bể tự động đồng bộ lên Cloud.</small></dialog>
 <dialog id="abyssDex" aria-labelledby="dexTitle">
   <div class="dex-shell">
@@ -481,6 +365,7 @@
 <dialog id="terrainPanel" class="eco-panel hf-dialog reef-panel terrain-panel"><header><h2>🪨 Địa hình sống</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="terrainStats"></p><p>Đặt hang dưới đáy — có thể đặt đè lên bụi cỏ/tảo (tự dọn chỗ), tránh chồng lên hang/đá khác. Sức chứa tính theo kích thước cá. Hang bị Raid phá có thể sập, phải sửa mới trú được. Không xây trong sự kiện.</p><div id="terrainShop" class="reef-shop"></div><h3>Địa hình hiện tại</h3><div id="terrainList" class="reef-inventory"></div></dialog>
 <dialog id="onlineAuthModal" class="eco-panel hf-dialog hf-auth-dialog" aria-labelledby="onlineAuthTitle" oncancel="event.preventDefault()"><header><h2 id="onlineAuthTitle">🌐 HappyFish Abyss Online</h2></header><form class="online-auth-body" onsubmit="HappyOnline.submitAuth(event)"><div class="online-auth-tabs"><button id="onlineTabLogin" type="button" class="online-auth-tab active" onclick="HappyOnline.setAuthMode('login')">Đăng nhập</button><button id="onlineTabRegister" type="button" class="online-auth-tab" onclick="HappyOnline.setAuthMode('register')">Đăng ký mới</button></div><div id="onlineNameWrap" class="online-field" hidden><label for="onlineDisplayName">Tên hiển thị (hiện trên Chợ Cá)</label><input id="onlineDisplayName" type="text" maxlength="32" autocomplete="nickname" placeholder="VD: Thuyền Trưởng A"></div><div class="online-field"><label for="onlineEmail">Email</label><input id="onlineEmail" type="email" autocomplete="email" placeholder="ban@example.com" required></div><div class="online-field"><label for="onlinePassword">Mật khẩu (tối thiểu 6 ký tự)</label><input id="onlinePassword" type="password" minlength="6" autocomplete="current-password" placeholder="••••••" required></div><div id="onlineAuthMsg" class="online-msg" hidden></div><button id="onlineAuthSubmit" type="submit" class="hf-btn hf-btn-green">🔑 Đăng nhập &amp; Tải bể</button><div class="online-auth-foot">☁️ Tự động lưu bể cá JSON lên Cloud &amp; mở khóa <b>Chợ Cá Online</b> (mua bán cá với người chơi khác, treo tối đa 3 ngày ngoài đời).</div></form></dialog>
 <dialog id="onlineMarketModal" class="eco-panel hf-dialog hf-market-dialog" aria-labelledby="onlineMarketTitle"><header><h2 id="onlineMarketTitle">🌐 Chợ Cá Online &amp; Cloud Save</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="onlineMarketHeader" class="online-bar"></div><div id="onlineMarketBody"></div></dialog>
+<dialog id="friendTankModal" class="eco-panel hf-dialog hf-market-dialog" aria-labelledby="friendTankTitle" oncancel="HappyOnline.closeFriendTank()"><header><h2 id="friendTankTitle">👁️ Bể Cá Mini Của Bạn Bè</h2><button class="hf-close" onclick="HappyOnline.closeFriendTank()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="fest-stage-wrap"><div id="friendTankMeta" class="online-bar" style="width:100%;margin-bottom:8px"></div><canvas id="friendTankCanvas" width="740" height="340" style="width:100%;border-radius:12px;border:2px solid #7dd3fc"></canvas><div id="friendTankRoster" style="width:100%;margin-top:8px"></div></div></dialog>
 <link rel="stylesheet" href="online.css?v=20261209z31">
 <link rel="stylesheet" href="terrain_living.css?v=20261209z5">
 <link rel="stylesheet" href="reef.css?v=20261209z5">
@@ -505,7 +390,6 @@
 <script src="events_fun.js?v=20261209z5"></script>
 <script src="arena.js?v=20261209z15"></script>
 <script src="audio.js?v=20261209z5"></script>
-<script src="live.js?v=20261209z5"></script>
 <script src="abyssdex_data.js?v=20261209z34"></script>
 <script src="abyssdex.js?v=20261209z5"></script>
 <script src="economy.js?v=20261209z32"></script>
@@ -520,11 +404,11 @@
 <script src="surface.js?v=20261209z5"></script>
 <script src="eco_crew.js?v=20261209z24"></script>
 <script src="ecosystem.js?v=livingseasons1"></script>
-<script src="civilization.js?v=20261209z16"></script>
+<script src="civilization.js?v=20261209z36"></script>
 <script src="npc_tanks.js?v=20261209z17"></script>
 <script src="festival_stage.js?v=20261209z26"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="online.js?v=20261209z32"></script>
+<script src="online.js?v=20261209z36"></script>
 
 </body>
 </html>

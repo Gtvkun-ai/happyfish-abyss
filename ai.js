@@ -596,7 +596,7 @@
 
       // Hunger & Starvation (ambushers waiting motionless burn half as much energy!)
       const ambushSave = (oldIntent === 'ambush'||oldIntent==='shell'||oldIntent==='snooze') && Math.hypot(f.vx, f.vy) < 28 ? 0.45 : 1;
-      const hungerDrain = (f.p.group === 'predator' ? 0.65 : f.p.group === 'support' ? 0.35 : 0.48) * (f.isFrenzy ? 1.4 : 1) * metabolism(f, env.temp) * ambushSave;
+      const hungerDrain = (f.p.group === 'predator' ? 0.38 : f.p.group === 'support' ? 0.22 : 0.28) * (f.isFrenzy ? 1.35 : 1) * metabolism(f, env.temp) * ambushSave;
       f.hunger = Math.max(0, f.hunger - hungerDrain * dt * (window.Ecosystem?.cost(f)??1) * (window.LivingWorld?.active() && ((world.bgId==='601120'&&hasTrait(f,'currentShield'))||(world.bgId==='601001'&&f.p.group==='bottom')) ? .82 : 1));
       if (f.hunger <= 0) {
         f.hp -= 5.2 * dt;

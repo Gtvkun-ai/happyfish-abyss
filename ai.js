@@ -771,7 +771,7 @@
         && (hasTrait(f,'plantStealth') || f.p.group==='prey' || f.p.group==='support' || oldIntent==='rest' || oldIntent==='ambush' || oldIntent==='shelter' || oldIntent==='hide');
       f.hiddenInCave = window.LivingTerrain?LivingTerrain.hidden(f):world.caves.some(c=>dist(f.x,f.y,c.x,c.y)<c.r*(oldIntent==='shelter'?.92:.82) && fishRadius(f)<=caveCap(c)) && ['hide','rest','wander','ambush','cool','shelter'].includes(oldIntent);
       f.inBaitBall = false;
-      let sight = hasTrait(f,'blindSonar') ? (isNight?340:115) : 265;
+      let sight = hasTrait(f,'blindSonar') ? (isNight?340:115) : (f.p.group==='predator'?340:265);
       if(isNight && !hasTrait(f,'blindSonar') && !hasTrait(f,'nocturnal')) sight*=.56;
       if(env.nh3>45 && !hasTrait(f,'blindSonar')) sight*=.68;
       if(!hasTrait(f,'blindSonar')) sight*=.52+.48*env.light;
@@ -787,7 +787,7 @@
       const combatPower = o => o.hp * (0.6 + fishSize(o) / 140) * (o.p.group === 'predator' ? 1.25 : (o.p.group === 'fighter' ? 1.12 : 0.78));
       const outmatched = o => combatPower(o) > combatPower(f) * (isFierce ? 1.55 : 1.18);
       const threatDistBase = hasTrait(f,'alarmLeader') ? 200 : 155;
-      const chasingMe = o => o.huntTarget === f.uid && ['dash','stalk','grudge','hunt','bodyguard','mob'].includes(o.intent) && dTo(o) < Math.min(sight * 1.15, 310);
+      const chasingMe = o => o.huntTarget === f.uid && ['dash','stalk','grudge','hunt','bodyguard','mob'].includes(o.intent) && (o.intent==='dash' || o.dashLeft>0 || dTo(o)<185) && dTo(o) < Math.min(sight * 1.15, 310);
       const threatList=others.filter(o=>(hunter(o) && fishSize(o)>size*1.12 && dTo(o)<Math.min(sight,(o.intent==='dash'||o.dashLeft>0)?220:threatDistBase) && canSee(f,o))
         || (chasingMe(o) && (losingBadly || outmatched(o) || f.p.group==='prey' || f.p.group==='support' || f.nipRetreat>0)));
       const alarm=f.memory.alarm && others.find(o=>o.uid===f.memory.alarm.uid && dTo(o)<310 && (chasingMe(o) || canSee(f,o)) && (losingBadly || outmatched(o) || fishSize(o)>size*1.08 || f.p.group==='prey' || f.p.group==='support'));
@@ -841,8 +841,8 @@
         const cleaner=closest(spots,p=>sampleEnv(p.x,p.y).nh3*18+dist(f.x,f.y,p.x,p.y)*.3);
         if(cleaner&&sampleEnv(cleaner.x,cleaner.y).nh3<env.nh3-5)offer('o2',108,cleaner);
       }
-      if(f.wounded){const rf=getRefuge(); if(rf) offer('rest',hungry?88:145,rf);}
-      if(f.exhausted){const rf=getRefuge(); offer('rest',hungry?82:112,rf);}
+      if(f.wounded){const rf=getRefuge(); if(rf) offer('rest',hungry?72:145,rf);}
+      if(f.exhausted){const rf=getRefuge(); if(rf) offer('rest',(hungry||f.huntTarget)?68:112,rf);}
       if(hasTrait(f,'blindSonar') && !isNight) offer('hide',hungry?85:150,shelter(f,floorY,true));
       // 1. Collective Disaster Shelter: weak/bottom/support/wounded fish huddle inside caves & kelp during deadly storms & Bosses!
       const evAct = world.eventState?.active;
@@ -987,9 +987,10 @@
       const wantsHunt = !sirenPeace && !truceActive && (!losingBadly || bloodMoon || (isFierce && f.hunger < 14)) && (bloodMoon || ambushReady || (aggr > -38 && f.hunger < huntThreshold) || f.isFrenzy || (aggr >= 25 && f.hunger < 82) || annoyedPred || (hungry && f.p.diet !== 'herbivore' && f.p.diet !== 'detritivore' && f.p.diet !== 'scavenger'));
       const ambushPlayRange = clamp(155 + aggrPct * 0.85, 120, 205);
       const ambushDetectRange = activeAmbush ? (f.ambushLethal ? Math.max(sight, 420) : ambushPlayRange + 25) : (ambushHungry ? Math.min(Math.max(sight, 220), 265) : ambushPlayRange);
+      const heldSight = Math.max(sight * 1.35, 380);
       const huntable=o=>o.id!==f.id &&
         !(f.giveUpUid === o.uid && world.timeSec < (f.giveUpUntil || 0)) &&
-        dTo(o)<((activeAmbush && f.huntTarget===o.uid) ? ambushDetectRange : ambushReady ? ambushDetectRange : (isFedSnap ? snapRange : sight)) &&
+        dTo(o)<((activeAmbush && f.huntTarget===o.uid) ? ambushDetectRange : ambushReady ? ambushDetectRange : (f.huntTarget===o.uid && !isFedSnap) ? heldSight : (isFedSnap ? snapRange : sight)) &&
         fishSize(o)<size*(bloodMoon?1.45:hungry?1.55:ambushReady?(aggrPct>=20?1.30:1.18):f.isFrenzy?1.15:aggr>=25?1.08:.90) &&
         (!hasTrait(o,'doctorFish') || hungry) &&
         (!hasTrait(f,'surfaceDash') || hungry || bloodMoon || o.y<WATER_TOP+300) &&
@@ -1170,14 +1171,14 @@
             f.intent = 'baitball';
           } else if(refuge && len>45 && dTo(refuge)<240 && dist(refuge.x,refuge.y,target.x,target.y)>len+20){f.tx=refuge.x;f.ty=refuge.y;arrive=true;}
         }else if(refuge && len>45 && (f.p.group==='prey'||hasTrait(f,'plantStealth')) && dTo(refuge)<240 && dist(refuge.x,refuge.y,target.x,target.y)>len+20){f.tx=refuge.x;f.ty=refuge.y;arrive=true;}
-        if ((len < 220 || target.dashLeft > 0 || target.intent === 'dash' || losingBadly) && !f.exhausted && f.stamina >= 28 && f.burstTimer <= 0 && f.burstCd <= 0) {
-          f.burstTimer = 1.15; f.burstCd = 2.6; soundEffect('dash', f.x, f.y, size / 100);
+        if ((len < 195 || target.dashLeft > 0 || target.intent === 'dash' || losingBadly) && !f.exhausted && f.stamina >= 28 && f.burstTimer <= 0 && f.burstCd <= 0) {
+          f.burstTimer = 1.05; f.burstCd = 3.2; soundEffect('dash', f.x, f.y, size / 100);
         }
         const fleeBurst = f.burstTimer > 0 && f.stamina > 8;
-        spd *= (hasTrait(f,'agileDodge')?1.65:1.38) * (fleeBurst ? 1.45 : 1);
+        spd *= (hasTrait(f,'agileDodge')?1.54:1.30) * (fleeBurst ? 1.36 : 1);
         staminaRate = fleeBurst ? -36 : -12;
       }else if(attacking && target){
-        const d=dTo(target), strike=(size+fishSize(target))*.24+(hasTrait(f,'suctionStrike')?24:8);
+        const d=dTo(target), strike=(size+fishSize(target))*.28+(hasTrait(f,'suctionStrike')?24:12);
         if(mode==='duel'){ f.stamina = Math.max(f.stamina, 55); f.exhausted = false; }
         if(f.huntTarget!==target.uid){f.huntTarget=target.uid;f.dashLeft=0;f.chaseSec=0;}
         if(mode==='hunt' && inAmbushCover && (f.ambushStrikeUntil||0)<=world.timeSec){
@@ -1207,18 +1208,18 @@
         const preyBrokeAway = isAmbushPlay && (f.chaseSec > playChaseMax || d > playAbandonDist || (f.ambushBitOnce && d > strike * 1.75));
         if (mode === 'hunt' && (
           preyBrokeAway ||
-          (!isAmbushPlay && f.chaseSec > (isAmbushKill ? 10.5 : 5.2) && d > strike * 1.35 && (f.stamina < (isAmbushKill ? 10 : 30) || (!hungry && !isFierce && !isAmbushKill)))
+          (!isAmbushPlay && f.chaseSec > (isAmbushKill ? 10.5 : (hungry || isFierce ? 6.8 : 4.8)) && d > strike * 1.45 && (f.stamina < (isAmbushKill ? 10 : 26) || (!hungry && !isFierce && !isAmbushKill)))
         )) {
           if (isAmbushPlay) { f.ambushCd = world.timeSec + clamp(13 - aggrPct * 0.1, 7, 18); }
           else { f.giveUpUid = target.uid; f.giveUpUntil = world.timeSec + 6.5; }
           f.huntTarget = null; f.dashLeft = 0; f.chaseSec = 0; f.ambushStrikeUntil = 0; f.ambushLethal = false; f.ambushBitOnce = false;
         }
         f.dashLeft=Math.max(0,f.dashLeft-dt);
-        const dashRange=mode==='duel'?240:isAmbushKill?225:(hasTrait(f,'suctionStrike')?160:136);
-        if(!f.dashLeft && d<dashRange && f.stamina>=(isAmbushKill?18:32) && f.biteCd<=.25 && mode!=='nip' && !isAmbushPlay && (!isFedSnap || isAmbushKill) && canStrike(f, target)){ f.dashLeft=isAmbushKill?1.0:.74;soundEffect('dash',f.x,f.y,size/100);}
+        const dashRange=mode==='duel'?260:(isAmbushKill||hungry)?260:(hasTrait(f,'suctionStrike')?235:210);
+        if(!f.dashLeft && d<dashRange && f.stamina>=(isAmbushKill?18:24) && f.biteCd<=.45 && mode!=='nip' && !isAmbushPlay && (!isFedSnap || isAmbushKill) && canStrike(f, target)){ f.dashLeft=(isAmbushKill||hungry)?1.10:.88;soundEffect('dash',f.x,f.y,size/100);}
         const dashing=f.dashLeft>0 && f.stamina>10;
         f.intent=(mode==='grudge'||mode==='mob'||mode==='bodyguard'||mode==='duel')?mode:mode==='nip'?'nip':dashing?'dash':'stalk';
-        const lead=dashing?clamp(d/(spd*2.25),.05,.45):0;
+        const lead=dashing?clamp(d/(spd*2.25),.05,.45):clamp(d/(spd*1.4),.04,.26);
         if(mode==='duel' && f.biteCd > 0.35){
           // Circle dramatically for a split second after biting before lunging back in!
           const aDuel = Math.atan2(f.y - target.y, f.x - target.x) + (f.uid % 2 ? 0.85 : -0.85);
@@ -1228,13 +1229,15 @@
           f.tx=target.x+target.vx*lead;f.ty=target.y+target.vy*lead;
         }
         const ambushBurst = isAmbushKill ? 1.24 : isAmbushPlay ? clamp(1.06 + aggrPct * 0.003, 0.96, 1.20) : (oldIntent === 'ambush' ? 1.15 : 1);
-        spd*=(dashing?(hasTrait(f,'surfaceDash')?2.45:isAmbushKill?2.20:isAmbushPlay?1.78:2.05):mode==='duel'?1.42:mode==='nip'?1.3:(isFedSnap && !isAmbushKill?1.05:.92))*ambushBurst;
-        staminaRate=mode==='duel'?12:(dashing?-43:mode==='nip'?-7:7);
+        const stalkSpd = (hungry || isFierce) ? 1.28 : (isFedSnap && !isAmbushKill ? 1.05 : 1.18);
+        spd*=(dashing?(hasTrait(f,'surfaceDash')?2.45:isAmbushKill?2.24:isAmbushPlay?1.78:2.12):mode==='duel'?1.42:mode==='nip'?1.3:stalkSpd)*ambushBurst;
+        staminaRate=mode==='duel'?12:(dashing?-22:mode==='nip'?-5:8);
         const hitDist = mode==='duel' ? strike * 1.32 : strike;
-        if(d<hitDist && canStrike(f,target) && f.biteCd<=0 && (dashing || mode==='duel' || mode==='nip' || isFedSnap || isAmbushPlay || d<strike*.75)){
+        if(d<hitDist && canStrike(f,target) && f.biteCd<=0 && (dashing || mode==='duel' || mode==='nip' || isFedSnap || isAmbushPlay || d<strike*.90)){
+          if(Math.abs(target.x-f.x)>4) playTurn(f, target.x>=f.x?1:-1);
           const nip=mode==='nip'||(hasTrait(f,'finNip') && fishSize(target)>size*1.12 && mode!=='grudge' && mode!=='mob' && mode!=='duel');
           const fedCalmWarn=!isAmbushPlay && isFedSnap && !isAmbushKill && mode==='hunt' && aggrPct<22;
-          f.biteCd=mode==='duel'?0.85:(nip?2.8:fedCalmWarn?2.2:isAmbushKill?0.85:clamp(1.15 - aggrPct * 0.006, 0.82, 1.45)); f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?5:14));
+          f.biteCd=mode==='duel'?0.85:(nip?2.8:fedCalmWarn?2.2:isAmbushKill?0.85:clamp(1.15 - aggrPct * 0.006, 0.82, 1.45)); f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?4:6));
           if(isFedSnap && !isAmbushKill && !isAmbushPlay) f.annoyCd = aggrPct >= 22 ? (7 + Math.random() * 4) : (aggrPct >= 5 ? (18 + Math.random() * 7) : (34 + Math.random() * 16));
           if(hasTrait(f,'territorial') && world.caves[f.homeCaveIdx]?.ownerUid===f.uid && f.hunger>=70 && aggrPct<20) f.caveWarnCd = world.timeSec + 5.5;
           playEat(f);
@@ -1285,7 +1288,10 @@
               addPopup(target.x,target.y-26,'🐡 Phồng Gai!','#fde047');
             }
             if(dead){f.ambushStrikeUntil=0;f.ambushLethal=false;f.ambushBitOnce=false;f.huntTarget=null;f.ambushCd=world.timeSec+5.5;f.hunger=Math.min(100,f.hunger+(nip?5:44));growFish(f,.06);f.hp=Math.min(f.maxHp,f.hp+Math.min(hasTrait(f,'abyssalGulper')?42:28,f.maxHp*(hasTrait(f,'abyssalGulper')?0.26:0.18)));killFish(target,'bị ăn thịt',f);}
-            else f.hunger=Math.min(100,f.hunger+(nip?2:5));
+            else{
+              f.hunger=Math.min(100,f.hunger+(nip?2:5));
+              if(!nip){ const rx=(target.x-f.x)/(d||1), ry=(target.y-f.y)/(d||1); target.vx+=rx*85; target.vy+=ry*45; f.vx-=rx*38; f.vy-=ry*20; }
+            }
           }
         }
       }else if(mode==='graze' && target){
@@ -1439,7 +1445,7 @@
       let tvx=dx/d*spd*slow,tvy=dy/d*spd*(climbingOver?1.0:0.75)*slow;
       if (!attacking) { f.huntTarget = null; f.chaseSec = 0; }
       const school=hasTrait(f,'schooling') && ['wander','roam','home','buddy','forage','rally','learnFood'].includes(mode);
-      const boids=boidForce(f,school,snapshot,!!(f.split && f.split.until>world.timeSec), duelOpp ? duelOpp.uid : null);
+      const boids=boidForce(f,school,snapshot,!!(f.split && f.split.until>world.timeSec), duelOpp ? duelOpp.uid : (attacking && target ? target.uid : null));
       const weight=f.inBaitBall?.22:attacking?.12:(mode==='feed'||mode==='corpse'||mode==='steal')?.16:mode==='raid'?.20:mode==='flee'?.65:(mode==='shelter'||mode==='hide'||mode==='rest'||mode==='ambush')?.15:(mode==='snooze'||mode==='home')?.25:mode==='forage'?.55:1;
       tvx+=boids.x*weight;
       tvy+=isCrawler(f) ? (climbingOver ? 0 : Math.max(0, boids.y * 0.15)) : boids.y*weight;

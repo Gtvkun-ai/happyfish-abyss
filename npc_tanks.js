@@ -144,21 +144,27 @@
     if (!view) return;
     const id = view.spec.npc.id;
     if (hasHelpedToday(id)) return;
+    const cost = 35;
+    if (window.FishEconomy?.active?.() && !FishEconomy.spend(cost, `Mua cám tặng bể ${view.spec.npc.name}`)) {
+      return;
+    }
     const s = window.Civilization?.state?.();
     if (s) {
       s.claimed[visitKey(id)] = true;
-      s.rep[id] = Math.min(100, (s.rep[id] || 0) + 3);
+      s.rep[id] = Math.min(100, (s.rep[id] || 0) + 4);
     }
-    const gift = 25 + view.spec.tier * 12;
-    if (window.FishEconomy?.active?.()) {
-      FishEconomy.credit(gift, `Phụ cho ăn bể ${view.spec.npc.name}`);
-      FishEconomy.save?.();
+    // 35% chance NPC gifts a small treasure back in appreciation (instead of free cash printing!)
+    let bonusTxt = '';
+    if (window.FishEconomy?.active?.() && Math.random() < 0.35) {
+      FishEconomy.addTreasure?.('shell', 1);
+      bonusTxt = ' · 🐚 Tặng 1 Vỏ Ốc Ngọc!';
     }
+    if (window.FishEconomy?.active?.()) FishEconomy.save?.();
     // Drop visual pellets into NPC tank so fish swim up playfully!
     for (let i = 0; i < 10; i++) {
       view.pellets.push({ x: 140 + Math.random() * (W - 280), y: 24 + Math.random() * 24, vy: 42 + Math.random() * 24 });
     }
-    view.pops.push({ x: W * 0.5, y: 90, text: `🍽️ +3 Danh tiếng · ${view.spec.npc.name} tặng +${gift} xu!`, life: 1.8 });
+    view.pops.push({ x: W * 0.5, y: 90, text: `🍽️ -${cost} xu · +4 Danh tiếng${bonusTxt}`, life: 1.9 });
     if (typeof soundEffect === 'function') soundEffect('coin');
     renderModalUI();
     window.Civilization?.render?.(true);
@@ -220,8 +226,9 @@
         </div>`;
     }
     if (feedBtn) {
-      feedBtn.disabled = helped;
-      feedBtn.textContent = helped ? '✅ Đã chăm bể hôm nay' : '🍽️ Phụ cho ăn (+3 Danh tiếng & Quà)';
+      const cash = window.FishEconomy?.active?.() ? (FishEconomy.account?.().cash || 0) : Infinity;
+      feedBtn.disabled = helped || cash < 35;
+      feedBtn.textContent = helped ? '✅ Đã tặng cám hôm nay' : '🍽️ Tặng cám cho ăn · 35 xu (+4 Danh tiếng)';
     }
     if (duelBtn) {
       duelBtn.disabled = !!window.isRaidEvent?.() || !!inv;

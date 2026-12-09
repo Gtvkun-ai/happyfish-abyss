@@ -29,6 +29,7 @@
   const el = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const fmtXu = n => (window.FishEconomy?.fmt ? FishEconomy.fmt(n) : Math.round(n || 0).toLocaleString('vi-VN') + ' xu');
+  const getWorld = () => (typeof world !== 'undefined' ? world : window.world);
 
   function isEnabled() {
     return !!(typeof window !== 'undefined' && window.FishEconomy?.active?.() && window.supabase?.createClient);
@@ -88,7 +89,7 @@
   function openAuthGate() {
     const dlg = el('onlineAuthModal');
     if (!dlg) return;
-    if (typeof window.setSpeed === 'function' && window.world?.speed > 0) {
+    if (typeof window.setSpeed === 'function' && (getWorld()?.speed || 0) > 0) {
       pausedByGate = true;
       window.setSpeed(0);
     }
@@ -199,8 +200,8 @@
         save_json: saveObj,
         version: nextVersion,
         coins: Math.max(0, Math.round(Number(acc.cash) || 0)),
-        day: Math.max(1, Math.round(Number(window.world?.dayCount) || 1)),
-        fish_count: Array.isArray(window.world?.fishes) ? window.world.fishes.length : 0,
+        day: Math.max(1, Math.round(Number(saveObj?.tank?.dayCount ?? getWorld()?.dayCount) || 1)),
+        fish_count: Array.isArray(saveObj?.tank?.fishes) ? saveObj.tank.fishes.length : (Array.isArray(getWorld()?.fishes) ? getWorld().fishes.length : 0),
         updated_at: nowIso,
       }, { onConflict: 'user_id' });
 
@@ -513,8 +514,9 @@
   }
 
   function renderSellTab() {
-    const eligible = (window.world?.fishes || []).filter(f => !f.isBoss && !f.isKeeper && !f.favorite && f.hp > 0);
-    const inRaid = !!(window.world?.eventState?.active && window.isRaidEvent?.());
+    const w = getWorld();
+    const eligible = (w?.fishes || []).filter(f => !f.isBoss && !f.isKeeper && !f.favorite && f.hp > 0);
+    const inRaid = !!(w?.eventState?.active && window.isRaidEvent?.());
 
     const tankSection = inRaid
       ? '<div class="online-empty">⚔️ Đang có Raid Boss — không thể ký gửi cá lên chợ lúc này!</div>'

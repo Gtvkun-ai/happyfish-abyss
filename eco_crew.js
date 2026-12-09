@@ -329,7 +329,7 @@
     for (const w of world.wastes) {
       if (w.y >= floorY - 2) {
         settledCount++;
-        if (w.age >= 25) rottingCount++;
+        if (w.age >= 25/(window.LivingSeasons?.factors().rot??1)) rottingCount++;
       }
     }
     const overload = settledCount >= 22 ? 2.35 : (settledCount >= 14 ? 1.55 : 1.0);
@@ -340,8 +340,9 @@
         w.y = Math.min(floorY, w.y + w.vy * dt);
         w.x = clamp(w.x + Math.sin(w.age * 2.1 + i) * 6 * dt, 36, world.w - 36);
       } else {
-        w.rotting = w.age >= 25;
-        if (w.age > 140) {
+        const rot=window.LivingSeasons?.factors().rot??1;
+        w.rotting = w.age >= 25/rot;
+        if (w.age > 140/rot) {
           // Burst of toxic decay gas when left uncleaned until full decomposition!
           world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 1.8 : 1.1));
           world.o2 = Math.max(8, world.o2 - (w.kind === 'large' ? 1.2 : 0.7));
@@ -350,8 +351,8 @@
           continue;
         }
         if (w.rotting) {
-          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.036 : 0.020) * overload * dt);
-          world.o2 = Math.max(8, world.o2 - (w.kind === 'large' ? 0.028 : 0.016) * overload * dt);
+          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.036 : 0.020) * overload * dt * rot);
+          world.o2 = Math.max(8, world.o2 - (w.kind === 'large' ? 0.028 : 0.016) * overload * dt * rot);
           if (Math.random() < 0.018 * dt * 60) {
             fxPuffs.push({ x: w.x + (Math.random() - 0.5) * 8, y: w.y - 4, col: 'rgba(132, 204, 22, 0.85)', r: 3.2, life: 0.75, max: 0.75 });
           }

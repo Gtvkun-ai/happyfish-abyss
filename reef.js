@@ -36,11 +36,11 @@
  function focusIndex(i){if(!Number.isInteger(i)||!displayed[i])return;document.getElementById('reefPanel')?.close?.();focusPatch(displayed[i]);}
  function removeDead(){let n=0;for(let i=list().length-1;i>=0;i--)if(list()[i].hp<=0){const k=list()[i];list().splice(i,1);n++;world.nh3=Math.min(100,world.nh3+(isPlant(k)?.35:.65));addLog('🥀 '+def(k).name+' đã mất · cần trồng lại.','env');}return n;}
  function bite(k,n){if(!isPlant(k)||!list().includes(k)||k.hp<=0)return 0;const amt=Math.min(n,k.hp);k.hp-=amt;if(k.hp<=0)removeDead();return amt;}
- function tick(dt){const sky=window.Tides?.weather()||{light:1,flow:1};const day=world.dayFloat>=.25&&world.dayFloat<19/24;const event=world.eventState?.active;
-  for(const k of list()){normalize(k);if(k.hp<=0)continue;const d=def(k),plant=isPlant(k);const bad=Math.max(0,world.nh3-(plant?58:d.kind==='anemone'?38:43))*.021+Math.max(0,30-world.o2)*.025+Math.max(0,Math.abs(world.temp-23)-6)*.10;
+ function tick(dt){const sky=window.Tides?.weather()||{light:1,flow:1};const day=world.dayFloat>=.25&&world.dayFloat<19/24;const event=world.eventState?.active;const season=window.LivingSeasons?.factors()||{grow:1,light:1,flow:1};
+  for(const k of list()){normalize(k);if(k.hp<=0)continue;const d=def(k),plant=isPlant(k);const env=window.LivingSeasons?.active()?sampleEnv(k.x,k.y-k.height*.5):{nh3:world.nh3,o2:world.o2,temp:world.temp,light:1};const bad=Math.max(0,env.nh3-(plant?58:d.kind==='anemone'?38:43))*.021+Math.max(0,30-env.o2)*.025+Math.max(0,Math.abs(env.temp-23)-6)*.10;
    const storm=sky.flow>=1.7?(k.reefType==='hard'?.10:k.reefType==='kelp'||k.reefType==='fan'?.70:.30):0;
    const hazard=event==='volcano_eruption'?(plant?1.1:.65):event==='deep_freeze'?.40:event==='boss_dragon_rider'?.50:event==='mushroom_plague'?.24:event==='boss_naga'?.35:0;
-   const grow=d.grow*(plant?(day?sky.light:0.10):.8)*(world.nh3<48&&world.o2>40?1:.30)*(plant&&world.bgId==='201014'?1.3:1);
+   const grow=d.grow*season.grow*(plant?(day?sky.light*season.light*(window.LivingSeasons?.active()?clamp(env.light+.35,.65,1.2):1):0.10):.8)*(env.nh3<48&&env.o2>40?1:.30)*(plant&&world.bgId==='201014'?1.3:1);
    k.hp=clamp(k.hp+(grow-bad-storm-hazard)*dt,0,100);if(k.hp>=75)k.reefMature=true;
   }removeDead();
  }

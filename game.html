@@ -168,6 +168,7 @@
 <link rel="stylesheet" href="aquarium-ui.css?v=20261209z5">
 <link rel="stylesheet" href="abyssdex.css?v=20261209z5">
 <link rel="stylesheet" href="ecosystem.css?v=20261209z5">
+<link rel="stylesheet" href="seasons.css?v=1">
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
@@ -183,7 +184,7 @@
     <div class="brand">
       <img class="brand-crest" src="ui/marine-crest.svg" alt="">
       <div class="brand-copy"><span>HappyFish <em>Abyss</em></span>
-      <small id="clockLabel">Ngày 1 · 08:00 ☀️</small></div>
+      <small id="clockLabel">Ngày 1 · 08:00 ☀️</small><small id="seasonLabel" title="Chu kỳ sinh thái">🌸 Xuân · 1/4</small></div>
     </div>
     <div class="meters">
       <div class="meter" title="Oxy hòa tan trong nước. Giảm khi đông cá/nước nóng; tăng nhờ rong ban ngày & máy sục.">
@@ -466,6 +467,7 @@
 </dialog>
 <dialog id="civilizationPanel" class="eco-panel hf-dialog civ-panel" aria-labelledby="civTitle"><header><h2 id="civTitle">🌊 Tides of Civilization</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="civilizationBody"></div></dialog>
 <dialog id="festivalStageModal" class="eco-panel hf-dialog" aria-labelledby="festStageTitle" oncancel="FestivalStage.close()"><header><h2 id="festStageTitle">🎪 Sân Khấu Lễ Hội Đại Dương</h2><button class="hf-close" onclick="FestivalStage.close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="fest-stage-wrap"><div id="festStagePhase" class="fest-phase-bar">🎪 Đang khai mạc Lễ Hội...</div><canvas id="festivalCanvas" width="760" height="415" onclick="FestivalStage.hitRhythm()"></canvas><p id="festStageStatus" class="fest-status"></p><div id="festMoveRow" class="fest-actions"><button type="button" class="hf-btn hf-btn-blue" onclick="FestivalStage.chooseMove('pose')">✨ Tạo Dáng (Sắc màu)</button><button type="button" class="hf-btn hf-btn-yellow" onclick="FestivalStage.chooseMove('dash')">⚡ Bứt Tốc (Tốc độ)</button><button type="button" class="hf-btn hf-btn-red" onclick="FestivalStage.chooseMove('aura')">🔥 Áp Đảo (Dọa NPC)</button></div><div class="fest-actions"><button id="festRhythmBtn" type="button" class="hf-btn hf-btn-green" hidden onclick="FestivalStage.hitRhythm()">🎵 BẤM ĐÚNG NHỊP! (Space)</button><button id="festSkipBtn" type="button" class="hf-btn hf-btn-sm" onclick="FestivalStage.skip()">⏩ Tua nhanh</button><button id="festCloseBtn" type="button" class="hf-btn hf-btn-green" hidden onclick="FestivalStage.close()">🎉 Nhận giải &amp; Đóng</button></div></div></dialog>
+<dialog id="npcTankModal" class="eco-panel hf-dialog" aria-labelledby="npcTankTitle" oncancel="NpcTanks.close()"><header><h2 id="npcTankTitle">👁️ Ghé Thăm Bể NPC</h2><button class="hf-close" onclick="NpcTanks.close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="fest-stage-wrap"><div id="npcTankMeta" class="civ-card" style="width:100%;margin-bottom:8px;text-align:left"></div><canvas id="npcTankCanvas" width="740" height="370" style="width:100%;border-radius:12px;border:2px solid #bae6fd"></canvas><div class="fest-actions" style="margin-top:8px"><button id="npcTankFeedBtn" type="button" class="hf-btn hf-btn-green" onclick="NpcTanks.feedNpcTank()">🍽️ Phụ cho ăn (+3 Danh tiếng &amp; Quà)</button><button id="npcTankDuelBtn" type="button" class="hf-btn hf-btn-red" onclick="NpcTanks.challengeNpcChampion()">⚔️ Thách đấu Võ sĩ số 1</button><button type="button" class="hf-btn hf-btn-sm" onclick="NpcTanks.close()">Đóng</button></div></div></dialog>
 <dialog id="hfConfirmModal" class="eco-panel hf-dialog hf-confirm-dialog" aria-labelledby="hfConfirmTitle"><header><h2 id="hfConfirmTitle">🔔 Xác nhận</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="hfConfirmBody" class="hf-cfm-body"></div><div class="hf-cfm-actions"><button id="hfConfirmCancel" type="button" class="hf-btn">Hủy</button><button id="hfConfirmOk" type="button" class="hf-btn hf-btn-green">Xác nhận</button></div></dialog>
 <dialog id="ecoSellModal" class="eco-panel hf-dialog hf-sell-dialog" aria-labelledby="ecoSellTitle"><header><h2><img class="hf-title-ico" src="ui/hf/coins5.png" alt=""><span id="ecoSellTitle">Chợ Bán Cá · Đổi Xu</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="ecoSellBody"></div></dialog>
 <dialog id="gemMarketModal" class="eco-panel hf-dialog hf-sell-dialog" aria-labelledby="gemMarketTitle"><header><h2><img class="hf-title-ico" src="ui/hf/gem_rare.png" alt=""><span id="gemMarketTitle">Kho Báu Vật &amp; Sàn Giao Dịch Ngọc</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="gemMarketBody"></div></dialog>
@@ -488,17 +490,17 @@
 <script src="fishes_bundle.js?v=20261209z5"></script>
 <script src="event_bundle.js?v=20261209z5"></script>
 <script src="food_bundle.js?v=20261209z5"></script>
-<script src="main.js?v=20261209z11"></script>
-<script src="maps.js?v=20261209z5"></script>
-<script src="ai.js?v=20261209z12"></script>
+<script src="main.js?v=livingseasons1"></script>
+<script src="maps.js?v=livingseasons1"></script>
+<script src="ai.js?v=livingseasons1"></script>
 <script src="behavior.js?v=20261209z5"></script>
-<script src="species_ai.js?v=20261209z9"></script>
-<script src="render.js?v=20261209z5"></script>
-<script src="life.js?v=20261209z5"></script>
+<script src="species_ai.js?v=livingseasons1"></script>
+<script src="render.js?v=livingseasons1"></script>
+<script src="life.js?v=livingseasons1"></script>
 <script src="biome.js?v=20261209z5"></script>
 <script src="events.js?v=20261209z12"></script>
 <script src="events_fun.js?v=20261209z5"></script>
-<script src="arena.js?v=20261209z14"></script>
+<script src="arena.js?v=20261209z15"></script>
 <script src="audio.js?v=20261209z5"></script>
 <script src="live.js?v=20261209z5"></script>
 <script src="abyssdex_data.js?v=20261209z5"></script>
@@ -506,15 +508,17 @@
 <script src="economy.js?v=20261209z13"></script>
 <script src="gems.js?v=20261209z5"></script>
 <script src="cast.js?v=20261209z5"></script>
-<script src="market.js?v=20261209z5"></script>
+<script src="market.js?v=livingseasons1"></script>
 <script src="living.js?v=20261209z5"></script>
-<script src="tides.js?v=20261209z5"></script>
-<script src="reef.js?v=20261209z13"></script>
+<script src="tides.js?v=livingseasons1"></script>
+<script src="seasons.js?v=1"></script>
+<script src="reef.js?v=livingseasons1"></script>
 <script src="terrain_living.js?v=20261209z13"></script>
 <script src="surface.js?v=20261209z5"></script>
-<script src="eco_crew.js?v=20261209z13"></script>
-<script src="ecosystem.js?v=20261209z5"></script>
-<script src="civilization.js?v=20261209z14"></script>
+<script src="eco_crew.js?v=livingseasons1"></script>
+<script src="ecosystem.js?v=livingseasons1"></script>
+<script src="civilization.js?v=20261209z15"></script>
+<script src="npc_tanks.js?v=20261209z15"></script>
 <script src="festival_stage.js?v=20261209z8"></script>
 
 </body>

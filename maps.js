@@ -123,6 +123,7 @@ function buildEnvironmentGeometry() {
   });
   for (const k of previous.values()) if (k.key?.startsWith('extra-')) { k.x = k.nx * w; k.y = h - 2; world.kelps.push(k); }
   }
+  window.LivingSeasons?.refresh(true);
   for (const [name, nx, ny, rx, ry, temp, o2, light, flowX, flowY] of m.zones) {
     world.zones.push({ name, x: nx * w, y: WATER_TOP + ny * waterH, rx: rx * w, ry: ry * waterH, temp, o2, light, flowX, flowY });
   }
@@ -138,14 +139,18 @@ function sampleEnv(x, y) {
     t += z.temp * a; o += z.o2 * a; light *= 1 - (1 - z.light) * a; fx += z.flowX * a; fy += z.flowY * a;
     if (a > best) { best = a; zone = z.name; }
   }
+  const micro=window.LivingSeasons?.sample(x,y);
+  let nh3=world.nh3;
+  if(micro){t+=micro.temp;o+=micro.o2;light*=1+micro.light;fx+=micro.flowX;nh3+=micro.nh3;if(micro.weight>.35&&micro.weight>best)zone=micro.zone;}
   for (const c of world.caves) {
     const d = Math.hypot(x - c.x, y - c.y) / Math.max(1, c.r);
     if (d < 1) { const a = 1 - d; t -= 1.6 * a; o -= 3 * a; light *= 1 - .85 * a; fx *= 1 - a; fy *= 1 - a; zone = c.label; }
   }
   const sky=window.Tides?.weather();if(sky){light*=sky.light;fx*=sky.flow;fy*=sky.flow;}
+  const season=window.LivingSeasons?.factors();if(season){light*=season.light;fx*=season.flow;fy*=season.flow;}
   const land = world.dryRocks.some(r => Math.abs(x - r.x) < r.w * .42 && Math.abs(y - (r.y - 6)) < 16);
   if (land) { o = 100; zone = 'Bờ trên cạn'; fx = fy = 0; }
-  return { temp: clamp(t, 0, 45), o2: clamp(o, 0, 100), light: clamp(light, .04, 1), flowX: fx, flowY: fy, zone, land };
+  return { temp: clamp(t, 0, 45), o2: clamp(o, 0, 100), nh3:clamp(nh3,0,100), food:micro?.food??1, light: clamp(light, .04, 1), flowX: fx, flowY: fy, zone, land };
 }
 
 function blocked(x, y, r = 0) {

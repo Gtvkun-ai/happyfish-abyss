@@ -9,11 +9,13 @@
       addLog(`Bắt đầu Ngày ${world.dayCount} — Đàn cá còn sống: <b>${world.fishes.length}</b>`, 'env');
     }
 
+    window.LivingSeasons?.tick();
+    const season=window.LivingSeasons?.factors()||{temp:0,light:1,rot:1};
     const hrs = Math.floor(world.dayFloat * 24);
     const mins = Math.floor((world.dayFloat * 24 - hrs) * 60);
     const isDay = hrs >= 6 && hrs < 19;
     const sky=window.Tides?.weather()||{temp:0,light:1,o2:0};
-    const targetTemp=clamp(world.userTemp+sky.temp,10,34);
+    const targetTemp=clamp(world.userTemp+sky.temp+season.temp,10,34);
     document.getElementById('clockLabel').textContent =
       `Ngày ${world.dayCount} · ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')} ${isDay ? '☀️' : '🌙'} ${window.LivingSurface ? (window.LivingSurface.weather().icon||'')+' '+window.LivingSurface.weather().name : ''}`;
 
@@ -105,7 +107,7 @@
     const bloomNightDrain = (dis.active === 'algalBloom' && !isDay) ? 2.8 * bloomSuppress : 0;
     const heatDrain = dis.active === 'heatwave' ? 0.65 : 0;
     const filterLv = window.FishEconomy?.upgradeLevel?.('filter') || 0;
-    const o2Prod = (world.bgId==='601120'?.75:0) + filterLv * 0.35 + (world.bubbler ? 2.65 : 1.05) + (isDay ? kelpTotal * 0.28 * sky.light + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.04);
+    const o2Prod = (world.bgId==='601120'?.75:0) + filterLv * 0.35 + (world.bubbler ? 2.65 : 1.05) + (isDay ? kelpTotal * 0.28 * sky.light * season.light + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.04);
     const o2Cons = bioMass * (0.095 + tempPenalty * 0.07) + bloomNightDrain + heatDrain;
     world.o2 = Math.max(5, Math.min(100, world.o2 + (o2Prod - o2Cons + sky.o2) * dt));
 
@@ -133,7 +135,7 @@
     const crewClean = snailCount * 0.12 + shrimpCount * 0.08 + crabCount * 0.24 + gobyCount * 0.13 + algaeEaters * 0.08;
     const kelpClean = (reefTotals?.clean ?? kelpTotal) * 0.12 + bioClean + crewClean + filterLv * 0.16;
     const pelletRotLoad = Math.min(1.65, Math.max(0, staleLoad - 6) * 0.018);
-    world.nh3 = Math.max(0, Math.min(100, world.nh3 + (corpseTax + wasteTax + pelletRotLoad - kelpClean * (window.LivingWorld?.active()?LivingWorld.map().clean:1)) * dt));
+    world.nh3 = Math.max(0, Math.min(100, world.nh3 + ((corpseTax + wasteTax + pelletRotLoad) * season.rot - kelpClean * (window.LivingWorld?.active()?LivingWorld.map().clean:1)) * dt));
 
     // Bubble emitters across wide tank (+ waterfall spray on 601120)
     if (world.bubbler && Math.random() < dt * 18) {
@@ -409,6 +411,7 @@
     const spots = [];
     for (const c of world.caves) if (r <= c.maxRadius && !blocked(c.x, c.y, r)) spots.push({ x: c.x, y: c.y, temp: sampleEnv(c.x, c.y).temp });
     for (const z of world.zones) if (z.temp < 0) { const p = nearestFree(z.x, z.y, r); spots.push({ x: p.x, y: p.y, temp: sampleEnv(p.x, p.y).temp }); }
+    for(const z of window.LivingSeasons?.candidates('cold')||[]){const p=nearestFree(z.x,z.y,r);spots.push({...p,temp:sampleEnv(p.x,p.y).temp});}
     return closest(spots, s => s.temp * 120 + dist(f.x, f.y, s.x, s.y) * 0.35);
   }
   function findO2Refuge(f, floorY) {
@@ -419,6 +422,7 @@
       spots.push(nearestFree(1320, Math.min(floorY - 90, f.y), r));
     }
     for (const z of world.zones) if (z.o2 >= 10) spots.push(nearestFree(z.x, z.y, r));
+    for(const z of window.LivingSeasons?.candidates('o2')||[])spots.push(nearestFree(z.x,z.y,r));
     return closest(spots, s => dist(f.x, f.y, s.x, s.y) - sampleEnv(s.x, s.y).o2 * 4);
   }
   function pickEscapePoint(f, threat, refuge, floorY) {
@@ -631,16 +635,16 @@
         const o2Stress = (30 - env.o2) * 0.28;
         f.hp -= o2Stress * dt / (window.Ecosystem?.tolerance(f,'oxygenGene')??1);
       }
-      if (world.nh3 > 50) {
+      if (env.nh3 > 50) {
         const resist = (hasTrait(f, 'envHardy') ? 0.08 : 1.0) / f.genes.immuneGene;
-        f.hp -= (world.nh3 - 50) * 0.14 * resist * dt / (window.Ecosystem?.tolerance(f,'pollutionGene')??1);
+        f.hp -= (env.nh3 - 50) * 0.14 * resist * dt / (window.Ecosystem?.tolerance(f,'pollutionGene')??1);
       }
       if (hasTrait(f, 'coldLover') && env.temp >= 27) {
         f.hp -= (env.temp - 26) * 1.55 * dt;
       }
 
       if (f.hp <= 0) {
-        const cause = f.postSpawn ? 'kiệt sức sau mùa sinh sản' : (f.venomTimer > 0 ? 'trúng độc Cá Lá' : (f.ichTimer > 0 ? 'bệnh nấm trắng' : (env.o2 < 25 ? 'ngạt Oxy' : (world.nh3 > 55 ? 'ngộ độc NH3' : (hasTrait(f, 'coldLover') && env.temp >= 27 ? 'sốc nhiệt nóng' : 'đói kiệt sức')))));
+        const cause = f.postSpawn ? 'kiệt sức sau mùa sinh sản' : (f.venomTimer > 0 ? 'trúng độc Cá Lá' : (f.ichTimer > 0 ? 'bệnh nấm trắng' : (env.o2 < 25 ? 'ngạt Oxy' : (env.nh3 > 55 ? 'ngộ độc NH3' : (hasTrait(f, 'coldLover') && env.temp >= 27 ? 'sốc nhiệt nóng' : 'đói kiệt sức')))));
         killFish(f, cause, null);
         continue;
       }
@@ -744,7 +748,7 @@
       f.inBaitBall = false;
       let sight = hasTrait(f,'blindSonar') ? (isNight?340:115) : 265;
       if(isNight && !hasTrait(f,'blindSonar') && !hasTrait(f,'nocturnal')) sight*=.56;
-      if(world.nh3>45 && !hasTrait(f,'blindSonar')) sight*=.68;
+      if(env.nh3>45 && !hasTrait(f,'blindSonar')) sight*=.68;
       if(!hasTrait(f,'blindSonar')) sight*=.52+.48*env.light;
       if(hasTrait(f,'alarmLeader')) sight*=1.45;
       const hungry=f.hunger<20, hpRatio=f.hp/f.maxHp, size=fishSize(f);
@@ -806,6 +810,11 @@
       if(!f.onDryRock && env.o2<35 && !hasTrait(f,'amphibious') && !isCrawler(f)){
         const o2Spot=findO2Refuge(f,floorY);
         if(o2Spot) offer('o2',env.o2<26?148:116,o2Spot);
+      }
+      if(window.LivingSeasons?.active()&&!f.onDryRock&&!isCrawler(f)&&env.nh3>Math.max(42,world.nh3+5)){
+        const spots=(window.LivingSeasons.candidates('o2')||[]).map(z=>nearestFree(z.x,z.y,fishRadius(f)));
+        const cleaner=closest(spots,p=>sampleEnv(p.x,p.y).nh3*18+dist(f.x,f.y,p.x,p.y)*.3);
+        if(cleaner&&sampleEnv(cleaner.x,cleaner.y).nh3<env.nh3-5)offer('o2',108,cleaner);
       }
       if(f.wounded){const rf=getRefuge(); if(rf) offer('rest',hungry?88:145,rf);}
       if(f.exhausted){const rf=getRefuge(); offer('rest',hungry?82:112,rf);}
@@ -1250,7 +1259,7 @@
         if((hasTrait(f,'algaeCleaner')||hasTrait(f,'snailGrazer')||hasTrait(f,'sandSifter')) && f.hunger<72 && onCrawlerSurface(f,floorY)){f.hunger=Math.min(100,f.hunger+3.2*dt);if(!f.dexObserved?.has('bottomFeed'))window.dexEvent?.(f,'bottomFeed');}
         if((hasTrait(f,'shrimpCleaner')||hasTrait(f,'algaeEater')||hasTrait(f,'planktonFeeder')||f.p.group==='prey') && f.hunger<78 && (f.hiddenInKelp||env.light>.45||world.disaster.active==='algalBloom')){
           if(!f.dexObserved?.has('microFeed'))window.dexEvent?.(f,'microFeed');const microRate=(hasTrait(f,'planktonFeeder')||hasTrait(f,'shrimpCleaner')||hasTrait(f,'algaeEater'))?2.6:1.35;
-          f.hunger=Math.min(100,f.hunger+microRate*dt*(ecologyState().enabled&&dailyFoodFish(f)?.48:1));
+          f.hunger=Math.min(100,f.hunger+microRate*dt*(env.food??1)*(window.LivingSeasons?.factors().food??1)*(ecologyState().enabled&&dailyFoodFish(f)?.48:1));
         }
         if (hasTrait(f, 'stingAura')) world.nh3 = Math.max(0, world.nh3 - 0.35 * dt);
         if (hasTrait(f, 'nurseryAura')) {

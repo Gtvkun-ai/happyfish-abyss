@@ -39,7 +39,7 @@
     for(let i=0;i<5;i++){const x=world.w*(.1+i*.2),y=zone==='surface'?WATER_TOP+110:zone==='bottom'||isCrawler(f)?floor-20:WATER_TOP+(floor-WATER_TOP)*.48;add('water:'+zone+':'+i,x,y,['Tây','Tây giữa','Trung tâm','Đông giữa','Đông'][i]);}
     if(['territory','cave','caveNip','sonar'].includes(style)&&world.caves[f.homeCaveIdx]){const c=world.caves[f.homeCaveIdx];add('cave:'+f.homeCaveIdx,c.x,c.y,'Hang '+(f.homeCaveIdx+1));}return out;
   }
-  function quality(f,p){const e=sampleEnv(p.x,p.y);return e.o2*.85-risk(f,p.x,p.y)*22-(trait(f,'coldLover')?Math.max(0,e.temp-25)*10:0)-(world.nh3>50?(world.nh3-50)*.3:0);}
+  function quality(f,p){const e=sampleEnv(p.x,p.y);return e.o2*.85-risk(f,p.x,p.y)*22-(trait(f,'coldLover')?Math.max(0,e.temp-25)*10:0)-(e.nh3>50?(e.nh3-50)*.3:0);}
   function pickHome(f,candidates,counts,old){const style=speciesProfile(f).style;return candidates.filter(p=>!old||p.key!==old.key).sort((a,b)=>score(b)-score(a))[0]||null;function score(p){const reef=p.key.startsWith('reef'),cave=p.key.startsWith('cave');return quality(f,p)-d(f,p)*.045-Math.max(0,(counts[p.key]||0)-5)*12+(reef&&['kelp','shrimp','algae','doctor','school'].includes(style)?28:0)+(cave&&['territory','cave','caveNip','sonar'].includes(style)?65:0);}}
   function schedule(f){const style=speciesProfile(f).style;const night=trait(f,'nocturnal')||trait(f,'blindSonar')||style==='night';const offset=((f.uid%7)-3)*.22;return {night,start:(night?8:20)+offset,end:(night?16:5.5)+offset};}
   function resting(f){const h=world.dayFloat*24,s=schedule(f);return s.start<s.end?h>=s.start&&h<s.end:h>=s.start||h<s.end;}

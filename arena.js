@@ -332,6 +332,34 @@ function finishArenaDuel(winner, loser, reason = 'KO') {
     return;
   }
 
+  if (duelState.npcDuel) {
+    const nd = duelState.npcDuel;
+    duelState.npcDuel = null;
+    const playerWon = winner && winner.uid === nd.playerUid;
+    cleanupArenaNpcs();
+    const playerFish = world.fishes.find(f => f.uid === nd.playerUid);
+    if (playerWon && playerFish) {
+      playerFish.hp = playerFish.maxHp;
+      playerFish.duelWins = (playerFish.duelWins || 0) + 1;
+      window.grantFishExp?.(playerFish, 120);
+      if (window.FishEconomy?.active?.()) FishEconomy.credit(nd.reward, `Thắng thách đấu ${nd.npcName}`);
+      const s = window.Civilization?.state?.();
+      if (s && nd.npcId) s.rep[nd.npcId] = Math.min(100, (s.rep[nd.npcId] || 0) + 4);
+      addPopup(playerFish.x, playerFish.y - 44, `🏆 THẮNG ${nd.npcName.toUpperCase()}! +${nd.reward} xu`, '#fde047');
+      addLog(`🏆 <b>Thắng thách đấu ${nd.npcName}!</b> <b>${playerFish.name}</b> nhận <b>+${nd.reward} xu</b>, <b>+120 EXP</b> &amp; <b>+4 Danh tiếng</b>!`, 'birth');
+      soundEffect('victory', playerFish.x, playerFish.y);
+      window.FishEconomy?.save?.();
+    } else {
+      if (playerFish) {
+        playerFish.hp = Math.max(playerFish.maxHp * 0.35, playerFish.hp);
+        addPopup(playerFish.x, playerFish.y - 36, `💫 THUA ${nd.npcName}!`, '#fda4af');
+      }
+      addLog(`⚔️ <b>Thua kèo thách đấu ${nd.npcName}</b> (${reason}). Cá của bạn vẫn an toàn!`, 'env');
+      soundEffect('alert');
+    }
+    return;
+  }
+
   if (winner) {
     winner.hp = winner.maxHp;
     winner.kills++;
@@ -616,8 +644,67 @@ window.saveLivePersistence = saveLivePersistence;
 window.recordHallOfFame = recordHallOfFame;
 window.getTopHallOfFame = getTopHallOfFame;
 window.clearLivePersistence = clearLivePersistence;
+function startNpcTankDuel(npcObj, champSpec) {
+  if (duelState.active || duelState.tourney) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Võ đài đang có trận đấu!', '#fbbf24');
+    return false;
+  }
+  if (window.isRaidEvent?.() || window.isMajorDangerEvent?.()) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Đang có biến cố lớn, thử lại sau!', '#fbbf24');
+    return false;
+  }
+  const pool = world.fishes.filter(f => !f.isBoss && !f.isArenaNpc && !f.onDryRock && !f.postSpawn && !isCrawler(f));
+  const playerFish = pool.sort((a, b) => ((b.kingCrown ? 200 : 0) + (b.level || 1) * 100 + b.maxHp) - ((a.kingCrown ? 200 : 0) + (a.level || 1) * 100 + a.maxHp))[0];
+  if (!playerFish) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Cần ít nhất 1 cá chiến đấu trong bể!', '#fbbf24');
+    return false;
+  }
+  if (window.FishEconomy?.active?.() && !FishEconomy.spend(120, `Cược thách đấu ${npcObj.name}`)) {
+    return false;
+  }
+  cleanupArenaNpcs();
+  const npc = spawnFish(champSpec.speciesId);
+  if (!npc) return false;
+  npc.isArenaNpc = true;
+  npc.ownerName = `${npcObj.icon} ${npcObj.name}`;
+  npc.name = `${npcObj.name} · ${champSpec.speciesName}`;
+  npc.level = clamp(champSpec.lv || 2, 1, 5);
+  npc.maxHp = Math.max(90, Math.round(champSpec.hp || 140));
+  npc.hp = npc.maxHp;
+  npc.p = { ...npc.p, atk: Math.max(8, Math.round(champSpec.atk || 14)) };
+  npc.stamina = 100; npc.exhausted = false; npc.wounded = false;
+  if (champSpec.kingCrown) npc.kingCrown = true;
+
+  const cx = clamp(world.cam.x || world.w * 0.5, 420, world.w - 420);
+  const cy = clamp(world.h * 0.48, WATER_TOP + 260, world.h - SAND_H - 290);
+  duelState.active = true;
+  duelState.timer = 20;
+  duelState.x = cx; duelState.y = cy;
+  duelState.redUid = playerFish.uid;
+  duelState.blueUid = npc.uid;
+  duelState.redCheers = 0; duelState.blueCheers = 0;
+  duelState.sparks = [];
+  duelState.npcDuel = { npcId: npcObj.id, npcName: npcObj.name, playerUid: playerFish.uid, reward: 260 };
+
+  playerFish.hp = playerFish.maxHp; playerFish.stamina = 100; playerFish.exhausted = false; playerFish.wounded = false; playerFish.duelStun = 0;
+  const rp = nearestFree(cx - 145, cy, fishRadius(playerFish));
+  const bp = nearestFree(cx + 145, cy, fishRadius(npc));
+  playerFish.x = rp.x; playerFish.y = rp.y; playerFish.vx = 45; playerFish.vy = 0; playerFish.facing = 1;
+  npc.x = bp.x; npc.y = bp.y; npc.vx = -45; npc.vy = 0; npc.facing = -1;
+
+  world.cam.x = cx; world.cam.y = cy;
+  if (typeof clampCamera === 'function') clampCamera();
+  world.shake = 7;
+  world.shockwaves.push({ x: cx, y: cy, r: 24, maxR: duelState.radius, life: 0.75, maxLife: 0.75, color: '#38bdf8' });
+  soundEffect('alert');
+  addPopup(cx, cy - 160, `⚔️ THÁCH ĐẤU ${npcObj.name.toUpperCase()}!`, '#38bdf8');
+  addLog(`⚔️ <b>Thách đấu bể hàng xóm:</b> <b>${playerFish.name}</b> đối đầu <b>${npc.name}</b> (Lv.${npc.level}) — cược 120 xu!`, 'kill');
+  return true;
+}
+
 window.startArenaDuel = startArenaDuel;
 window.startKingTournament = startKingTournament;
+window.startNpcTankDuel = startNpcTankDuel;
 window.getDuelOpponent = getDuelOpponent;
 window.handleDuelHit = handleDuelHit;
 window.cheerDuelSide = cheerDuelSide;

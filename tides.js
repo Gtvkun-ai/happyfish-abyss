@@ -14,7 +14,7 @@
  function forecast(d=day()){return d===1?skies[0]:skies[Math.floor(hash(d*3+2)*skies.length)];}
  let skyDay=-1,sky=neutral;function weather(){const d=day();if(d!==skyDay){skyDay=d;sky=forecast(d);}return sky;}
  const dayLength=()=>active()?360:72;
- const temperature=()=>weather().temp;
+ const temperature=()=>weather().temp+(window.LivingSeasons?.factors().temp??0);
  const half=()=>((world.dayFloat||0)>=.5?1:0);
  const shift=()=>day()*2+half();
  function state(a){let s=a.tides;if(!s||typeof s!=='object'||Array.isArray(s)){s=a.tides={stockDay:day(),stockHalf:half(),bought:[],bmBought:[],debt:null,loans:0,defaults:0};}

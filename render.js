@@ -115,6 +115,7 @@ function renderBackground() {
     bg.restore();
   }
 
+  window.LivingSeasons?.draw(bg);
   window.renderBiomeBack?.(bg);
 
   // 4. Animated water surface wave across wide world

@@ -531,7 +531,7 @@
       }
 
       // 25% chance of distinct birth mutation!
-      if (Math.random() < 0.25) {
+      if (Math.random() < 0.25*(window.LivingSeasons?.factors().mutation??1)) {
         const roll = Math.random();
         if (roll < 0.24) {
           sizeG = clamp(sizeG + 0.24, 1.18, 1.38);

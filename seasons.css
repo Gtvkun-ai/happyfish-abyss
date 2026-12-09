@@ -1,0 +1,5 @@
+#seasonLabel { display:inline-flex; align-items:center; max-width:100%; font-size:11px; line-height:1.35; font-weight:600; color:#d6eee6; background:rgba(21,67,71,.60); border:1px solid rgba(167,222,207,.26); border-radius:8px; padding:3px 7px; margin-top:3px; white-space:normal; }
+#seasonLabel[data-season="spring"]{color:#fbd2e3;border-color:#c484a866}
+#seasonLabel[data-season="summer"]{color:#ffe4ac;border-color:#d6aa6266}
+#seasonLabel[data-season="autumn"]{color:#f8c89b;border-color:#c58c5c66}
+#seasonLabel[data-season="winter"]{color:#c6eaff;border-color:#7cbbd566}

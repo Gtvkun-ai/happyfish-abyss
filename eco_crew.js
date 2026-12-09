@@ -265,6 +265,10 @@
   }
 
   function tick(dt) {
+    if (window.Civilization?.activePerk?.()?.kind === 'cleanWater') {
+      world.nh3 = Math.max(0, world.nh3 - 0.25 * dt);
+      for (const k of (world.kelps || [])) if ((k.hp ?? 0) > 0) k.hp = Math.min(k.maxHp || 100, k.hp + 0.35 * dt);
+    }
     if (!Array.isArray(world.wastes)) world.wastes = [];
     const floorY = world.h - SAND_H - 12;
     const isNight = world.dayFloat < 0.24 || world.dayFloat > 0.78;

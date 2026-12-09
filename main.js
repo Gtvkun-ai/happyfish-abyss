@@ -645,7 +645,9 @@
       speedMul: genes.speedGene,
       biteCd: 0.4,
       annoyCd: 0,
-      breedCd: p.traits.includes('fastBreed') ? 12 + Math.random() * 6 : (p.group === 'predator' ? 42 + Math.random() * 18 : 24 + Math.random() * 15),
+      breedCd: window.FishEconomy?.active?.()
+        ? (p.traits.includes('fastBreed') ? 45 + Math.random() * 20 : (p.group === 'predator' ? 140 + Math.random() * 40 : 80 + Math.random() * 30))
+        : (p.traits.includes('fastBreed') ? 12 + Math.random() * 6 : (p.group === 'predator' ? 42 + Math.random() * 18 : 24 + Math.random() * 15)),
       frenzyTimer: 0,
       isFrenzy: false,
       postSpawn: false,
@@ -1064,14 +1066,21 @@
   };
   window.updateTreasures = (dt) => {
     if (!Array.isArray(world.treasures)) world.treasures = [];
-    // Happy well-fed adult fish periodically drop Happy Fish gems/treasures
+    // Happy well-fed mature adult fish periodically drop Happy Fish gems/treasures
+    const surv = !!window.FishEconomy?.active?.();
     for (const f of world.fishes) {
-      if (f.isBoss || f.isKeeper || f.growth < 0.72 || f.hiddenInCave || f.onDryRock || f.ichTimer > 0) continue;
-      if (typeof f.treasureCd !== 'number') f.treasureCd = (f.favorite ? 28 : 42) + Math.random() * 38;
+      if (f.isBoss || f.isKeeper || f.isArenaNpc || f.growth < (surv ? 0.90 : 0.72) || f.hiddenInCave || f.onDryRock || f.ichTimer > 0) continue;
+      if (typeof f.treasureCd !== 'number') {
+        f.treasureCd = surv
+          ? ((f.favorite ? 120 : 170) + Math.random() * 70)
+          : ((f.favorite ? 28 : 42) + Math.random() * 38);
+      }
       if (f.hunger >= 60 && f.hp >= f.maxHp * 0.65) {
-        f.treasureCd -= dt * (f.favorite ? 1.3 : 1.0);
+        f.treasureCd -= dt;
         if (f.treasureCd <= 0) {
-          f.treasureCd = (f.favorite ? 46 : 64) + Math.random() * 34;
+          f.treasureCd = surv
+            ? ((f.favorite ? 180 : 240) + Math.random() * 100)
+            : ((f.favorite ? 46 : 64) + Math.random() * 34);
           const tid = window.pickFishTreasure(f);
           window.spawnTreasureDrop(f.x, f.y + 10, tid, f.name);
         }

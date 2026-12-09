@@ -1294,7 +1294,10 @@
           const babyGrowth = predBreed ? .42 : .54;
           const baby=layEgg(f,mate,babyGrowth,predBreed?40:38);
           if(baby){
-            f.breedCd=mate.breedCd=(predBreed?68:(fast?16:34))+Math.random()*(predBreed?20:(fast?6:14));
+            const surv = !!window.FishEconomy?.active?.();
+            f.breedCd=mate.breedCd=surv
+              ? ((predBreed?210:(fast?75:125))+Math.random()*(predBreed?60:(fast?30:40)))
+              : ((predBreed?68:(fast?16:34))+Math.random()*(predBreed?20:(fast?6:14)));
             f.hunger-=predBreed?32:(fast?19:26);
             mate.hunger-=predBreed?22:(fast?10:14);
             addLog(`<b>${f.p.vi}</b> đẻ trứng F${baby.generation}.`,'birth');

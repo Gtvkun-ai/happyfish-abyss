@@ -15,7 +15,10 @@ function layEgg(parent,mate,growth,limit=38){
   const mother=parent.gender==='F'?parent:mate;
   // Preserve only genetic and family data, not Spine instances or live fish references.
   const inherit=f=>({uid:f.uid,generation:f.generation,lineage:f.lineage,p:{group:f.p.group},genes:{...f.genes,tint:[...f.genes.tint]}});
-  const duration=(parent.p.group==='predator'?13:9)+Math.random()*4;
+  const surv = !!window.FishEconomy?.active?.();
+  const duration=surv
+    ? ((parent.p.group==='predator'?55:40)+Math.random()*15)
+    : ((parent.p.group==='predator'?13:9)+Math.random()*4);
   let spot=nurserySpot((parent.x+mate.x)*.5+(Math.random()-.5)*48);
   if(speciesEnabled()&&speciesProfile(parent).parent){
     const owner=[parent,mate].find(f=>world.caves[f.homeCaveIdx]?.ownerUid===f.uid);

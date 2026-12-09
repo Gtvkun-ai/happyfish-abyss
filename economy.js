@@ -14,7 +14,7 @@
     cave: { name: '🪨 Gia cố Hang đá', desc: 'Giấy phép kỹ thuật chung: hồi +2.2 HP/s khi núp; giảm thêm sát thương. Gia cố từng hang ở menu Địa hình sống.' },
     filter: { name: '🧪 Lọc & Sưởi Sinh Thái', desc: '+5 sức chứa/cấp, lọc NH₃ tốt hơn, tăng O₂ & giảm sốc nhiệt khi thiên tai' },
     nest: { name: '🥚 Lồng Ấp Bảo Vệ', desc: '+16% tốc độ ấp/cấp, giảm 25%/cấp sát thương lên trứng & cá con nở khỏe hơn' },
-    net: { name: '🕸️ Lưới Đánh Bắt', desc: 'Mở khóa Tầng Giữa (Lv.1) & Đáy Vực (Lv.2), lưới rộng hơn, thanh kéo dài hơn (+1 lượt/ngày ở Lv.3)' },
+    net: { name: '🚢 Nâng cấp Tàu Ngầm', desc: 'Tăng O₂ lặn (16→38s), khoang chứa (1→4 món), đèn pha, giáp & mở Tầng Chạng Vạng (Lv.1) · Đáy Vực (Lv.2) · +1 chuyến/ngày (Lv.3)' },
   };
   const firstEvent = 'rescue_drifter';
   const fresh = () => ({cash:1500, earned:0, spent:0, sold:0, bought:0, wins:0, defeats:0, recovery:0, nextBill:30, nextEvent:firstEvent, lastSupport:-100, lastCast:-999, castDay:1, castsToday:0, marketDay:1, upgrades:{cave:0,filter:0,nest:0,net:0}, soulPearls:0, fallenFavs:[], treasures:{}, ecoPets:[]});

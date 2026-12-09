@@ -1,181 +1,67 @@
 'use strict';
-// FishCast: Tactical 3-depth net-casting & tension-reeling minigame with bait, net upgrades, mutant fish & sunken chests.
+// FishCast v2: Deep-Sea Submarine Expedition (Push-Your-Luck!)
+// Steer the submarine with mouse/touch, illuminate the dark abyss with your headlight cone,
+// capture rare/mutant fish & sunken chests into your cargo bay, dodge mines/jellyfish,
+// and surface before O2 runs out to keep your haul! Upgrade Submarine Lv.0->3 for O2, cargo, radar & depth!
 (() => {
   const CAST_COST = 45;
-  const CAST_COOLDOWN = 90;
-  const W = 520, H = 246;
-  const ZONE_Y = [46, 114, 178, H - 10]; // 0: Shallow, 1: Mid (Net Lv.1), 2: Abyss (Net Lv.2)
+  const CAST_COOLDOWN = 75;
+  const W = 520, H = 280;
+  const SURFACE_Y = 38;
+  const ZONE_Y = [40, 118, 196, H - 10]; // 0: Sunlight, 1: Twilight (Sub Lv.1), 2: Abyss (Sub Lv.2)
+
   const BAITS = {
-    basic: { id: 'basic', name: 'Mồi thường', cost: 0,  desc: 'Tiêu chuẩn' },
-    meat:  { id: 'meat',  name: 'Mồi thịt',   cost: 25, desc: '+Tỷ lệ Chiến binh & Săn mồi' },
-    glow:  { id: 'glow',  name: 'Mồi phát quang', cost: 55, desc: '+Cá Đột biến màu & Rương báu' },
+    basic: { id: 'basic', name: 'Mồi thường', cost: 0,  desc: 'Chuyến lặn tiêu chuẩn' },
+    meat:  { id: 'meat',  name: 'Mồi thịt',   cost: 25, desc: '+Nhiều Chiến binh & Săn mồi' },
+    glow:  { id: 'glow',  name: 'Đèn siêu âm', cost: 55, desc: '+Cá Đột biến màu, Rương báu & Đèn sáng hơn' },
   };
+
   const RARE_COLORS = [
     { label: 'Hoàng Kim', tint: [1.35, 1.18, 0.58] },
     { label: 'Bạch Tạng', tint: [1.35, 1.32, 1.32] },
     { label: 'Tím Vực Sâu', tint: [1.18, 0.72, 1.38] },
     { label: 'Ngọc Bích', tint: [0.68, 1.32, 1.18] },
   ];
-  const iconCache = new Map();
 
-  let raf = 0, lastTs = 0, justFinishedAt = -1000;
-  let state = null;
-  let holding = false;
+  // Submarine upgrade tiers (uses existing 'net' upgrade slot in FishEconomy for 100% save compatibility!)
+  const SUB_TIERS = [
+    { lv: 0, o2: 16, cargo: 1, light: 112, speed: 145, hull: 1, maxDepth: 0, label: 'Tàu Sơ Cấp' },
+    { lv: 1, o2: 22, cargo: 2, light: 142, speed: 170, hull: 1, maxDepth: 1, label: 'Tàu Chạng Vạng' },
+    { lv: 2, o2: 29, cargo: 3, light: 175, speed: 195, hull: 2, maxDepth: 2, label: 'Tàu Vực Sâu' },
+    { lv: 3, o2: 38, cargo: 4, light: 215, speed: 225, hull: 3, maxDepth: 2, label: 'Tàu Thần Thoại' },
+  ];
+  const SUB_UPG_COSTS = [600, 1800, 4500];
+
+  const iconCache = new Map();
+  const subImgs = { loaded: false, hull: null, props: [] };
+  function ensureSubImgs() {
+    if (subImgs.loaded || typeof Image === 'undefined') return;
+    subImgs.loaded = true;
+    subImgs.hull = new Image(); subImgs.hull.src = 'ui/sub/hull.png';
+    for (let i = 1; i <= 4; i++) {
+      const im = new Image(); im.src = `ui/sub/prop${i}.png`;
+      subImgs.props.push(im);
+    }
+  }
+  function getIcon(url) {
+    if (!url || typeof Image === 'undefined') return null;
+    if (iconCache.has(url)) return iconCache.get(url);
+    const img = new Image(); img.src = url;
+    iconCache.set(url, img);
+    return img;
+  }
+
+  let raf = 0, lastTs = 0, bound = false;
+  let st = null;
   let selectedBait = 'basic';
   let lastBaitKey = '';
 
   const el = id => document.getElementById(id);
   const active = () => !!window.FishEconomy?.active();
   const isEmergencyFree = () => world.fishes.length === 0;
-  const netLevel = () => window.FishEconomy?.upgradeLevel?.('net') || 0;
-  const netRadius = () => 58 + netLevel() * 14;
-  const maxUnlockedDepth = () => Math.min(2, netLevel()); // 0=Shallow, 1=Mid, 2=Abyss
-  const dailyMax = () => (netLevel() >= 3 ? 3 : 2);
-
-  function getIcon(url) {
-    if (!url) return null;
-    if (iconCache.has(url)) return iconCache.get(url);
-    const img = new Image();
-    img.src = url;
-    iconCache.set(url, img);
-    return img;
-  }
-
-  function pickPool(depth = 0, baitId = 'basic') {
-    const all = Object.keys(SPECIES).map(Number);
-    const byGroup = g => all.filter(id => SPECIES[id]?.profile?.group === g);
-    const r = Math.random();
-    let group = 'prey';
-    if (depth === 0 && baitId === 'basic') {
-      // Conservative base odds for shallow basic casts
-      if (r < 0.72) group = 'prey';
-      else if (r < 0.90) group = 'support';
-      else if (r < 0.97) group = 'bottom';
-      else if (r < 0.997 || (world.dayCount || 1) < 2) group = 'fighter';
-      else group = 'predator';
-    } else if (depth === 1) {
-      if (baitId === 'meat') {
-        if (r < 0.30) group = 'prey';
-        else if (r < 0.48) group = 'support';
-        else if (r < 0.74) group = 'bottom';
-        else if (r < 0.95) group = 'fighter';
-        else group = 'predator';
-      } else {
-        if (r < 0.44) group = 'prey';
-        else if (r < 0.64) group = 'support';
-        else if (r < 0.86) group = 'bottom';
-        else if (r < 0.97) group = 'fighter';
-        else group = 'predator';
-      }
-    } else if (depth >= 2) {
-      if (baitId === 'meat') {
-        if (r < 0.16) group = 'support';
-        else if (r < 0.44) group = 'bottom';
-        else if (r < 0.80) group = 'fighter';
-        else group = 'predator';
-      } else {
-        if (r < 0.25) group = 'prey';
-        else if (r < 0.45) group = 'support';
-        else if (r < 0.72) group = 'bottom';
-        else if (r < 0.92) group = 'fighter';
-        else group = 'predator';
-      }
-    } else {
-      // Shallow with meat/glow bait
-      if (r < 0.54) group = 'prey';
-      else if (r < 0.76) group = 'support';
-      else if (r < 0.91) group = 'bottom';
-      else if (r < 0.985) group = 'fighter';
-      else group = 'predator';
-    }
-    const list = byGroup(group);
-    const pool = list.length ? list : all;
-    return pool[Math.floor(Math.random() * pool.length)];
-  }
-
-  function spawnPreviewTargets(baitId = selectedBait) {
-    const out = [];
-    const maxD = maxUnlockedDepth();
-    const counts = [4, 4, 3]; // 4 shallow, 4 mid, 3 abyss
-    for (let d = 0; d < 3; d++) {
-      const yMin = ZONE_Y[d] + 14, yMax = ZONE_Y[d + 1] - 14;
-      for (let i = 0; i < counts[d]; i++) {
-        const isChest = d >= 1 && i === counts[d] - 1 && Math.random() < (baitId === 'glow' ? (d === 2 ? 0.78 : 0.42) : (d === 2 ? 0.45 : 0.18));
-        if (isChest) {
-          out.push({
-            kind: 'chest',
-            depth: d,
-            x: 56 + Math.random() * (W - 150),
-            y: yMax - 4 - Math.random() * 10,
-            vx: (Math.random() < 0.5 ? 1 : -1) * 10,
-            dir: 1,
-            bob: Math.random() * 6.28,
-            size: 28,
-            rare: true,
-            mutant: false,
-            locked: d > maxD,
-          });
-          continue;
-        }
-        const id = pickPool(d, baitId);
-        const sp = SPECIES[id];
-        const dir = Math.random() < 0.5 ? 1 : -1;
-        const g = sp?.profile?.group || 'prey';
-        const mutantChance = baitId === 'glow' ? (d === 2 ? 0.42 : d === 1 ? 0.28 : 0.16) : (d === 2 ? 0.16 : 0.05);
-        const mutant = Math.random() < mutantChance;
-        const rare = mutant || g === 'fighter' || g === 'predator';
-        const spd = (rare ? 74 : g === 'bottom' ? 40 : 54) * (0.85 + Math.random() * 0.35);
-        out.push({
-          kind: 'fish',
-          id,
-          depth: d,
-          group: g,
-          x: 42 + Math.random() * (W - 135),
-          y: yMin + Math.random() * Math.max(8, yMax - yMin),
-          vx: dir * spd,
-          dir,
-          bob: Math.random() * 6.28,
-          size: g === 'predator' ? 38 : (g === 'fighter' || g === 'bottom' ? 32 : 26),
-          rare,
-          mutant,
-          locked: d > maxD,
-        });
-      }
-    }
-    return out;
-  }
-
-  function resetState(msg = '') {
-    holding = false;
-    justFinishedAt = -1000;
-    const maxY = ZONE_Y[maxUnlockedDepth() + 1] - 14;
-    state = {
-      phase: 'idle',
-      swimmers: spawnPreviewTargets(selectedBait),
-      aimX: W * 0.44,
-      aimY: clamp(H * 0.36, ZONE_Y[0] + 12, maxY),
-      aimT: 0,
-      pointerAim: false,
-      castStart: { x: W * 0.44, y: 24 },
-      castTarget: { x: W * 0.44, y: clamp(H * 0.36, ZONE_Y[0] + 12, maxY) },
-      castProg: 0,
-      hookedId: null,
-      hookedKind: 'fish',
-      hookedMutant: false,
-      hookedDepth: 0,
-      fishPos: 0.5,
-      fishTarget: 0.5,
-      fishTimer: 0.5,
-      barPos: 0.5,
-      barVel: 0,
-      barHalf: 0.17,
-      progress: 0.34,
-      perfectTime: 0,
-      reelElapsed: 0,
-      result: null,
-      status: msg || 'Chọn mồi rồi quăng lưới vào đúng bóng cá phát sáng hoặc Rương báu!',
-    };
-  }
+  const subLevel = () => clamp(window.FishEconomy?.upgradeLevel?.('net') || 0, 0, 3);
+  const subSpec = () => SUB_TIERS[subLevel()];
+  const dailyMax = () => (subLevel() >= 3 ? 3 : 2);
 
   function castsLeftToday() {
     if (isEmergencyFree()) return Infinity;
@@ -184,644 +70,609 @@
     const used = acc && acc.castDay === day ? (acc.castsToday || 0) : 0;
     return Math.max(0, dailyMax() - used);
   }
-
   function cooldownLeft() {
     if (isEmergencyFree()) return 0;
     const acc = window.FishEconomy?.account?.();
     const last = acc?.lastCast ?? -999;
     return Math.max(0, Math.ceil(CAST_COOLDOWN - (world.timeSec - last)));
   }
-
-  function totalCastCost() {
+  function totalCost() {
     if (isEmergencyFree()) return 0;
     return CAST_COST + (BAITS[selectedBait]?.cost || 0);
   }
-
-  function canAffordCast() {
+  function canAfford() {
     if (isEmergencyFree()) return true;
-    const cash = window.FishEconomy?.account?.()?.cash ?? 0;
-    return cash >= totalCastCost();
+    return (window.FishEconomy?.account?.()?.cash ?? 0) >= totalCost();
+  }
+
+  function pickSpecies(depth, baitId) {
+    const all = Object.keys(SPECIES).map(Number);
+    const byGroup = gs => all.filter(id => gs.includes(SPECIES[id]?.profile?.group));
+    const r = Math.random();
+    let pool;
+    if (depth === 0) {
+      pool = r < 0.62 ? byGroup(['prey']) : (r < 0.88 ? byGroup(['support', 'bottom']) : byGroup(['fighter']));
+    } else if (depth === 1) {
+      pool = baitId === 'meat'
+        ? (r < 0.25 ? byGroup(['bottom']) : (r < 0.78 ? byGroup(['fighter']) : byGroup(['predator'])))
+        : (r < 0.32 ? byGroup(['support', 'bottom']) : (r < 0.80 ? byGroup(['fighter']) : byGroup(['predator'])));
+    } else {
+      // Abyss (Depth 2): ZERO trash prey fish! Only Fighters, Predators & rare bottom elites!
+      pool = baitId === 'meat'
+        ? (r < 0.42 ? byGroup(['fighter']) : byGroup(['predator']))
+        : (r < 0.22 ? byGroup(['bottom']) : (r < 0.65 ? byGroup(['fighter']) : byGroup(['predator'])));
+    }
+    const use = pool.length ? pool : all;
+    return use[Math.floor(Math.random() * use.length)];
+  }
+
+  function spawnEntities(baitId) {
+    const entities = [];
+    const hazards = [];
+    const maxD = subSpec().maxDepth;
+    const lv = subLevel();
+
+    for (let d = 0; d < 3; d++) {
+      const yMin = ZONE_Y[d] + 16, yMax = ZONE_Y[d + 1] - 14;
+      const fishN = d === 0 ? 4 : (d === 1 ? 4 : 3);
+      for (let i = 0; i < fishN; i++) {
+        const id = pickSpecies(d, baitId);
+        const sp = SPECIES[id];
+        const g = sp?.profile?.group || 'prey';
+        const mutChance = (baitId === 'glow' ? 0.26 : 0.08) + d * 0.14 + lv * 0.05;
+        const mutant = Math.random() < mutChance;
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const spd = (d === 2 ? 78 : d === 1 ? 58 : 42) * (0.85 + Math.random() * 0.35);
+        entities.push({
+          kind: 'fish', id, depth: d, group: g, mutant,
+          x: 50 + Math.random() * (W - 100),
+          y: yMin + Math.random() * Math.max(8, yMax - yMin),
+          vx: dir * spd, dir, bob: Math.random() * 6.28,
+          size: d === 2 ? 36 : (d === 1 ? 31 : 25),
+          locked: d > maxD,
+          captureT: 0,
+        });
+      }
+      // Sunken Treasure Chests in Twilight & Abyss!
+      if (d >= 1) {
+        const chestProb = d === 2 ? (baitId === 'glow' ? 0.95 : 0.72) : (baitId === 'glow' ? 0.65 : 0.38);
+        if (Math.random() < chestProb) {
+          entities.push({
+            kind: 'chest', depth: d, gold: d === 2,
+            x: 65 + Math.random() * (W - 130),
+            y: yMax - 4,
+            vx: 0, dir: 1, bob: Math.random() * 6.28,
+            size: 28, locked: d > maxD, captureT: 0,
+          });
+        }
+      }
+      // Hazards: Jellyfish in Twilight, Sea Mines & Jellyfish in Abyss!
+      if (d === 1) {
+        hazards.push({ kind: 'jelly', depth: 1, x: 90 + Math.random() * (W - 180), y: (yMin + yMax) * 0.5, vx: 38, vy: 18, r: 16, p: Math.random() * 6 });
+      } else if (d === 2) {
+        hazards.push({ kind: 'mine', depth: 2, x: 110 + Math.random() * 140, y: yMin + 24, vx: 22, vy: 0, r: 17, p: 0 });
+        hazards.push({ kind: 'mine', depth: 2, x: W - 110 - Math.random() * 140, y: yMax - 18, vx: -28, vy: 0, r: 17, p: 2 });
+        hazards.push({ kind: 'jelly', depth: 2, x: W * 0.5, y: (yMin + yMax) * 0.5, vx: 46, vy: 22, r: 16, p: 4 });
+      }
+    }
+    return { entities, hazards };
+  }
+
+  function resetState(msg = '') {
+    const spec = subSpec();
+    const { entities, hazards } = spawnEntities(selectedBait);
+    st = {
+      phase: 'idle', // idle | dive | result
+      sub: { x: W * 0.5, y: 24, vx: 0, vy: 0, dir: 1, propT: 0, hull: spec.hull, maxHull: spec.hull, invulnT: 0 },
+      ptrX: W * 0.5,
+      ptrY: 85,
+      o2: spec.o2,
+      maxO2: spec.o2,
+      cargo: [],
+      maxCargo: spec.cargo,
+      entities,
+      hazards,
+      bubbles: [],
+      pops: [],
+      shake: 0,
+      t: 0,
+      status: msg || `Lặn tàu ngầm (${spec.label}) soi đèn săn cá & rương, nhớ trồi lên mặt nước trước khi cạn O₂!`,
+    };
+  }
+
+  function addPop(x, y, text, color = '#fde047') {
+    if (!st) return;
+    st.pops.push({ x, y, text, color, life: 1.25, maxLife: 1.25 });
   }
 
   function setBait(id) {
-    if (!BAITS[id] || (state && state.phase !== 'idle' && state.phase !== 'result')) return;
+    if (!BAITS[id] || (st && st.phase === 'dive')) return;
     selectedBait = id;
-    if (state) {
-      state.swimmers = spawnPreviewTargets(selectedBait);
-      state.status = `Đã chọn ${BAITS[id].name} (${BAITS[id].desc}).`;
+    if (st) {
+      const { entities, hazards } = spawnEntities(selectedBait);
+      st.entities = entities; st.hazards = hazards;
+      st.status = `Đã chọn ${BAITS[id].name} (${BAITS[id].desc}).`;
     }
     updateUI();
   }
 
-  function upgradeNetFromModal() {
+  function upgradeSubFromModal() {
     if (window.FishEconomy?.upgrade?.('net')) {
-      if (state) state.swimmers = spawnPreviewTargets(selectedBait);
+      resetState(`🚢 Đã nâng cấp lên ${subSpec().label}! O₂ ${subSpec().o2}s · Khoang ${subSpec().cargo} món!`);
       updateUI();
     }
   }
 
+  function startDive() {
+    if (!active() || !FishEconomy.ready()) return;
+    if (st && st.phase === 'dive') {
+      // Clicking main button during dive triggers emergency surface if carrying cargo!
+      if (st.cargo.length > 0) finishDive(true);
+      return;
+    }
+    const free = isEmergencyFree();
+    if (!free && castsLeftToday() <= 0) { FishEconomy.notice('Hôm nay đã hết chuyến lặn — chờ ngày mới!'); return; }
+    const cd = cooldownLeft();
+    if (cd > 0) { FishEconomy.notice(`Tàu đang nạp O₂ (${cd}s)`); return; }
+    const cost = totalCost();
+    if (!free && !FishEconomy.spend(cost, 'Lặn tàu ngầm ra khơi (' + BAITS[selectedBait].name + ')')) return;
+    FishEconomy.markCast?.(!free);
+
+    // Keep the exact entities visible on screen so what you see is what you hunt!
+    const spec = subSpec();
+    st.phase = 'dive';
+    st.o2 = spec.o2;
+    st.maxO2 = spec.o2;
+    st.maxCargo = spec.cargo;
+    st.cargo = [];
+    st.sub = { x: W * 0.5, y: 48, vx: 0, vy: 20, dir: 1, propT: 0, hull: spec.hull, maxHull: spec.hull, invulnT: 0.8 };
+    st.ptrX = W * 0.5;
+    st.ptrY = 92;
+    st.status = 'Rê chuột / chạm tay lái tàu soi đèn thu cá & rương · Trồi lên mặt nước (y < 40) để chốt lời!';
+    soundEffect('splash');
+    updateUI();
+  }
+
+  function finishDive(success, reason = '') {
+    if (!st || st.phase !== 'dive') return;
+    st.phase = 'result';
+    if (!success) {
+      const lostN = st.cargo.length;
+      st.cargo = [];
+      st.status = `💥 ${reason || 'Cạn O₂ giữa biển sâu!'} Tàu cứu hộ kéo về — mất ${lostN} chiến lợi phẩm chuyến này!`;
+      addLog(`💥 <b>Chuyến lặn thất bại:</b> ${reason || 'Cạn O₂'} — mất toàn bộ khoang đồ.`, 'env');
+      soundEffect('alert');
+      updateUI();
+      return;
+    }
+
+    if (!st.cargo.length) {
+      st.status = '⚓ Tàu đã trồi lên an toàn nhưng khoang đang trống.';
+      updateUI();
+      return;
+    }
+
+    const summary = [];
+    let fishesAdded = 0, chestsAdded = 0;
+    for (const item of st.cargo) {
+      if (item.kind === 'chest') {
+        const treasureId = item.gold ? 'chest' : 'pearl';
+        FishEconomy.addTreasure?.(treasureId, 1);
+        const bonusCoins = item.gold ? 140 : 65;
+        FishEconomy.credit?.(bonusCoins, item.gold ? 'Rương Vực Sâu' : 'Ngọc Chạng Vạng');
+        chestsAdded++;
+        summary.push(item.gold ? '📦 Rương Hoàng Kim (+140 xu)' : '🦪 Ngọc Chạng Vạng (+65 xu)');
+      } else {
+        if (!FishEconomy.canAdd(item.id)) {
+          const comp = Math.round(FishEconomy.price(item.id) * 0.65);
+          FishEconomy.credit?.(comp, 'Bán nhanh cá lặn (bể đầy)');
+          summary.push(`${SPECIES[item.id]?.profile?.vi || 'Cá'} (bể đầy → +${comp} xu)`);
+        } else {
+          const f = spawnFish(item.id, undefined, undefined, 0.92, false, null, null, true);
+          if (f) {
+            if (item.mutant) {
+              const rc = RARE_COLORS[Math.floor(Math.random() * RARE_COLORS.length)];
+              f.genes.colorLabel = rc.label;
+              f.genes.tint = [...rc.tint];
+              f.genes.mutations = [...new Set([...(f.genes.mutations || []), 'Vực Sâu · ' + rc.label])];
+            }
+            if (item.depth >= 2) {
+              f.genes.sizeGene = Math.max(f.genes.sizeGene || 1, 1.12);
+              f.genes.speedGene = Math.max(f.genes.speedGene || 1, 1.12);
+              window.grantFishExp?.(f, 75, true);
+            }
+            window.dexEncounter?.(f);
+            fishesAdded++;
+            summary.push(`${f.p.vi}${item.mutant ? ' 🎨' : ''}`);
+          }
+        }
+      }
+    }
+    FishEconomy.save?.();
+    window.updateSidebarUI?.();
+    st.status = `🎉 Chốt chuyến thành công! Thu về: ${summary.join(' · ')}`;
+    addLog(`🚢 <b>Tàu Ngầm cập bến!</b> Mang về ${fishesAdded} cá${chestsAdded ? ` &amp; ${chestsAdded} kho báu` : ''}: <b>${summary.join(', ')}</b>!`, 'birth');
+    soundEffect('victory');
+    updateUI();
+  }
+
   function updateUI() {
     const dlg = el('ecoCastModal');
-    if (!dlg?.open || !state) return;
+    if (!dlg?.open || !st) return;
     const btn = el('castActionBtn');
-    const st = el('castStatusText');
+    const stEl = el('castStatusText');
     const baitRow = el('castBaitRow');
     const cd = cooldownLeft();
     const free = isEmergencyFree();
     const left = castsLeftToday();
     const maxD = dailyMax();
-    const nLv = netLevel();
-    const cost = totalCastCost();
+    const lv = subLevel();
+    const spec = subSpec();
+    const cost = totalCost();
 
     if (baitRow) {
-      const canEdit = state.phase === 'idle' || state.phase === 'result';
-      const baitKey = `${selectedBait}|${nLv}|${canEdit}|${free}`;
-      if (baitKey !== lastBaitKey) {
-        lastBaitKey = baitKey;
-        const upgCost = [180, 360, 620][nLv] || 0;
-        const upgBtn = nLv < 3
-          ? `<button type="button" class="hf-chip cast-upg-chip" ${!canEdit ? 'disabled' : ''} onclick="FishCast.upgradeNet()" title="Mở tầng sâu hơn & lưới rộng hơn">⬆️ Lưới Lv.${nLv}→${nLv + 1} (${upgCost} xu)</button>`
-          : `<span class="hf-chip active">🕸️ Lưới Lv.3</span>`;
-        const extraRow = Object.values(BAITS).map(b =>
-              `<button type="button" class="hf-chip ${selectedBait === b.id ? 'active' : ''}" ${!canEdit || free ? 'disabled' : ''} onclick="FishCast.setBait('${b.id}')" title="${b.desc}">${b.name}${b.cost ? ` +${b.cost}` : ''}</button>`
-            ).join('');
-        baitRow.innerHTML = extraRow + upgBtn;
+      const canEdit = st.phase !== 'dive';
+      const key = `${selectedBait}|${lv}|${canEdit}|${free}`;
+      if (key !== lastBaitKey) {
+        lastBaitKey = key;
+        const upgCost = SUB_UPG_COSTS[lv] || 0;
+        const upgBtn = lv < 3
+          ? `<button type="button" class="hf-chip cast-upg-chip" ${!canEdit ? 'disabled' : ''} onclick="FishCast.upgradeNet()" title="Tăng O₂, đèn pha, khoang chứa & mở tầng sâu">⬆️ Tàu Lv.${lv}→${lv + 1} (${upgCost.toLocaleString('vi-VN')} xu)</button>`
+          : `<span class="hf-chip active">🚢 ${spec.label} (MAX)</span>`;
+        const row = Object.values(BAITS).map(b =>
+          `<button type="button" class="hf-chip ${selectedBait === b.id ? 'active' : ''}" ${!canEdit || free ? 'disabled' : ''} onclick="FishCast.setBait('${b.id}')" title="${b.desc}">${b.name}${b.cost ? ` +${b.cost}` : ''}</button>`
+        ).join('');
+        baitRow.innerHTML = row + upgBtn;
       }
     }
 
-    if (st) st.textContent = state.status;
+    if (stEl) stEl.textContent = st.status;
     if (!btn) return;
-    if (state.phase === 'idle' || state.phase === 'result') {
-      const noCash = !canAffordCast();
+    if (st.phase === 'dive') {
+      btn.disabled = st.cargo.length === 0;
+      btn.textContent = st.cargo.length > 0
+        ? `⚓ Trồi lên chốt lời ngay! (${st.cargo.length}/${st.maxCargo} khoang)`
+        : `🚢 Đang lặn · Rê chuột lái tàu tìm cá/rương (O₂ ${Math.ceil(st.o2)}s)`;
+    } else {
+      const noCash = !canAfford();
       btn.disabled = (!free && left <= 0) || cd > 0 || noCash;
       btn.textContent = free
-        ? '🕸️ Vớt cá miễn phí (Bể = 0 · Spam thoải mái)'
+        ? '🚢 Lặn cứu trợ miễn phí (Bể = 0)'
         : noCash
-          ? `Không đủ ${cost} xu (Cần thêm xu để quăng)`
+          ? `Không đủ ${cost} xu`
           : left <= 0
-            ? `Hết lượt hôm nay (0/${maxD}) · Chờ ngày mới`
+            ? `Hết chuyến hôm nay (0/${maxD})`
             : cd > 0
-              ? `Chờ gió biển · ${cd}s (${left}/${maxD})`
-              : `🕸️ Quăng lưới · ${cost} xu (${left}/${maxD})`;
-    } else if (state.phase === 'aim') {
-      btn.disabled = false;
-      btn.textContent = '🎯 Quăng lưới tại đây! (Click nước / Space)';
-    } else if (state.phase === 'sink') {
-      btn.disabled = true;
-      btn.textContent = '🌊 Lưới đang chìm...';
-    } else if (state.phase === 'reel') {
-      btn.disabled = false;
-      btn.textContent = '🪢 GIỮ / NHẤP ĐỂ KÉO LÊN! (Giữ chuột / Space)';
+              ? `Nạp O₂ tàu · ${cd}s (${left}/${maxD})`
+              : `🚢 Lặn thám hiểm · ${cost} xu (${left}/${maxD})`;
     }
-  }
-
-  function startAim() {
-    if (!active() || !FishEconomy.ready()) return;
-    if (performance.now() - justFinishedAt < 450) return;
-    if (world.speed === 0) {
-      window.setSpeed?.(1);
-    }
-    const free = isEmergencyFree();
-    if (!free && castsLeftToday() <= 0) {
-      FishEconomy.notice('Hôm nay đã hết lượt đánh bắt — hãy chờ ngày mới!');
-      return;
-    }
-    const cd = cooldownLeft();
-    if (cd > 0) {
-      FishEconomy.notice(`Chờ hồi chiêu quăng lưới (${cd}s)`);
-      return;
-    }
-    const cost = totalCastCost();
-    if (!free && !FishEconomy.spend(cost, 'Quăng lưới ra khơi (' + BAITS[selectedBait].name + ')')) return;
-    if (window.FishEconomy) {
-      FishEconomy.markCast?.(!free);
-    }
-    state.swimmers = spawnPreviewTargets(selectedBait);
-    state.phase = 'aim';
-    state.result = null;
-    state.pointerAim = false;
-    state.status = 'Ngắm đúng bóng cá phát sáng hoặc Rương báu rồi bấm Quăng lưới!';
-    updateUI();
-  }
-
-  function throwNet(tx, ty) {
-    if (!state || state.phase !== 'aim') return;
-    const maxY = ZONE_Y[maxUnlockedDepth() + 1] - 10;
-    state.castTarget = {
-      x: clamp(tx ?? state.aimX, 42, W - 76),
-      y: clamp(ty ?? state.aimY, ZONE_Y[0] + 8, maxY),
-    };
-    state.castProg = 0;
-    state.phase = 'sink';
-    state.status = 'Lưới đang bung xuống...';
-    soundEffect('splash');
-    updateUI();
-  }
-
-  function beginReel() {
-    const tx = state.castTarget.x, ty = state.castTarget.y;
-    const rad = netRadius();
-    const depth = ty >= ZONE_Y[2] ? 2 : (ty >= ZONE_Y[1] ? 1 : 0);
-
-    // Find best target actually inside the net radius (prioritize chest > mutant > rare > closest)
-    let picked = null, bestScore = -1e9;
-    for (const s of state.swimmers) {
-      if (s.locked) continue;
-      const dist = Math.hypot(s.x - tx, s.y - ty);
-      if (dist <= rad) {
-        const prio = (s.kind === 'chest' ? 140 : 0) + (s.mutant ? 110 : 0) + (s.rare ? 45 : 0) - dist;
-        if (prio > bestScore) { bestScore = prio; picked = s; }
-      }
-    }
-
-    const hitDirect = !!picked;
-    const activeBait = selectedBait;
-    state.hookedDepth = picked ? picked.depth : depth;
-    state.hookedKind = picked ? picked.kind : 'fish';
-    state.hookedMutant = !!(picked && picked.mutant);
-    state.hookedId = picked && state.hookedKind === 'fish' && picked.kind === 'fish' ? picked.id : pickPool(depth, activeBait);
-
-    const sp = SPECIES[state.hookedId];
-    const g = sp?.profile?.group || 'prey';
-    const netBarBonus = netLevel() * 0.022;
-    state.phase = 'reel';
-    state.fishPos = 0.52;
-    state.fishTarget = 0.35 + Math.random() * 0.3;
-    state.fishTimer = 0.45;
-    state.barPos = 0.5;
-    state.barVel = 0;
-    const baseHalf = state.hookedKind === 'chest' ? 0.15 : (g === 'fighter' || g === 'predator' || state.hookedMutant ? 0.145 : (g === 'bottom' ? 0.165 : 0.19));
-    state.barHalf = Math.min(0.28, baseHalf + netBarBonus);
-    state.progress = hitDirect ? 0.42 : 0.24;
-    state.perfectTime = 0;
-    state.reelElapsed = 0;
-    holding = false;
-    state.status = state.hookedKind === 'chest'
-      ? '📦 Móc trúng RƯƠNG KHO BÁU! Giữ thanh xanh để kéo lên!'
-      : state.hookedMutant
-        ? '✨ Mắc CÁ ĐỘT BIẾN MÀU! Giữ chuẩn thanh xanh để nhận thưởng Perfect!'
-        : hitDirect
-          ? '🎯 Lưới chụp trúng mục tiêu! Giữ thanh xanh khớp với cá!'
-          : '🌊 Mắc 1 con cá lạc! Giữ thanh xanh khớp với cá để kéo lên!';
-    updateUI();
-  }
-
-  function finishCatch(success) {
-    holding = false;
-    justFinishedAt = performance.now();
-    const id = state.hookedId;
-    const sp = SPECIES[id];
-    const vi = sp?.profile?.vi || 'Cá biển';
-    const isChest = state.hookedKind === 'chest';
-    const acc = state.perfectTime / Math.max(0.5, state.reelElapsed);
-    const isPerfect = success && (acc >= 0.72 || state.perfectTime >= 1.5);
-
-    if (!success && isEmergencyFree()) {
-      success = true;
-    }
-
-    if (!success) {
-      state.phase = 'result';
-      state.result = { ok: false, title: isChest ? '💨 Rương kho báu bị tuột dây chìm lại đáy vực!' : `💨 ${vi} đã vùng thoát khỏi lưới!` };
-      state.status = state.result.title;
-      addLog(isChest ? '🕸️ Tuột mất Rương Kho Báu dưới đáy vực.' : `🕸️ Quăng lưới sổng mất <b>${vi}</b>.`, 'env');
-      updateUI();
-      return;
-    }
-
-    // Sunken Treasure Chest catch!
-    if (isChest) {
-      const cashBonus = (isPerfect ? 95 : 55) + Math.floor(Math.random() * 45);
-      FishEconomy.credit(cashBonus, 'Rương Kho Báu dưới đáy');
-      FishEconomy.addTreasure('chest', 1);
-      const pearlDrop = state.hookedDepth >= 2 && isPerfect && Math.random() < 0.25;
-      if (pearlDrop) FishEconomy.grantSoulPearl(1);
-      state.phase = 'result';
-      state.result = {
-        ok: true,
-        chest: true,
-        title: `📦 Kéo được RƯƠNG KHO BÁU! (+1 Rương 195 xu & +${cashBonus} xu${pearlDrop ? ' & +1 Ngọc Hoàn Hồn!' : ''})`,
-        sub: isPerfect ? '✨ Kéo PERFECT! Vào Bán cá để bán Rương lấy xu.' : 'Vào Bán cá → Kho Báu Vật để bán lấy xu.',
-      };
-      state.status = state.result.title + ' ' + state.result.sub;
-      addLog(`📦 Quăng lưới kéo được <b>Rương Kho Báu Biển</b> (+${cashBonus} xu)${pearlDrop ? ' và <b>+1 Ngọc Hoàn Hồn</b>!' : '!'}`, 'birth');
-      soundEffect('birth');
-      FishEconomy.save();
-      FishEconomy.refresh?.();
-      updateUI();
-      return;
-    }
-
-    const wildGrowth = 0.78 + Math.random() * 0.14;
-    const canFit = FishEconomy.canAdd(id, wildGrowth);
-    if (canFit && typeof spawnFish === 'function') {
-      const fish = spawnFish(id, undefined, undefined, wildGrowth, false, null, null, false, false);
-      if (fish) {
-        fish.hunger = 68;
-        let bonusTag = '';
-        if (state.hookedMutant || (isPerfect && Math.random() < 0.22)) {
-          const col = RARE_COLORS[Math.floor(Math.random() * RARE_COLORS.length)];
-          fish.genes.tint = [...col.tint];
-          fish.genes.colorLabel = col.label;
-          bonusTag += ` · 🎨 ${col.label}`;
-        }
-        if (isPerfect) {
-          fish.genes.sizeGene = Math.min(1.4, (fish.genes.sizeGene || 1) * 1.12);
-          fish.genes.speedGene = Math.min(1.38, (fish.genes.speedGene || 1) * 1.10);
-          fish.genes.immuneGene = Math.min(1.5, (fish.genes.immuneGene || 1) * 1.12);
-          fish.speedMul = fish.genes.speedGene;
-          const gemId = 'fish_' + id;
-          FishEconomy.addTreasure(gemId, 1);
-          const gName = window.getTreasureDef?.(gemId)?.name || 'Báu vật';
-          bonusTag += ` · ✨ PERFECT (+1 ${gName})`;
-        }
-        state.phase = 'result';
-        state.result = {
-          ok: true,
-          id,
-          perfect: isPerfect,
-          title: `🎣 Bắt được ${vi}!${bonusTag}`,
-          sub: `Đã thả vào bể (${sp.profile.role}).`,
-        };
-        state.status = state.result.title + ' ' + state.result.sub;
-        addPopup(fish.x, fish.y - 28, isPerfect ? `✨ PERFECT: ${vi}!` : `🕸️ +${vi}!`, isPerfect ? '#fde047' : '#6ee7b7');
-        addLog(`🕸️ Quăng lưới bắt được <b>${vi}</b>${bonusTag} đưa vào bể!`, 'birth');
-        soundEffect('birth');
-        FishEconomy.save();
-        FishEconomy.refresh?.();
-        updateUI();
-        return;
-      }
-    }
-
-    // Tank full -> sell fresh catch directly at the dock!
-    const dockPay = Math.max(25, Math.round(FishEconomy.price(id) * (isPerfect ? 0.8 : 0.65)));
-    FishEconomy.credit(dockPay, 'Bán cá tươi tại bến');
-    state.phase = 'result';
-    state.result = {
-      ok: true,
-      id,
-      title: `🧺 Bể đầy tải! Bán tươi ${vi} được +${FishEconomy.fmt(dockPay)}!`,
-      sub: 'Nâng cấp Lọc hoặc bán bớt cá để giữ cá mới bắt.',
-    };
-    state.status = state.result.title;
-    addLog(`🧺 Bể đầy nên bán tươi <b>${vi}</b> tại bến thu về <b>${FishEconomy.fmt(dockPay)}</b>.`, 'birth');
-    soundEffect('birth');
-    FishEconomy.save();
-    FishEconomy.refresh?.();
-    updateUI();
   }
 
   function step(dt) {
-    if (!state) return;
-    for (const s of state.swimmers) {
-      s.bob += dt * 2.8;
-      s.x += s.vx * dt;
-      if (s.x < 28) { s.x = 28; s.vx = Math.abs(s.vx); s.dir = 1; }
-      if (s.x > W - 82) { s.x = W - 82; s.vx = -Math.abs(s.vx); s.dir = -1; }
+    if (!st) return;
+    st.t += dt;
+    if (st.shake > 0) st.shake = Math.max(0, st.shake - dt * 20);
+    const spec = subSpec();
+
+    // Swim entities
+    for (const e of st.entities) {
+      e.bob += dt * 2.8;
+      if (e.kind === 'fish') {
+        e.x += e.vx * dt;
+        if (e.x < 30) { e.x = 30; e.vx = Math.abs(e.vx); e.dir = 1; }
+        if (e.x > W - 30) { e.x = W - 30; e.vx = -Math.abs(e.vx); e.dir = -1; }
+      }
+    }
+    // Move hazards
+    for (const h of st.hazards) {
+      h.p += dt * 3;
+      h.x += h.vx * dt;
+      if (h.x < 36 || h.x > W - 36) h.vx *= -1;
+      if (h.kind === 'jelly') {
+        h.y += Math.sin(h.p) * 18 * dt;
+      }
     }
 
-    if (state.phase === 'aim') {
-      state.aimT += dt;
-      if (!state.pointerAim) {
-        const minY = ZONE_Y[0] + 12, maxY = ZONE_Y[maxUnlockedDepth() + 1] - 12;
-        state.aimX = W * 0.44 + Math.sin(state.aimT * 1.55) * (W * 0.34);
-        state.aimY = (minY + maxY) * 0.5 + Math.cos(state.aimT * 1.95) * Math.max(10, (maxY - minY) * 0.42);
-      }
-    } else if (state.phase === 'sink') {
-      state.castProg = Math.min(1, state.castProg + dt * 2.2);
-      if (state.castProg >= 1) beginReel();
-    } else if (state.phase === 'reel') {
-      state.reelElapsed += dt;
-      const sp = SPECIES[state.hookedId];
-      const g = sp?.profile?.group || 'prey';
-      const aggr = state.hookedKind === 'chest' ? 1.15 : (g === 'fighter' || g === 'predator' || state.hookedMutant ? 1.42 : (g === 'bottom' ? 1.08 : 0.8));
-      state.fishTimer -= dt;
-      if (state.fishTimer <= 0) {
-        state.fishTimer = (0.35 + Math.random() * 0.55) / aggr;
-        state.fishTarget = clamp(state.fishPos + (Math.random() - 0.5) * 0.50 * aggr, 0.08, 0.92);
-      }
-      state.fishPos += (state.fishTarget - state.fishPos) * Math.min(1, dt * 3.4 * aggr);
+    if (st.phase === 'dive') {
+      const sub = st.sub;
+      sub.propT += dt * 16;
+      if (sub.invulnT > 0) sub.invulnT = Math.max(0, sub.invulnT - dt);
 
-      const accel = holding ? -2.65 : 2.15;
-      state.barVel = clamp(state.barVel + accel * dt, -1.5, 1.5);
-      state.barPos += state.barVel * dt;
-      if (state.barPos < state.barHalf) {
-        state.barPos = state.barHalf;
-        state.barVel = Math.max(0, state.barVel * -0.25);
-      } else if (state.barPos > 1 - state.barHalf) {
-        state.barPos = 1 - state.barHalf;
-        state.barVel = Math.min(0, state.barVel * -0.25);
+      // O2 drain (faster in deeper high-pressure zones!)
+      const depthIdx = sub.y >= ZONE_Y[2] ? 2 : (sub.y >= ZONE_Y[1] ? 1 : 0);
+      const o2Rate = depthIdx === 2 ? 1.35 : (depthIdx === 1 ? 1.12 : 0.92);
+      st.o2 = Math.max(0, st.o2 - o2Rate * dt);
+      if (st.o2 <= 0) {
+        finishDive(false, 'Hết sạch O₂ dưới biển sâu!');
+        return;
       }
 
-      const inZone = Math.abs(state.fishPos - state.barPos) <= state.barHalf + 0.035;
-      if (inZone) {
-        state.progress = Math.min(1, state.progress + 0.36 * dt);
-        state.perfectTime += dt;
+      // Steer submarine smoothly toward pointer (clamped to unlocked depth!)
+      const maxY = ZONE_Y[spec.maxDepth + 1] - 12;
+      const ty = clamp(st.ptrY, 24, maxY);
+      const tx = clamp(st.ptrX, 32, W - 32);
+      const dx = tx - sub.x, dy = ty - sub.y, d = Math.hypot(dx, dy);
+      if (d > 6) {
+        const spd = Math.min(spec.speed, d * 3.8);
+        sub.vx += ((dx / d) * spd - sub.vx) * Math.min(1, 7 * dt);
+        sub.vy += ((dy / d) * spd - sub.vy) * Math.min(1, 7 * dt);
       } else {
-        state.progress = Math.max(0, state.progress - 0.18 * dt);
+        sub.vx *= 0.85; sub.vy *= 0.85;
       }
-      if (state.progress >= 1) finishCatch(true);
-      else if (state.progress <= 0) finishCatch(false);
+      sub.x = clamp(sub.x + sub.vx * dt, 30, W - 30);
+      sub.y = clamp(sub.y + sub.vy * dt, 22, maxY);
+      if (Math.abs(sub.vx) > 8) sub.dir = sub.vx >= 0 ? 1 : -1;
+
+      if (Math.random() < 0.25) {
+        st.bubbles.push({ x: sub.x - sub.dir * 26, y: sub.y + 3, r: 1.8 + Math.random() * 2, vy: -28 - Math.random() * 18, life: 0.9 });
+      }
+
+      // Surface with cargo -> WIN!
+      if (sub.y <= SURFACE_Y && st.cargo.length > 0) {
+        finishDive(true);
+        return;
+      }
+
+      // Tractor-beam capture nearby unlocked fish/chests if cargo has space
+      if (st.cargo.length < st.maxCargo) {
+        for (let i = st.entities.length - 1; i >= 0; i--) {
+          const e = st.entities[i];
+          if (e.locked) continue;
+          const dist = Math.hypot(e.x - sub.x, e.y - sub.y);
+          if (dist < 42) {
+            e.captureT += dt;
+            const needT = e.kind === 'chest' ? 0.35 : (e.depth === 2 ? 0.45 : 0.28);
+            if (e.captureT >= needT) {
+              st.entities.splice(i, 1);
+              st.cargo.push(e);
+              const label = e.kind === 'chest' ? (e.gold ? '📦 Rương Hoàng Kim!' : '🦪 Ngọc Chạng Vạng!') : `🐟 Bắt ${SPECIES[e.id]?.profile?.vi || 'Cá'}${e.mutant ? ' 🎨' : ''}!`;
+              addPop(sub.x, sub.y - 24, label, '#6ee7b7');
+              soundEffect('coin');
+              updateUI();
+              if (st.cargo.length >= st.maxCargo) {
+                st.status = '✅ Khoang đã đầy! Hãy lái tàu trồi lên mặt nước (hoặc bấm nút) để chốt lời!';
+                updateUI();
+              }
+              break;
+            }
+          } else {
+            e.captureT = Math.max(0, e.captureT - dt * 2);
+          }
+        }
+      }
+
+      // Hazard collision (Jellyfish / Sea Mines)
+      if (sub.invulnT <= 0) {
+        for (const h of st.hazards) {
+          if (h.depth > spec.maxDepth) continue;
+          if (Math.hypot(h.x - sub.x, h.y - sub.y) < h.r + 18) {
+            sub.hull--;
+            sub.invulnT = 1.3;
+            st.o2 = Math.max(0, st.o2 - 3.5);
+            st.shake = 8;
+            sub.vx = (sub.x >= h.x ? 1 : -1) * 160;
+            sub.vy = -90;
+            addPop(sub.x, sub.y - 24, h.kind === 'mine' ? '💣 NỔ THỦY LÔI! -1 Giáp' : '🪼 SỨA CHÍCH! -1 Giáp', '#fb7185');
+            soundEffect('alert');
+            if (sub.hull <= 0) {
+              finishDive(false, h.kind === 'mine' ? 'Tàu nổ tung vì Thủy Lôi!' : 'Tàu chập điện vì Sứa Độc!');
+              return;
+            }
+            break;
+          }
+        }
+      }
+      updateUI();
+    }
+
+    for (let i = st.bubbles.length - 1; i >= 0; i--) {
+      const b = st.bubbles[i]; b.y += b.vy * dt; b.life -= dt;
+      if (b.life <= 0) st.bubbles.splice(i, 1);
+    }
+    for (let i = st.pops.length - 1; i >= 0; i--) {
+      const p = st.pops[i]; p.y -= 24 * dt; p.life -= dt;
+      if (p.life <= 0) st.pops.splice(i, 1);
     }
   }
 
-  function draw() {
-    const cvs = el('castCanvas');
-    if (!cvs || !state) return;
-    const ctx = cvs.getContext?.('2d');
+  function render() {
+    const cv = el('castCanvas');
+    if (!cv || !st) return;
+    const ctx = cv.getContext('2d');
     if (!ctx) return;
-    ctx.clearRect(0, 0, W, H);
+    ensureSubImgs();
+    const spec = subSpec();
+    const lightR = spec.light * (selectedBait === 'glow' ? 1.24 : 1.0);
 
-    // 3-depth ocean backdrop
-    const skyG = ctx.createLinearGradient?.(0, 0, 0, H);
-    if (!skyG) return;
-    skyG.addColorStop(0, '#0f3654');
-    skyG.addColorStop(0.18, '#0b4a6e');
-    skyG.addColorStop(0.55, '#08314c');
-    skyG.addColorStop(1, '#031320');
-    ctx.fillStyle = skyG;
+    ctx.save();
+    if (st.shake > 0.2) ctx.translate((Math.random() - 0.5) * st.shake, (Math.random() - 0.5) * st.shake);
+
+    // 3-depth ocean gradient (gets very dark in Abyss!)
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0ea5e9');
+    bg.addColorStop(0.16, '#0369a1');
+    bg.addColorStop(0.45, '#0c2a4d');
+    bg.addColorStop(0.75, '#061326');
+    bg.addColorStop(1, '#020612');
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Water surface wave
-    const t = performance.now() * 0.002;
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let x = 0; x <= W; x += 16) {
-      const y = 38 + Math.sin(x * 0.035 + t) * 3;
-      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
+    // Surface line (Safe Extract Zone)
+    ctx.fillStyle = st.cargo.length > 0 && st.phase === 'dive' ? 'rgba(74, 222, 128, 0.25)' : 'rgba(186, 230, 253, 0.16)';
+    ctx.fillRect(0, 0, W, SURFACE_Y);
+    ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, SURFACE_Y); ctx.lineTo(W, SURFACE_Y); ctx.stroke();
 
-    // Depth zone dividers & lock tint (full width cleanly!)
-    const maxD = maxUnlockedDepth();
-    const zoneW = state.phase === 'reel' ? W - 54 : W;
-    const zoneNames = ['Tầng Nông', maxD >= 1 ? 'Tầng Giữa' : '🔒 Tầng Giữa (Lưới Lv.1)', maxD >= 2 ? 'Đáy Vực (Rương & Cá Hiếm)' : '🔒 Đáy Vực (Lưới Lv.2)'];
+    // Depth dividers & labels
+    const zLabels = ['Tầng Sáng (Lv.0)', 'Chạng Vạng (Tàu Lv.1)', 'Đáy Vực Tối · Cá Hiếm & Rương (Tàu Lv.2)'];
     for (let d = 0; d < 3; d++) {
-      const y0 = ZONE_Y[d], y1 = ZONE_Y[d + 1];
-      if (d > maxD) {
-        ctx.fillStyle = 'rgba(2, 10, 18, 0.46)';
-        ctx.fillRect(0, y0, zoneW, y1 - y0);
-      }
       if (d > 0) {
-        ctx.save();
-        ctx.strokeStyle = d > maxD ? 'rgba(248, 113, 113, 0.35)' : 'rgba(125, 211, 252, 0.24)';
-        ctx.setLineDash([5, 5]);
-        ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(zoneW, y0); ctx.stroke();
-        ctx.restore();
+        ctx.strokeStyle = 'rgba(148,163,184,0.28)'; ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.moveTo(0, ZONE_Y[d]); ctx.lineTo(W, ZONE_Y[d]); ctx.stroke();
+        ctx.setLineDash([]);
       }
-      ctx.fillStyle = d > maxD ? 'rgba(248, 180, 180, 0.72)' : 'rgba(186, 230, 253, 0.65)';
-      ctx.font = 'bold 10px system-ui, sans-serif';
-      ctx.fillText(zoneNames[d], 8, y0 + 13);
+      if (d > spec.maxDepth) {
+        ctx.fillStyle = 'rgba(2,6,23,0.58)';
+        ctx.fillRect(0, ZONE_Y[d], W, ZONE_Y[d + 1] - ZONE_Y[d]);
+      }
+      ctx.fillStyle = d > spec.maxDepth ? '#94a3b8' : 'rgba(224,242,254,0.72)';
+      ctx.font = 'bold 10px system-ui,sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText((d > spec.maxDepth ? '🔒 ' : '') + zLabels[d], 8, ZONE_Y[d] + 13);
     }
 
-    // Swimmers & Sunken Chests
-    for (const s of state.swimmers) {
-      const sy = s.y + Math.sin(s.bob) * 3.5;
+    // Entities (in Abyss during dive, only clearly visible inside headlight radius!)
+    for (const e of st.entities) {
+      const distSub = Math.hypot(e.x - st.sub.x, e.y - st.sub.y);
+      const inDark = st.phase === 'dive' && e.depth === 2 && distSub > lightR;
+      const alpha = e.locked ? 0.25 : (inDark ? 0.10 : 1);
       ctx.save();
-      ctx.translate(s.x, sy);
-      ctx.globalAlpha = s.locked ? 0.35 : 0.94;
-      if (s.kind === 'chest') {
-        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-        g.addColorStop(0, 'rgba(253, 224, 71, 0.78)');
-        g.addColorStop(1, 'rgba(253, 224, 71, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
-        const img = getIcon('ui/hf/gem_chest.png');
-        if (img?.complete && img.naturalWidth > 0) ctx.drawImage(img, -14, -14, 28, 28);
-        else { ctx.fillStyle = '#fbbf24'; ctx.fillRect(-10, -8, 20, 16); }
+      ctx.globalAlpha = alpha;
+      const y = e.y + Math.sin(e.bob) * 3;
+      if (e.kind === 'chest') {
+        ctx.fillStyle = e.gold ? 'rgba(250,204,21,0.32)' : 'rgba(56,189,248,0.28)';
+        ctx.beginPath(); ctx.arc(e.x, y, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '20px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(e.gold ? '📦' : '🦪', e.x, y + 7);
       } else {
-        if (s.mutant || s.rare) {
-          const glowCol = s.mutant ? 'rgba(253, 224, 71, 0.70)' : 'rgba(192, 132, 252, 0.55)';
-          const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-          g.addColorStop(0, glowCol);
-          g.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = g;
-          ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+        if (e.mutant) {
+          ctx.fillStyle = 'rgba(250,204,21,0.30)';
+          ctx.beginPath(); ctx.arc(e.x, y, e.size * 0.56, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.scale(s.dir < 0 ? 1 : -1, 1);
-        const img = getIcon(SPECIES[s.id]?.iconUrl);
-        if (img?.complete && img.naturalWidth > 0) {
-          const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-          const fh = s.size, fw = fh * aspect;
-          ctx.drawImage(img, -fw * 0.5, -fh * 0.5, fw, fh);
-        } else {
-          ctx.fillStyle = s.mutant ? '#fde047' : '#7dd3fc';
-          ctx.beginPath(); ctx.ellipse(0, 0, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
-        }
+        const im = getIcon(SPECIES[e.id]?.iconUrl);
+        ctx.translate(e.x, y);
+        ctx.scale(e.dir >= 0 ? 1 : -1, 1);
+        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -e.size * 0.5, -e.size * 0.42, e.size, e.size * 0.84);
       }
       ctx.restore();
+      if (e.captureT > 0) {
+        ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(e.x, y, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, e.captureT / 0.35)); ctx.stroke();
+      }
     }
 
-    // Aim reticle sized to actual netRadius!
-    const rad = netRadius();
-    if (state.phase === 'aim') {
-      const ax = state.aimX, ay = state.aimY;
+    // Hazards (Mines & Jellyfish)
+    for (const h of st.hazards) {
+      if (h.depth > spec.maxDepth) continue;
+      const distSub = Math.hypot(h.x - st.sub.x, h.y - st.sub.y);
+      const inDark = st.phase === 'dive' && h.depth === 2 && distSub > lightR * 1.05;
       ctx.save();
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 2.2;
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath(); ctx.arc(ax, ay, rad * 0.55, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.28)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(ax, ay, rad, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath(); ctx.arc(ax, ay, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = inDark ? 0.14 : 0.95;
+      ctx.fillStyle = 'rgba(244,63,94,0.24)';
+      ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '19px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(h.kind === 'mine' ? '💣' : '🪼', h.x, h.y + 6);
       ctx.restore();
     }
 
-    // Sinking net arc
-    if (state.phase === 'sink' || state.phase === 'reel') {
-      const p = state.phase === 'reel' ? 1 : state.castProg;
-      const nx = state.castStart.x + (state.castTarget.x - state.castStart.x) * p;
-      const ny = state.castStart.y + (state.castTarget.y - state.castStart.y) * p - Math.sin(p * Math.PI) * 28;
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(state.castStart.x, 12); ctx.lineTo(nx, ny); ctx.stroke();
+    // Submarine & Headlight Cone!
+    const sub = st.sub;
+    if (st.phase === 'dive') {
+      ctx.save();
+      const lg = ctx.createRadialGradient(sub.x + sub.dir * 26, sub.y + 4, 8, sub.x + sub.dir * 26, sub.y + 4, lightR);
+      lg.addColorStop(0, 'rgba(254, 240, 138, 0.34)');
+      lg.addColorStop(0.65, 'rgba(125, 211, 252, 0.14)');
+      lg.addColorStop(1, 'rgba(125, 211, 252, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.arc(sub.x + sub.dir * 26, sub.y + 4, lightR, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    const blink = sub.invulnT > 0 && Math.floor(st.t * 16) % 2 === 0;
+    if (!blink) {
+      ctx.save();
+      ctx.translate(sub.x, sub.y);
+      ctx.scale(sub.dir, 1);
+      const hull = subImgs.hull;
+      const prop = subImgs.props[Math.floor(sub.propT) % 4];
+      if (prop && prop.complete && prop.naturalWidth > 0) ctx.drawImage(prop, -36, -6, 16, 16);
+      if (hull && hull.complete && hull.naturalWidth > 0) ctx.drawImage(hull, -26, -22, 52, 44);
+      else { ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(0, 0, 22, 13, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
 
-      const r = 10 + p * (rad * 0.62);
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(nx, ny, r, 0, Math.PI * 2); ctx.stroke();
-      for (let a = 0; a < 6; a++) {
-        const ang = (a / 6) * Math.PI * 2 + p;
-        ctx.beginPath();
-        ctx.moveTo(nx, ny);
-        ctx.lineTo(nx + Math.cos(ang) * r, ny + Math.sin(ang) * r);
-        ctx.stroke();
+    // Bubbles
+    ctx.fillStyle = 'rgba(224,242,254,0.5)';
+    for (const b of st.bubbles) {
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Dive HUD bar at top
+    if (st.phase === 'dive') {
+      const o2Pct = clamp(st.o2 / Math.max(1, st.maxO2), 0, 1);
+      ctx.fillStyle = 'rgba(15,23,42,0.78)'; ctx.fillRect(8, 6, 170, 18);
+      ctx.fillStyle = o2Pct < 0.25 ? '#f43f5e' : '#38bdf8'; ctx.fillRect(8, 6, 170 * o2Pct, 18);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(`🫧 O₂: ${Math.ceil(st.o2)}s`, 14, 19);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`🛡️ Giáp: ${'❤️'.repeat(Math.max(0, sub.hull))} · 🎒 Khoang: ${st.cargo.length}/${st.maxCargo}`, W - 10, 19);
+      if (st.cargo.length > 0) {
+        ctx.textAlign = 'center'; ctx.fillStyle = '#4ade80';
+        ctx.fillText('▲ LÊN MẶT NƯỚC ĐỂ CHỐT LỜI ▲', W * 0.5, 33);
       }
     }
 
-    // Tension reel gauge on the right side
-    if (state.phase === 'reel') {
-      const gx = W - 46, gy = 20, gw = 22, gh = H - 40;
-      ctx.fillStyle = 'rgba(6, 18, 28, 0.88)';
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
-      ctx.lineWidth = 1.6;
-      ctx.fillRect(gx, gy, gw, gh);
-      ctx.strokeRect(gx, gy, gw, gh);
-
-      const barTop = gy + (state.barPos - state.barHalf) * gh;
-      const barH = state.barHalf * 2 * gh;
-      const inZone = Math.abs(state.fishPos - state.barPos) <= state.barHalf + 0.035;
-      ctx.fillStyle = inZone ? 'rgba(52, 211, 153, 0.86)' : 'rgba(251, 191, 36, 0.62)';
-      ctx.fillRect(gx + 2, barTop, gw - 4, barH);
-
-      const fy = gy + state.fishPos * gh;
-      ctx.fillStyle = state.hookedKind === 'chest' ? '#fbbf24' : '#ffffff';
-      ctx.beginPath(); ctx.arc(gx + gw * 0.5, fy, 7.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.arc(gx + gw * 0.5 + 2.5, fy - 1.5, 1.8, 0, Math.PI * 2); ctx.fill();
-
-      // Progress bar
-      const px = W - 16, pw = 8;
-      ctx.fillStyle = 'rgba(6, 18, 28, 0.88)';
-      ctx.fillRect(px, gy, pw, gh);
-      const fillH = clamp(state.progress, 0, 1) * gh;
-      ctx.fillStyle = state.progress > 0.7 ? '#34d399' : (state.progress > 0.35 ? '#38bdf8' : '#f43f5e');
-      ctx.fillRect(px + 1, gy + gh - fillH, pw - 2, fillH);
+    // Popups
+    for (const p of st.pops) {
+      ctx.save();
+      ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+      ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0f172a'; ctx.fillText(p.text, p.x + 1, p.y + 1);
+      ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
+      ctx.restore();
     }
-
-    // Result banner
-    if (state.phase === 'result' && state.result) {
-      ctx.fillStyle = 'rgba(5, 18, 30, 0.84)';
-      ctx.fillRect(16, H * 0.5 - 38, W - 32, 76);
-      ctx.strokeStyle = state.result.ok ? '#34d399' : '#f43f5e';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(16, H * 0.5 - 38, W - 32, 76);
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 13.5px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(state.result.title, W * 0.5, H * 0.5 - 6);
-      if (state.result.sub) {
-        ctx.fillStyle = '#bae6fd';
-        ctx.font = '12px system-ui, sans-serif';
-        ctx.fillText(state.result.sub, W * 0.5, H * 0.5 + 18);
-      }
-      ctx.textAlign = 'left';
-    }
+    ctx.restore();
   }
 
   function loop(ts) {
     const dlg = el('ecoCastModal');
     if (!dlg?.open) { raf = 0; return; }
-    const dt = Math.min(0.05, Math.max(0.001, (ts - (lastTs || ts)) / 1000));
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     step(dt);
-    draw();
-    updateUI();
+    render();
     raf = requestAnimationFrame(loop);
   }
 
+  function bindInputs() {
+    if (bound) return;
+    const cv = el('castCanvas');
+    const btn = el('castActionBtn');
+    if (!cv || !btn) return;
+    bound = true;
+    const toLocal = (e) => {
+      const r = cv.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) / Math.max(1, r.width)) * W, y: ((e.clientY - r.top) / Math.max(1, r.height)) * H };
+    };
+    cv.addEventListener('pointermove', (e) => {
+      if (!st || st.phase !== 'dive') return;
+      const p = toLocal(e); st.ptrX = p.x; st.ptrY = p.y;
+    });
+    cv.addEventListener('pointerdown', (e) => {
+      if (!st) return;
+      const p = toLocal(e); st.ptrX = p.x; st.ptrY = p.y;
+      if (st.phase !== 'dive') startDive();
+    });
+    btn.addEventListener('click', () => startDive());
+  }
+
   function open() {
-    if (!active() || !FishEconomy.ready()) return;
     const dlg = el('ecoCastModal');
     if (!dlg) return;
-    resetState();
+    bindInputs();
+    ensureSubImgs();
     lastBaitKey = '';
-    if (!dlg.open) dlg.showModal();
+    resetState();
+    if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal();
     updateUI();
-    draw();
-    if (!raf) {
-      lastTs = performance.now();
-      raf = requestAnimationFrame(loop);
-    }
+    lastTs = performance.now();
+    if (!raf) raf = requestAnimationFrame(loop);
   }
 
   function close() {
-    holding = false;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
     const dlg = el('ecoCastModal');
     if (dlg?.open) dlg.close();
   }
 
-  function canvasPoint(e) {
-    const cvs = el('castCanvas');
-    if (!cvs) return { x: W * 0.5, y: H * 0.5 };
-    const r = cvs.getBoundingClientRect();
-    return {
-      x: ((e.clientX - r.left) / Math.max(1, r.width)) * W,
-      y: ((e.clientY - r.top) / Math.max(1, r.height)) * H,
-    };
-  }
-
-  function bindEvents() {
-    const cvs = el('castCanvas');
-    const btn = el('castActionBtn');
-    const dlg = el('ecoCastModal');
-    if (cvs) {
-      cvs.addEventListener('pointermove', (e) => {
-        if (!state || state.phase !== 'aim') return;
-        const pt = canvasPoint(e);
-        const maxY = ZONE_Y[maxUnlockedDepth() + 1] - 10;
-        state.pointerAim = true;
-        state.aimX = clamp(pt.x, 42, W - 76);
-        state.aimY = clamp(pt.y, ZONE_Y[0] + 8, maxY);
-      });
-      cvs.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        if (!state) return;
-        if (state.phase === 'aim') {
-          const pt = canvasPoint(e);
-          throwNet(pt.x, pt.y);
-        } else if (state.phase === 'reel') {
-          holding = true;
-        }
-      });
-      window.addEventListener('pointerup', () => { holding = false; });
-      window.addEventListener('pointercancel', () => { holding = false; });
-    }
-    if (btn) {
-      btn.addEventListener('pointerdown', (e) => {
-        if (!state) return;
-        if (state.phase === 'reel') {
-          e.preventDefault();
-          holding = true;
-        }
-      });
-      btn.addEventListener('click', () => {
-        if (!state) return;
-        if (state.phase === 'idle' || state.phase === 'result') startAim();
-        else if (state.phase === 'aim') throwNet();
-      });
-    }
-    if (dlg) {
-      dlg.addEventListener('close', () => { holding = false; });
-    }
-    window.addEventListener('keydown', (e) => {
-      const d = el('ecoCastModal');
-      if (!d?.open || !state) return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        if (state.phase === 'idle' || state.phase === 'result') startAim();
-        else if (state.phase === 'aim') throwNet();
-        else if (state.phase === 'reel') holding = true;
-      }
-    });
-    window.addEventListener('keyup', (e) => {
-      if (e.code === 'Space') holding = false;
-    });
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindEvents);
-  else bindEvents();
-
-  window.FishCast = {
-    COST: CAST_COST,
-    BAITS,
-    open,
-    close,
-    setBait,
-    upgradeNet: upgradeNetFromModal,
-    startAim,
-    throwNet,
-    step,
-    finishCatch,
-    pickPool,
-    castsLeftToday,
-    cooldownLeft,
-    _state: () => state,
-    _setHold: (v) => { holding = !!v; },
-  };
+  window.FishCast = { open, close, setBait, upgradeNet: upgradeSubFromModal, castsLeftToday, dailyMax };
 })();

@@ -28,11 +28,38 @@
       maxHp: 210,
       atk: 13,
       role: 'Sục +0.35 O₂/giây & hỗ trợ húc Boss Raid bảo vệ tổ (chết tự hồi sinh sau 2 ngày)'
+    },
+    maid_meat: {
+      id: 'maid_meat',
+      name: 'Mèo Hầu Gái Nâu (Rải Thịt)',
+      icon: 'ui/pets/maid_brown.png',
+      price: 1950,
+      maxHp: 165,
+      atk: 8,
+      role: 'Thấy cá ăn thịt dưới 50% độ đói là bơi tới trước mặt rải thịt (tốn 12 xu/lần rải · hết xu tự nghỉ, hồi sinh sau 2 ngày)'
+    },
+    maid_pellet: {
+      id: 'maid_pellet',
+      name: 'Mèo Hầu Gái Hồng (Rải Cám)',
+      icon: 'ui/pets/maid_pink.png',
+      price: 1650,
+      maxHp: 165,
+      atk: 8,
+      role: 'Thấy cá ăn cám dưới 50% độ đói là bơi tới trước mặt rải cám (tốn 5 xu/lần rải · hết xu tự nghỉ, hồi sinh sau 2 ngày)'
+    },
+    reindeer: {
+      id: 'reindeer',
+      name: 'Tuần Lộc Tặng Quà',
+      icon: 'ui/pets/reindeer_0.png',
+      price: 1400,
+      maxHp: 175,
+      atk: 10,
+      role: 'Bơi mang túi quà khắp bể · BẤM VÀO NAI để mở bảng Tặng Cá hoặc Tặng Xu cho Bạn Bè Online! (hồi sinh sau 2 ngày)'
     }
   };
   const PET_IDS = Object.keys(PET_DEFS);
 
-  const SPR = { loaded: false, starfish: [], seahorse: [], dolphin: [] };
+  const SPR = { loaded: false, starfish: [], seahorse: [], dolphin: [], maid_meat: [], maid_pellet: [], reindeer: [] };
   function ensureSprites() {
     if (SPR.loaded || typeof Image === 'undefined') return;
     SPR.loaded = true;
@@ -41,6 +68,11 @@
       SPR.starfish.push(mk(`ui/pets/starfish_${i}.png`));
       SPR.seahorse.push(mk(`ui/pets/seahorse_${i}.png`));
       SPR.dolphin.push(mk(`ui/pets/dolphin_${i}.png`));
+    }
+    SPR.maid_meat.push(mk('ui/pets/maid_brown.png'));
+    SPR.maid_pellet.push(mk('ui/pets/maid_pink.png'));
+    for (let i = 0; i < 18; i++) {
+      SPR.reindeer.push(mk(`ui/pets/reindeer_${i}.png`));
     }
   }
 
@@ -95,7 +127,11 @@
     const def = PET_DEFS[id];
     const floorY = world.h - SAND_H - 18;
     const cx = clamp(world.cam.x || world.w * 0.5, 220, world.w - 220);
-    const y = id === 'starfish' ? floorY - 12 : (id === 'dolphin' ? clamp(WATER_TOP + 220, WATER_TOP + 120, floorY - 220) : clamp(world.h * 0.55, WATER_TOP + 140, floorY - 120));
+    const y = id === 'starfish'
+      ? floorY - 12
+      : (id === 'dolphin'
+        ? clamp(WATER_TOP + 220, WATER_TOP + 120, floorY - 220)
+        : clamp(world.h * (id.startsWith('maid_') || id === 'reindeer' ? 0.48 : 0.55), WATER_TOP + 140, floorY - 120));
     const actor = {
       id, x: cx + (Math.random() - 0.5) * 260, y, dir: Math.random() < 0.5 ? 1 : -1,
       frameT: 0, cd: 0.4, atkCd: 0.8, grazeCd: 0, phase: Math.random() * 6.28,
@@ -195,12 +231,16 @@
 
   function handleClick(wx, wy) {
     for (const pet of petActors.values()) {
-      const hitR = pet.id === 'dolphin' ? 62 : 48;
+      const hitR = pet.id === 'dolphin' ? 62 : (pet.id === 'reindeer' || pet.id.startsWith('maid_') ? 54 : 48);
       if (Math.hypot(wx - pet.x, wy - pet.y) <= hitR) {
         selectedPetId = pet.id;
         world.selectedUid = null;
         soundEffect('ui');
         window.updateSidebarUI?.();
+        if (pet.id === 'reindeer') {
+          window.HappyOnline?.openFriendGiftModal?.();
+          return true;
+        }
         const app = document.querySelector?.('.app');
         if (app && app.classList.contains('sidebar-hidden') && !app.classList.contains('zen') && !app.classList.contains('live')) {
           window.toggleSidebar?.();
@@ -263,6 +303,7 @@
         <div class="insp-bar"><span>Lực</span><div class="bar-wrap"><div class="bar-fill" style="width:${staPct}%;background:#38bdf8"></div></div><b>${staPct}%</b></div>
       </div>
       <div style="margin-top:8px;display:flex;gap:5px;flex-wrap:wrap">
+        ${pet.id === 'reindeer' ? `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" style="width:100%;margin-bottom:4px" onclick="HappyOnline.openFriendGiftModal()">🎁 Mở Bảng Tặng Quà Bạn Bè (Cá / Xu)</button>` : ''}
         <button type="button" class="hf-chip ${ord === 'auto' ? 'active' : ''}" onclick="EcoCrew.setPetOrder('${pet.id}','auto')">✨ Tự động</button>
         <button type="button" class="hf-chip ${ord === 'come' ? 'active' : ''}" onclick="EcoCrew.setPetOrder('${pet.id}','come')">📍 Gọi lại ăn</button>
         <button type="button" class="hf-chip ${ord === 'shelter' ? 'active' : ''}" onclick="EcoCrew.setPetOrder('${pet.id}','shelter')">🛡️ Trú hang</button>
@@ -613,11 +654,13 @@
         continue;
       }
 
-      // Priority 2: WHOLE-TANK SMART FOOD SEEKING (cám / thịt anywhere in the 2600px tank!)
-      const wantsFood = pet.hunger < 76 || pet.order === 'come';
+      // Priority 2: WHOLE-TANK SMART FOOD SEEKING (maids only eat stale leftover food so they never steal fresh food from hungry fish!)
+      const isMaid = pet.id === 'maid_meat' || pet.id === 'maid_pellet';
+      const wantsFood = isMaid ? (pet.hunger < 48 || pet.order === 'come') : (pet.hunger < 76 || pet.order === 'come');
       if (wantsFood && Array.isArray(world.pellets) && world.pellets.length) {
         let bestP = null, bestPD = Infinity;
         for (const p of world.pellets) {
+          if (isMaid && (p.age || 0) < 12) continue;
           const d = Math.hypot(p.x - pet.x, p.y - pet.y);
           if (d < bestPD) { bestPD = d; bestP = p; }
         }
@@ -837,6 +880,71 @@
             world.bubbles.push({ x: pet.x - pet.dir * 38, y: pet.y + 8, r: 2.6 + Math.random() * 2.4, vy: -46 - Math.random() * 24, wobble: Math.random() * 6 });
           }
         }
+      } else if (pet.id === 'maid_meat' || pet.id === 'maid_pellet') {
+        const foodType = pet.id === 'maid_meat' ? 'meat' : 'pellet';
+        const cost = foodType === 'meat' ? (window.FishEconomy?.COST?.meat || 12) : (window.FishEconomy?.COST?.feed || 5);
+        const allowFighterMeat = pet.id === 'maid_meat' && !hasPet('maid_pellet');
+        let target = null, bestScore = Infinity;
+        for (const f of world.fishes) {
+          if (!f || f.isBoss || f.isArenaNpc || f.isKeeper || f.onDryRock || f.hiddenInCave || f.hp <= 0) continue;
+          if ((f.hunger ?? 100) >= 50) continue;
+          if ((world.timeSec - (f._maidFedAt || -999)) < 5.5) continue;
+          const isCarn = f.p?.group === 'predator' || f.p?.diet === 'carnivore';
+          if (pet.id === 'maid_meat') {
+            if (!isCarn && !(allowFighterMeat && f.p?.group === 'fighter' && f.p?.diet !== 'herbivore')) continue;
+          } else {
+            if (isCarn) continue;
+          }
+          const alreadyFed = Array.isArray(world.pellets) && world.pellets.some(p => p.type === foodType && Math.hypot(p.x - f.x, p.y - f.y) < 120);
+          if (alreadyFed) continue;
+          const sc = (f.hunger || 0) * 8 + Math.hypot(f.x - pet.x, f.y - pet.y) * 0.15;
+          if (sc < bestScore) { bestScore = sc; target = f; }
+        }
+        if (target) {
+          const frontX = clamp(target.x + (target.facing || 1) * 58, 55, world.w - 55);
+          const frontY = clamp(target.y - 12, WATER_TOP + 62, floorY - 30);
+          const dx = frontX - pet.x, dy = frontY - pet.y, len = Math.max(1, Math.hypot(dx, dy));
+          pet.dir = dx >= 0 ? 1 : -1;
+          pet.x = clamp(pet.x + (dx / len) * 198 * dt, 48, world.w - 48);
+          pet.y = clamp(pet.y + (dy / len) * 198 * dt, WATER_TOP + 58, floorY - 28);
+          pet.stamina = Math.max(0, pet.stamina - 1.5 * dt);
+          pet.hunger = Math.max(0, pet.hunger - 0.35 * dt);
+          if (len < 54 && pet.cd <= 0) {
+            pet.dir = target.x >= pet.x ? 1 : -1;
+            const canPay = !isSurvival() || (window.FishEconomy?.account?.().cash >= cost && window.FishEconomy.spend(cost, pet.id === 'maid_meat' ? 'Mèo Hầu Gái rải thịt' : 'Mèo Hầu Gái rải cám'));
+            if (canPay) {
+              const dropX = clamp(target.x + (target.facing || 1) * 32, 42, world.w - 42);
+              const dropY = clamp(target.y - 10, WATER_TOP + 45, floorY - 26);
+              if (typeof window.spawnFoodPellet === 'function') {
+                window.spawnFoodPellet(dropX, dropY, foodType, { vx: (target.x - dropX) * 0.4, vy: 8 });
+              }
+              target._maidFedAt = world.timeSec;
+              pet.workCount++;
+              pet.cd = 3.0;
+              fxPuffs.push({ x: dropX, y: dropY, col: foodType === 'meat' ? '#fca5a5' : '#fde047', r: 5.5, life: 0.65, max: 0.65 });
+              addPopup(pet.x, pet.y - 36, foodType === 'meat' ? '🍖 Rải thịt!' : '🥣 Rải cám!', foodType === 'meat' ? '#fda4af' : '#fde047');
+              soundEffect('feed', dropX, dropY);
+            } else {
+              pet.cd = 6.5;
+            }
+          }
+        } else {
+          pet.stamina = Math.min(100, pet.stamina + 3.5 * dt);
+          pet.x += pet.dir * 68 * dt;
+          if (pet.x < 120) { pet.x = 120; pet.dir = 1; }
+          else if (pet.x > world.w - 120) { pet.x = world.w - 120; pet.dir = -1; }
+          pet.y = clamp(world.h * 0.48 + Math.sin(world.timeSec * 1.3 + pet.phase) * 80, WATER_TOP + 100, floorY - 90);
+        }
+      } else if (pet.id === 'reindeer') {
+        pet.stamina = Math.min(100, pet.stamina + 3.2 * dt);
+        pet.x += pet.dir * 92 * dt;
+        if (pet.x < 130) { pet.x = 130; pet.dir = 1; }
+        else if (pet.x > world.w - 130) { pet.x = world.w - 130; pet.dir = -1; }
+        pet.y = clamp(world.h * 0.44 + Math.sin(world.timeSec * 1.7 + pet.phase) * 76, WATER_TOP + 105, floorY - 120);
+        if (pet.cd <= 0) {
+          pet.cd = 0.85;
+          fxPuffs.push({ x: pet.x - pet.dir * 26, y: pet.y - 6, col: '#fde047', r: 3.4, life: 0.55, max: 0.55 });
+        }
       }
     }
 
@@ -896,17 +1004,33 @@
     for (const pet of petActors.values()) {
       const frames = SPR[pet.id];
       const im = frames && frames[Math.floor(pet.frameT) % frames.length];
+      const isMaid = pet.id === 'maid_meat' || pet.id === 'maid_pellet';
+      const bobY = isMaid ? Math.sin(world.timeSec * 4.8 + pet.phase) * 3.5 : 0;
       ctx.save();
-      ctx.translate(pet.x, pet.y);
-      const flip = pet.id === 'dolphin' ? (pet.dir < 0 ? -1 : 1) : (pet.id === 'seahorse' ? (pet.dir > 0 ? -1 : 1) : 1);
+      ctx.translate(pet.x, pet.y + bobY);
+      const flip = (pet.id === 'dolphin' || isMaid || pet.id === 'reindeer') ? (pet.dir < 0 ? -1 : 1) : (pet.id === 'seahorse' ? (pet.dir > 0 ? -1 : 1) : 1);
       ctx.scale(flip, 1);
+      if (isMaid) ctx.rotate(Math.sin(world.timeSec * 4.2 + pet.phase) * 0.06);
       if (pet.resting) ctx.globalAlpha = 0.72;
       if (pet.hitFlash > 0) ctx.globalAlpha = 0.55;
-      const w = pet.id === 'dolphin' ? 114 : (pet.id === 'seahorse' ? 56 : 62);
-      const h = pet.id === 'dolphin' ? 72 : (pet.id === 'seahorse' ? 78 : 61);
+      const w = pet.id === 'dolphin' ? 114 : (pet.id === 'seahorse' ? 56 : (isMaid ? 66 : (pet.id === 'reindeer' ? 76 : 62)));
+      const h = pet.id === 'dolphin' ? 72 : (pet.id === 'seahorse' ? 78 : (isMaid ? 71 : (pet.id === 'reindeer' ? 63 : 61)));
       if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -w * 0.5, -h * 0.5, w, h);
       else { ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
+      if (pet.id === 'reindeer') {
+        ctx.save();
+        ctx.font = '13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🎁', pet.x, pet.y - 36);
+        ctx.restore();
+      } else if (isMaid) {
+        ctx.save();
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(pet.id === 'maid_meat' ? '🍖' : '🥣', pet.x, pet.y - 38 + bobY);
+        ctx.restore();
+      }
       if (selectedPetId === pet.id) {
         ctx.save();
         ctx.strokeStyle = '#38bdf8';

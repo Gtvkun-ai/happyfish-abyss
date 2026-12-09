@@ -3,7 +3,7 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
-  const CLIENT_BUILD = '20261209z60';
+  const CLIENT_BUILD = '20261209z61';
   const UPDATE_POLL_MS = 45000;
   let updateReloading = false;
   let updatePollTimer = null;
@@ -62,6 +62,12 @@
   let loadingMarket = false;
   let pausedByGate = false;
   let initialized = false;
+  let incomingFriendReqCount = 0;
+  let announcedFriendReqs = new Set();
+  let giftMode = 'coins';
+  let giftFriendId = '';
+  let giftNote = '';
+  let sendingGift = false;
 
   const el = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -153,6 +159,23 @@
     } else {
       badge.textContent = '';
       badge.hidden = true;
+    }
+  }
+
+  function updateFriendBadge(count) {
+    incomingFriendReqCount = Math.max(0, Number(count) || 0);
+    const badge = el('civFriendBadge');
+    if (badge) {
+      if (incomingFriendReqCount > 0) {
+        badge.textContent = incomingFriendReqCount > 99 ? '99+' : String(incomingFriendReqCount);
+        badge.hidden = false;
+      } else {
+        badge.textContent = '';
+        badge.hidden = true;
+      }
+    }
+    if (el('civilizationPanel')?.open) {
+      window.Civilization?.render?.(true);
     }
   }
 
@@ -328,15 +351,43 @@
   }
 
   async function refreshInboxBadge() {
-    if (!sb || !user) { updateNavBadge(0); return 0; }
+    if (!sb || !user) { updateNavBadge(0); updateFriendBadge(0); return 0; }
     await processAutoInbox();
-    const { count, error } = await sb
-      .from('player_inbox')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .eq('claimed', false);
-    const n = error ? 0 : (count || 0);
+    const [inbRes, reqRes] = await Promise.all([
+      sb.from('player_inbox')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .eq('claimed', false),
+      sb.from('friendships')
+        .select('id, requester_id')
+        .eq('addressee_id', user.id)
+        .eq('status', 'pending'),
+    ]);
+    const n = inbRes.error ? 0 : (inbRes.count || 0);
     updateNavBadge(n);
+
+    if (!reqRes.error) {
+      const reqs = reqRes.data || [];
+      updateFriendBadge(reqs.length);
+      const freshReqs = reqs.filter(r => r.id && !announcedFriendReqs.has(r.id));
+      if (freshReqs.length) {
+        for (const r of freshReqs) announcedFriendReqs.add(r.id);
+        let senderNames = `${freshReqs.length} người chơi`;
+        try {
+          const reqIds = [...new Set(freshReqs.map(r => r.requester_id).filter(Boolean))];
+          if (reqIds.length) {
+            const { data: profs } = await sb.from('profiles').select('id, display_name').in('id', reqIds);
+            if (profs?.length) senderNames = profs.map(p => p.display_name || 'Ngư Dân').join(', ');
+          }
+        } catch {}
+        const msg = `💌 Có lời mời kết bạn mới từ ${senderNames}! Mở Văn minh → 👥 Bạn bè để check.`;
+        FishEconomy.notice(msg);
+        window.addPopup?.(getWorld()?.cam?.x || 900, 175, `💌 Kết bạn: ${senderNames}`, '#f472b6');
+        window.addLog?.(`💌 <b>Lời mời kết bạn mới</b> từ <b>${esc(senderNames)}</b> — mở <b>Văn minh → 👥 Bạn bè</b> để Chấp nhận / Từ chối!`, 'birth');
+        window.soundEffect?.('coin');
+        if (el('civilizationPanel')?.open && el('civFriendsHost')) refreshFriends();
+      }
+    }
     return n;
   }
 
@@ -415,7 +466,10 @@
     cachedMyListings = [];
     cachedInbox = [];
     if (inboxPollTimer) { clearInterval(inboxPollTimer); inboxPollTimer = null; }
+    announcedFriendReqs.clear();
     updateNavBadge(0);
+    updateFriendBadge(0);
+    el('friendGiftModal')?.close?.();
     el('onlineMarketModal')?.close?.();
     FishEconomy.resetGame?.(true);
     openAuthGate();
@@ -907,6 +961,8 @@
       } else {
         friendProfiles = new Map();
       }
+      const inReqCount = cachedFriendships.filter(r => r.status === 'pending' && r.addressee_id === user.id).length;
+      updateFriendBadge(inReqCount);
     } catch (e) {
       console.warn('Refresh friends failed:', e);
     } finally {
@@ -1054,8 +1110,9 @@
                   <b>👤 ${esc(name)}</b>
                   <span class="civ-pill civ-positive">🤝 Bạn bè</span>
                 </div>
-                <div class="civ-row" style="border:none;padding-bottom:0;margin-top:6px;gap:6px">
+                <div class="civ-row" style="border:none;padding-bottom:0;margin-top:6px;gap:6px;flex-wrap:wrap">
                   <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${otherId}')">👁️ Xem bể mini</button>
+                  <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.openFriendGiftModal('${otherId}')">🦌 Tặng quà</button>
                   <button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.removeFriendship('${r.id}')">✖ Hủy bạn</button>
                 </div>
               </article>
@@ -1355,6 +1412,189 @@
     window.startFriendFriendlyDuel?.(ownerName, champion);
   }
 
+  function renderFriendGiftBody() {
+    const body = el('friendGiftBody');
+    if (!body) return;
+    if (!sb || !user) {
+      body.innerHTML = `<div class="online-empty">🔒 Đăng nhập tài khoản Online để gửi quà cho bạn bè.<div style="margin-top:8px"><button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="document.getElementById('friendGiftModal').close();HappyOnline.openAuthGate()">🔑 Đăng nhập ngay</button></div></div>`;
+      return;
+    }
+
+    const accepted = cachedFriendships.filter(r => r.status === 'accepted');
+    if (!accepted.length) {
+      body.innerHTML = `<div class="online-empty">🦌 Tuần Lộc chưa có địa chỉ bạn bè nào để giao quà!<br><small>Hãy kết bạn trước ở mục <b>Văn minh → 👥 Bạn bè</b> rồi bấm vào Nai để gửi Cá hoặc Xu.</small><div style="margin-top:10px"><button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="document.getElementById('friendGiftModal').close();Civilization.open('friends')">👥 Mở Kết Bạn</button></div></div>`;
+      return;
+    }
+
+    const friends = accepted.map(r => {
+      const fid = r.requester_id === user.id ? r.addressee_id : r.requester_id;
+      return { id: fid, name: friendProfiles.get(fid) || 'Ngư Dân' };
+    });
+    if (!friends.some(f => f.id === giftFriendId)) giftFriendId = friends[0].id;
+
+    const w = getWorld();
+    const cash = Math.max(0, Math.round(Number(FishEconomy.account?.().cash) || 0));
+    const inRaid = !!(w?.eventState?.active && window.isRaidEvent?.());
+    const giftableFish = (w?.fishes || []).filter(f => !f.isBoss && !f.isKeeper && !f.favorite && f.hp > 0);
+
+    const headHtml = `
+      <div class="online-bar" style="margin-bottom:8px;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:200px">
+          <b>🎁 Gửi tới:</b>
+          <select id="giftFriendSelect" onchange="HappyOnline.setGiftTarget(this.value)" style="flex:1;padding:6px 8px;border-radius:8px;border:1.5px solid #7dd3fc;font-weight:700">
+            ${friends.map(f => `<option value="${f.id}" ${f.id === giftFriendId ? 'selected' : ''}>👤 ${esc(f.name)}</option>`).join('')}
+          </select>
+        </div>
+        <span>💰 Ví hiện có: <b style="color:#b45309">${fmtXu(cash)}</b></span>
+      </div>
+      <div style="margin-bottom:8px">
+        <input id="giftNoteInput" type="text" maxlength="60" placeholder="Lời chúc gửi bạn (không bắt buộc)..." value="${esc(giftNote)}" oninput="HappyOnline.setGiftNote(this.value)" style="width:100%;padding:7px 10px;border-radius:8px;border:1.5px solid #cbd5e1;box-sizing:border-box">
+      </div>
+      <div class="online-tabs" style="margin-bottom:8px">
+        <button type="button" class="online-tab ${giftMode === 'coins' ? 'active' : ''}" onclick="HappyOnline.setGiftMode('coins')">💰 Tặng Xu</button>
+        <button type="button" class="online-tab ${giftMode === 'fish' ? 'active' : ''}" onclick="HappyOnline.setGiftMode('fish')">🐟 Tặng Cá (${giftableFish.length})</button>
+      </div>
+    `;
+
+    let tabHtml = '';
+    if (inRaid) {
+      tabHtml = '<div class="online-empty">⚔️ Đang có Raid Boss — đợi qua đợt Raid rồi Tuần Lộc mới xuất phát giao quà nhé!</div>';
+    } else if (giftMode === 'coins') {
+      const defAmt = Math.min(cash >= 100 ? 100 : Math.max(10, cash), 500000);
+      tabHtml = `
+        <div class="online-msg" style="margin-bottom:8px">🦌 Gửi xu trực tiếp vào <b>Hòm Quà Chợ Online</b> của bạn bè (tối thiểu 10 xu, 0% phí).</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+          ${[50, 100, 250, 500, 1000].map(a => `<button type="button" class="hf-chip" ${cash < a ? 'disabled' : ''} onclick="const el=document.getElementById('giftCoinAmount');if(el)el.value=${a}">+${fmtXu(a)}</button>`).join('')}
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input id="giftCoinAmount" type="number" min="10" max="500000" step="10" value="${defAmt}" style="flex:1;min-width:140px;padding:8px 10px;border-radius:8px;border:1.5px solid #7dd3fc;font-weight:700">
+          <button type="button" class="hf-btn hf-btn-green" ${sendingGift || cash < 10 ? 'disabled' : ''} onclick="HappyOnline.sendFriendCoinGift()">${sendingGift ? '⏳ Đang gửi...' : '🦌 Tuần Lộc Gửi Xu'}</button>
+        </div>
+      `;
+    } else {
+      tabHtml = !giftableFish.length
+        ? '<div class="online-empty">Không có cá đủ điều kiện tặng (cá gắn ⭐ Yêu thích, Boss hoặc Pet được bảo vệ).</div>'
+        : `<div style="max-height:38vh;overflow-y:auto;padding-right:2px">${giftableFish.map(f => {
+            const sp = getSpecies()[f.id];
+            return `
+              <div class="online-list-row">
+                <div class="online-card-top" style="flex:1;min-width:190px">
+                  <img class="online-card-ico" src="${esc(sp?.iconUrl || 'icons/pwa-192.png')}" alt="">
+                  <div class="online-card-meta">
+                    <b>${esc(f.name)} ${f.kingCrown ? '👑' : ''}</b>
+                    <small>${esc(sp?.profile?.vi || 'Cá')} · Lv.${f.level || 1} · F${f.generation || 0}${f.genes?.colorLabel ? ' · 🎨 ' + esc(f.genes.colorLabel) : ''}</small>
+                  </div>
+                </div>
+                <button type="button" class="hf-btn hf-btn-green hf-btn-sm" ${sendingGift ? 'disabled' : ''} onclick="HappyOnline.sendFriendFishGift(${f.uid})">🦌 Tặng cá này</button>
+              </div>
+            `;
+          }).join('')}</div>`;
+    }
+
+    body.innerHTML = headHtml + tabHtml;
+  }
+
+  async function openFriendGiftModal(preselectId = '') {
+    if (!isEnabled()) {
+      FishEconomy?.notice?.('🦌 Tính năng Tặng Quà Bạn Bè chỉ dùng ở chế độ Online!');
+      window.addPopup?.(getWorld()?.cam?.x || 900, 175, '🦌 Cần chế độ Online để tặng bạn bè!', '#fbbf24');
+      return false;
+    }
+    if (!user) return openAuthGate();
+    if (preselectId) giftFriendId = preselectId;
+    const dlg = el('friendGiftModal');
+    if (dlg && !dlg.open) dlg.showModal();
+    renderFriendGiftBody();
+    if (!cachedFriendships.some(r => r.status === 'accepted')) {
+      await refreshFriends();
+      renderFriendGiftBody();
+    }
+    return true;
+  }
+
+  function setGiftMode(m) { giftMode = m === 'fish' ? 'fish' : 'coins'; renderFriendGiftBody(); }
+  function setGiftTarget(id) { giftFriendId = id || ''; renderFriendGiftBody(); }
+  function setGiftNote(v) { giftNote = String(v || '').slice(0, 60); }
+
+  async function sendFriendCoinGift() {
+    if (!sb || !user || sendingGift) return;
+    if (!giftFriendId) { FishEconomy.notice('Hãy chọn bạn bè nhận quà'); return; }
+    const amt = Math.floor(Number(el('giftCoinAmount')?.value) || 0);
+    if (!Number.isFinite(amt) || amt < 10 || amt > 500000) {
+      FishEconomy.notice('Số xu tặng phải từ 10 đến 500.000 xu');
+      return;
+    }
+    const recName = friendProfiles.get(giftFriendId) || 'Bạn bè';
+    if (!FishEconomy.spend(amt, 'Tặng xu cho ' + recName)) return;
+
+    sendingGift = true;
+    renderFriendGiftBody();
+    try {
+      const { data, error } = await sb.rpc('send_friend_gift', {
+        p_to_user_id: giftFriendId,
+        p_kind: 'coins',
+        p_amount: amt,
+        p_fish_json: null,
+        p_note: giftNote,
+      });
+      if (error || !data?.ok) {
+        FishEconomy.credit(amt, 'Hoàn xu gửi quà lỗi');
+        FishEconomy.notice('Gửi quà thất bại: ' + (data?.error || error?.message || 'Lỗi mạng'));
+        return;
+      }
+      FishEconomy.save();
+      await syncCloudSave(true);
+      const targetName = data.recipient_name || recName;
+      FishEconomy.notice(`🦌 Tuần Lộc đã giao ${fmtXu(amt)} cho ${targetName}!`);
+      window.addPopup?.(getWorld()?.cam?.x || 900, 175, `🦌 Đã tặng ${fmtXu(amt)} → ${targetName}!`, '#fde047');
+      window.addLog?.(`🦌 <b>Tuần Lộc Đưa Thư:</b> Đã tặng <b>${fmtXu(amt)}</b> vào Hộp Thư của <b>${esc(targetName)}</b>!`, 'birth');
+      window.soundEffect?.('victory');
+      giftNote = '';
+    } finally {
+      sendingGift = false;
+      renderFriendGiftBody();
+    }
+  }
+
+  async function sendFriendFishGift(uid) {
+    if (!sb || !user || sendingGift) return;
+    if (!giftFriendId) { FishEconomy.notice('Hãy chọn bạn bè nhận quà'); return; }
+    const recName = friendProfiles.get(giftFriendId) || 'Bạn bè';
+    const fishJson = FishEconomy.escrowRemoveFish(uid);
+    if (!fishJson) {
+      FishEconomy.notice('Không thể gửi bé cá này lúc này');
+      return;
+    }
+
+    sendingGift = true;
+    renderFriendGiftBody();
+    try {
+      const { data, error } = await sb.rpc('send_friend_gift', {
+        p_to_user_id: giftFriendId,
+        p_kind: 'fish',
+        p_amount: 0,
+        p_fish_json: fishJson,
+        p_note: giftNote,
+      });
+      if (error || !data?.ok) {
+        FishEconomy.importFishJson(fishJson);
+        FishEconomy.notice('Tặng cá thất bại: ' + (data?.error || error?.message || 'Lỗi mạng'));
+        return;
+      }
+      FishEconomy.save();
+      await syncCloudSave(true);
+      const targetName = data.recipient_name || recName;
+      FishEconomy.notice(`🦌 Tuần Lộc đã giao ${fishJson.name} cho ${targetName}!`);
+      window.addPopup?.(getWorld()?.cam?.x || 900, 175, `🦌 Đã tặng ${fishJson.name} → ${targetName}!`, '#6ee7b7');
+      window.addLog?.(`🦌 <b>Tuần Lộc Đưa Thư:</b> Đã gửi tặng <b>${esc(fishJson.name)}</b> (Lv.${fishJson.level || 1}) cho <b>${esc(targetName)}</b>!`, 'birth');
+      window.soundEffect?.('victory');
+      giftNote = '';
+    } finally {
+      sendingGift = false;
+      renderFriendGiftBody();
+    }
+  }
+
   async function init() {
     if (initialized || !isEnabled()) return;
     initialized = true;
@@ -1409,5 +1649,12 @@
     openFriendTank,
     closeFriendTank,
     challengeFriendTank,
+    incomingFriendCount: () => incomingFriendReqCount,
+    openFriendGiftModal,
+    setGiftMode,
+    setGiftTarget,
+    setGiftNote,
+    sendFriendCoinGift,
+    sendFriendFishGift,
   };
 })();

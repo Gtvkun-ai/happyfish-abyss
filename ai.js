@@ -526,7 +526,8 @@
     const wastes = world.wastes || [];
     return closest(spots, p => {
       let cost = dist(f.x, f.y, p.x, p.y);
-      if (p.kind === 'cave' && p.owner && p.owner !== f.uid) cost += 120;
+      const truce = !!(world.eventState?.active && !window.isBloodMoonActive?.() && (window.isRaidEvent?.() || window.isMajorDangerEvent?.() || world.eventState?.shelterOrder));
+      if (p.kind === 'cave' && p.owner && p.owner !== f.uid && !truce) cost += 120;
       if (preferCave && p.kind === 'kelp') cost += 460;
       if (preferKelp && p.kind === 'kelp') cost -= 65;
       if (p.kind === 'kelp') {
@@ -892,6 +893,10 @@
           }
         }
       }
+      const bloodMoon = !!(window.isBloodMoonActive?.() && (f.p.group==='predator'||f.p.group==='fighter'||f.ownerName));
+      const sirenPeace = !!window.isSirenPeaceActive?.();
+      const truceActive = !bloodMoon && (bossThreat || stormDanger || window.isRaidEvent?.() || window.isMajorDangerEvent?.());
+      const aggrPct = clamp(f.genes.aggressionOffset || 0, -50, 60);
       // 3. 1v1 Arena Duel override: keeps both duelists locked on each other inside the Colosseum Ring!
       const duelOpp = window.getDuelOpponent?.(f);
       if (duelOpp) offer('duel', 240, duelOpp);
@@ -902,7 +907,7 @@
       if(poisonThreat) offer('flee',123,poisonThreat);
       if(f.nipRetreat>0){const v=others.find(o=>o.uid===f.nipVictim);if(v)offer('flee',140,v);}
       const grudge=f.memory.grudge && others.find(o=>o.uid===f.memory.grudge.uid && !knowsPoison(f,o));
-      if(grudge && dTo(grudge)<360){
+      if(grudge && dTo(grudge)<360 && !truceActive){
         const canRetaliate = !losingBadly && !f.exhausted && (!outmatched(grudge) || isFierce) && f.p.group !== 'prey' && f.p.group !== 'support';
         if (canRetaliate && (fishSize(grudge) < size * 1.25 || isFierce || hungry)) {
           offer('grudge', isFierce ? 148 : 132, grudge);
@@ -912,7 +917,7 @@
           offer('flee', 146, grudge);
         }
       }
-      if(aggressive(f) && hpRatio>.35 && !f.exhausted){
+      if(aggressive(f) && hpRatio>.35 && !f.exhausted && !truceActive){
         const mob=closest(others.filter(o=>o.p.group==='predator' && (o.hp/o.maxHp<.38 || o.venomTimer>0) && !knowsPoison(f,o) && dTo(o)<230 &&
           world.fishes.filter(a=>a!==o && !a.onDryRock && aggressive(a) && a.hp/a.maxHp>.35 && !a.exhausted && !knowsPoison(a,o) && dist(a.x,a.y,o.x,o.y)<240).length>=2),dTo);
         if(mob) offer('mob',134,mob);
@@ -952,17 +957,22 @@
         const mateCand = closest(others.filter(o => o.id === f.id && !o.postSpawn && o.growth >= (isPredPair ? .95 : .90) && o.breedCd <= 0 && o.hunger > breedThresh - 8 && o.hp / o.maxHp > (isPredPair ? .70 : .55) && (o.gender !== f.gender || hasTrait(f, 'genderFlip')) && (!isCrawler(f) || Math.abs(o.y - f.y) < 70) && dTo(o) < (isCrawler(f) ? 380 : 760)), dTo);
         if (mateCand) offer('court', isPredPair ? 76 : 72, mateCand);
       }
-      const bloodMoon = !!(window.isBloodMoonActive?.() && (f.p.group==='predator'||f.p.group==='fighter'||f.ownerName));
-      const sirenPeace = !!window.isSirenPeaceActive?.();
-      // Predators & aggressive fish still snap when annoyed even if fed, but wounded non-fierce fish back off instead of suiciding.
-      const huntThreshold=(f.p.group==='predator'?70:f.p.group==='fighter'?55:hasTrait(f,'blindSonar')&&isNight?78:0)+aggr*.40;
+      // Species-specific & temperament-driven hunting/snapping: gentle/fed fish stay peaceful; fierce personalities auto-snap; Boss/Disasters enforce a shelter truce!
+      const spHuntBase = f.p.group === 'predator'
+        ? (hasTrait(f, 'bossTaunt') ? 40 : hasTrait(f, 'surfaceDash') ? 72 : hasTrait(f, 'spawningFrenzy') ? 48 : hasTrait(f, 'plantStealth') ? 56 : 64)
+        : f.p.group === 'fighter'
+          ? (hasTrait(f, 'territorial') ? 45 : hasTrait(f, 'finNip') ? 50 : 54)
+          : (hasTrait(f, 'blindSonar') && isNight ? 66 : 0);
+      const huntThreshold = Math.max(0, spHuntBase + aggrPct * 0.48);
       const isFedSnap = f.hunger >= huntThreshold && !f.isFrenzy && !bloodMoon;
-      const annoyedPred=(f.p.group==='predator' || aggr>=22) && f.p.group!=='support' && (f.annoyCd || 0) <= 0;
-      const wantsHunt=!sirenPeace && (!losingBadly || bloodMoon || (isFierce && f.hunger < 14)) && (bloodMoon || (aggr>-38 && f.hunger<huntThreshold) || f.isFrenzy || (aggr>=28 && f.hunger<74) || annoyedPred || (hungry && f.p.diet!=='herbivore' && f.p.diet!=='detritivore' && f.p.diet!=='scavenger'));
+      const canAutoSnap = !hasTrait(f, 'bossTaunt') && f.p.group !== 'support' && aggrPct > -12 && (aggrPct >= 22 || f.p.group === 'predator' || f.p.group === 'fighter');
+      const snapRange = aggrPct >= 22 ? 82 : (aggrPct >= 5 ? 52 : 36);
+      const annoyedPred = canAutoSnap && (f.annoyCd || 0) <= 0;
+      const wantsHunt = !sirenPeace && !truceActive && (!losingBadly || bloodMoon || (isFierce && f.hunger < 14)) && (bloodMoon || (aggr > -38 && f.hunger < huntThreshold) || f.isFrenzy || (aggr >= 25 && f.hunger < 82) || annoyedPred || (hungry && f.p.diet !== 'herbivore' && f.p.diet !== 'detritivore' && f.p.diet !== 'scavenger'));
       const huntable=o=>o.id!==f.id &&
         !(f.giveUpUid === o.uid && world.timeSec < (f.giveUpUntil || 0)) &&
-        dTo(o)<(isFedSnap ? 60 : (oldIntent==='ambush' ? Math.min(sight, 175) : sight)) &&
-        fishSize(o)<size*(bloodMoon?1.45:hungry?1.55:f.isFrenzy?1.15:aggr>=35?1.04:.90) &&
+        dTo(o)<(isFedSnap ? snapRange : (oldIntent==='ambush' ? Math.min(sight, 175) : sight)) &&
+        fishSize(o)<size*(bloodMoon?1.45:hungry?1.55:f.isFrenzy?1.15:aggr>=25?1.08:.90) &&
         (!hasTrait(o,'doctorFish') || hungry) &&
         (!hasTrait(f,'surfaceDash') || hungry || bloodMoon || o.y<WATER_TOP+300) &&
         (!hasTrait(f,'caveAmbush') || f.homeCaveIdx<0 || !world.caves[f.homeCaveIdx] || hungry || dist(o.x,o.y,world.caves[f.homeCaveIdx].x,floorY)<280) &&
@@ -970,14 +980,17 @@
       if(wantsHunt && !f.exhausted && (!hasTrait(f,'blindSonar') || isNight)){
         const held=others.find(o=>o.uid===f.huntTarget && huntable(o));
         const prey=held || closest(others.filter(huntable),o=>dTo(o)+(o.hp/o.maxHp)*22);
-        if(prey) offer('hunt',bloodMoon?115:hungry?102:63+(f.isFrenzy?20:0),prey);
+        if(prey) offer('hunt',bloodMoon?115:hungry?102:(isFedSnap && aggrPct < 22 ? 52 : 63)+(f.isFrenzy?20:0),prey);
       }
-      if(hasTrait(f,'territorial') && world.caves[f.homeCaveIdx] && (!speciesEnabled()||world.caves[f.homeCaveIdx].ownerUid===f.uid) && !f.exhausted){
+      if(!truceActive && hasTrait(f,'territorial') && world.caves[f.homeCaveIdx] && (!speciesEnabled()||world.caves[f.homeCaveIdx].ownerUid===f.uid) && !f.exhausted && (f.caveWarnCd||0)<=world.timeSec){
         const cave=world.caves[f.homeCaveIdx];
-        const intruder=closest(others.filter(o=>o.id!==f.id && !knowsPoison(f,o) && dist(o.x,o.y,cave.x,cave.y)<120 && dTo(o)<185),dTo);
-        if(intruder) offer('hunt',79,intruder);
+        const guardEgg=world.eggs.some(e=>e.health>0&&(e.parent.uid===f.uid||e.mate.uid===f.uid)&&dist(e.x,e.y,cave.x,cave.y)<150);
+        const strictGuard=guardEgg || aggrPct>=20 || f.hunger<70;
+        const guardRadius=strictGuard?120:76;
+        const intruder=closest(others.filter(o=>o.id!==f.id && !knowsPoison(f,o) && dist(o.x,o.y,cave.x,cave.y)<guardRadius && dTo(o)<175),dTo);
+        if(intruder) offer('hunt',strictGuard?79:54,intruder);
       }
-      if(hasTrait(f,'finNip') && f.hunger<75 && !f.nipRetreat && !f.exhausted){
+      if(!truceActive && hasTrait(f,'finNip') && aggrPct>-25 && f.hunger<(72+Math.max(-20,aggrPct*.35)) && !f.nipRetreat && !f.exhausted){
         const victim=closest(others.filter(o=>o.id!==f.id && !knowsPoison(f,o) && canSee(f,o) && dTo(o)<145 && (hungry || o.intent!=='dash')),dTo);
         if(victim) offer('nip',hungry?98:55,victim);
       }
@@ -1164,10 +1177,13 @@
         const hitDist = mode==='duel' ? strike * 1.32 : strike;
         if(d<hitDist && canStrike(f,target) && f.biteCd<=0 && (dashing || mode==='duel' || mode==='nip' || isFedSnap || d<strike*.75)){
           const nip=mode==='nip'||(hasTrait(f,'finNip') && fishSize(target)>size*1.12 && mode!=='grudge' && mode!=='mob' && mode!=='duel');
-          f.biteCd=mode==='duel'?0.85:(nip?2.8:1.15); f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?5:14));
-          if(isFedSnap) f.annoyCd = 11 + Math.random() * 6;
+          const fedCalmWarn=isFedSnap && mode==='hunt' && aggrPct<22;
+          f.biteCd=mode==='duel'?0.85:(nip?2.8:fedCalmWarn?2.2:1.15); f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?5:14));
+          if(isFedSnap) f.annoyCd = aggrPct >= 22 ? (7 + Math.random() * 4) : (aggrPct >= 5 ? (18 + Math.random() * 7) : (34 + Math.random() * 16));
+          if(hasTrait(f,'territorial') && world.caves[f.homeCaveIdx]?.ownerUid===f.uid && f.hunger>=70 && aggrPct<20) f.caveWarnCd = world.timeSec + 5.5;
           playEat(f);
           let dmg=f.p.atk*f.growth*f.genes.sizeGene*getEvoTier(f.level).dmgMul*(f.buffTimer>0?1.30:1)*(bloodMoon?1.45:1)*(1+Math.max(-.35,aggr*.005));
+          if(fedCalmWarn) dmg *= (aggrPct >= 5 ? 0.65 : 0.45);
           if(nip){dmg*=.32*clamp(size/fishSize(target),.18,1);dmg=Math.min(dmg,target.maxHp*.045);f.nipRetreat=2.4;f.nipVictim=target.uid;target.memory.grudge={uid:f.uid,until:world.timeSec+28};}
           else if(fishSize(target)>size) dmg*=clamp(size/fishSize(target),.25,1);
           if(mode==='mob') dmg*=1.12;
@@ -1189,7 +1205,9 @@
             target.vx += rx * 160; target.vy += ry * 110;
             f.vx -= rx * 120; f.vy -= ry * 85;
           } else if (dmg > 0) {
-            window.LivingWorld?.hurt(target,f,dmg);window.Ecosystem?.hurt(target,f);target.hp-=dmg;window.dexEvent?.(f,nip?'nip':'strike');rememberSpeciesPlace(target,'danger',target.x,target.y,1.5);rememberSpeciesPlace(f,'food',target.x,target.y,.8);target.hitFlash=.28;target.panicTimer=1.5;
+            window.LivingWorld?.hurt(target,f,dmg);window.Ecosystem?.hurt(target,f);
+            if(fedCalmWarn && target.hp > target.maxHp * 0.18) target.hp = Math.max(target.maxHp * 0.18, target.hp - dmg);
+            else if(!fedCalmWarn) target.hp -= dmg;window.dexEvent?.(f,nip?'nip':'strike');rememberSpeciesPlace(target,'danger',target.x,target.y,1.5);rememberSpeciesPlace(f,'food',target.x,target.y,.8);target.hitFlash=.28;target.panicTimer=1.5;
             if(bloodMoon && dmg>0){ const ls=dmg*0.40; f.hp=Math.min(f.maxHp,f.hp+ls); if(ls>=3) addPopup(f.x,f.y-26,`🩸+${Math.round(ls)}`,'#fb7185'); }
             target.memory.alarm={uid:f.uid,until:world.timeSec+3.2};
             if (!nip && !target.memory.grudge && target.p.group !== 'prey' && target.p.group !== 'support') {

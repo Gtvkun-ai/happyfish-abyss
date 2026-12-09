@@ -1397,10 +1397,16 @@
     world.nh3 = Math.max(0, world.nh3 * 0.55);
     world.o2 = Math.min(100, world.o2 + 18);
     world.temp = Math.max(world.userTemp, world.temp - 2);
-    world.corpses = world.corpses.filter(() => Math.random() < 0.4);
-    if (Array.isArray(world.wastes)) world.wastes = world.wastes.filter(() => Math.random() < 0.4);
+    // Water change refreshes water column ONLY: settled corpses/skeletons and bottom waste remain until cleaned by scavengers!
+    const floorY = world.h - SAND_H - 16;
+    if (Array.isArray(world.wastes)) {
+      world.wastes = world.wastes.filter(w => w.y >= floorY - 4 || Math.random() < 0.75);
+    }
     for (const f of world.fishes) if (f.ichTimer > 0) f.ichTimer *= 0.65;
-    addLog('Đã thay 40% nước sạch mát, hạ NH3!', 'env');
+    const hasBottomMess = world.corpses.length > 0 || (Array.isArray(world.wastes) && world.wastes.length >= 10);
+    addLog(hasBottomMess
+      ? '💧 Đã thay 40% nước sạch, hạ NH₃ tạm thời — xác cá & chất thải đáy vẫn nằm lại, cần Cua/Tép/Trê/Sao Biển dọn!'
+      : '💧 Đã thay 40% nước sạch mát, hạ NH₃!', 'env');
     window.FishEconomy?.save();
   };
   window.addKelp = () => {

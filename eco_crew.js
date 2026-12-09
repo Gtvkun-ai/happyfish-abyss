@@ -430,23 +430,49 @@
         }
       }
 
-      // Role B: Cua Nâu Dọn Cát (1014540) — eats large waste & fertilizes nearest Living Reef
-      if (f.id === 1014540 && world.wastes.length) {
-        let bestIdx = -1, bestD = 320;
-        for (let i = 0; i < world.wastes.length; i++) {
-          const w = world.wastes[i];
-          if (w.kind !== 'large') continue;
-          const d = Math.hypot(w.x - f.x, w.y - f.y);
-          if (d < bestD) { bestD = d; bestIdx = i; }
+      // Role B: Cua Nâu Dọn Cát (1014540) — eats corpses & large waste, fertilizes nearest Living Reef
+      if (f.id === 1014540) {
+        let ateCorpse = false;
+        if (Array.isArray(world.corpses) && world.corpses.length) {
+          let bestC = null, bestCD = 360;
+          for (const c of world.corpses) {
+            if (c.mass <= 0) continue;
+            const d = Math.hypot(c.x - f.x, c.y - f.y);
+            if (d < bestCD) { bestCD = d; bestC = c; }
+          }
+          if (bestC) {
+            ateCorpse = true;
+            if (bestCD < 54) {
+              bestC.mass = Math.max(0, bestC.mass - 18 * dt);
+              world.nh3 = Math.max(0, world.nh3 - 0.55 * dt);
+              f.hunger = Math.min(100, f.hunger + 12 * dt);
+              if (bestC.mass <= 0) {
+                fertilizeNearestReef(bestC.x, 8, 0.045);
+                fxPuffs.push({ x: bestC.x, y: bestC.y, col: '#86efac', r: 5.5, life: 0.65, max: 0.65 });
+              }
+            } else {
+              f.vx += ((bestC.x - f.x) / bestCD) * 62 * dt;
+              f.vy += ((bestC.y - f.y) / bestCD) * 52 * dt;
+            }
+          }
         }
-        if (bestIdx >= 0) {
-          const w = world.wastes[bestIdx];
-          if (bestD < 52) {
-            consumeWaste(bestIdx, 1.25, 0.75, '#86efac', true);
-            f.hunger = Math.min(100, f.hunger + 15);
-          } else {
-            f.vx += ((w.x - f.x) / bestD) * 58 * dt;
-            f.vy += ((w.y - f.y) / bestD) * 48 * dt;
+        if (!ateCorpse && world.wastes.length) {
+          let bestIdx = -1, bestD = 320;
+          for (let i = 0; i < world.wastes.length; i++) {
+            const w = world.wastes[i];
+            if (w.kind !== 'large') continue;
+            const d = Math.hypot(w.x - f.x, w.y - f.y);
+            if (d < bestD) { bestD = d; bestIdx = i; }
+          }
+          if (bestIdx >= 0) {
+            const w = world.wastes[bestIdx];
+            if (bestD < 52) {
+              consumeWaste(bestIdx, 1.25, 0.75, '#86efac', true);
+              f.hunger = Math.min(100, f.hunger + 15);
+            } else {
+              f.vx += ((w.x - f.x) / bestD) * 58 * dt;
+              f.vy += ((w.y - f.y) / bestD) * 48 * dt;
+            }
           }
         }
       }
@@ -706,6 +732,31 @@
 
       if (pet.id === 'starfish') {
         pet.y = floorY - 12;
+        // Starfish prioritizes scavenging bottom corpses/skeletons first!
+        let targetCorpse = null, bestCD = Infinity;
+        for (const c of (world.corpses || [])) {
+          if (c.mass <= 0) continue;
+          const d = Math.abs(c.x - pet.x);
+          if (d < bestCD) { bestCD = d; targetCorpse = c; }
+        }
+        if (targetCorpse) {
+          const dx = targetCorpse.x - pet.x;
+          pet.dir = dx >= 0 ? 1 : -1;
+          if (Math.abs(dx) > 26) {
+            pet.x = clamp(pet.x + Math.sign(dx) * 98 * dt, 50, world.w - 50);
+          } else {
+            targetCorpse.mass = Math.max(0, targetCorpse.mass - 24 * dt);
+            world.nh3 = Math.max(0, world.nh3 - 0.8 * dt);
+            pet.hunger = Math.min(100, pet.hunger + 14 * dt);
+            if (targetCorpse.mass <= 0) {
+              pet.workCount++;
+              fertilizeNearestReef(targetCorpse.x, 8, 0.045);
+              fxPuffs.push({ x: targetCorpse.x, y: floorY - 12, col: '#f472b6', r: 6, life: 0.7, max: 0.7 });
+              addPopup(pet.x, pet.y - 30, '⭐ Dọn sạch xác cá!', '#f9a8d4');
+            }
+          }
+          continue;
+        }
         let target = null, bestD = Infinity;
         for (const w of world.wastes) {
           const d = Math.abs(w.x - pet.x);

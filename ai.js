@@ -116,7 +116,14 @@
       const typeMul = p.type === 'meat' ? 1.45 : (p.type === 'insect' ? 1.1 : 0.85);
       return s + ageMul * typeMul;
     }, 0);
-    const corpseTax = world.corpses.reduce((s, c) => s + 0.28 * (c.mass / Math.max(1, c.maxMass)), 0);
+    const corpseTax = world.corpses.reduce((s, c) => {
+      const decayMul = c.age < 20 ? 0.35 : (c.age < 75 ? 0.72 : 1.0);
+      return s + 0.22 * decayMul * (c.mass / Math.max(1, c.maxMass));
+    }, 0);
+    if (world.corpses.length) {
+      const rotCorpses = world.corpses.filter(c => c.age >= 20).length;
+      if (rotCorpses > 0) world.o2 = Math.max(6, world.o2 - rotCorpses * 0.065 * dt);
+    }
     const wasteTax = bioMass * 0.026 + (dis.active === 'algalBloom' ? 0.20 * bloomSuppress : 0);
     const snailCount = world.fishes.filter(x => hasTrait(x, 'snailGrazer')).length;
     const shrimpCount = world.fishes.filter(x => hasTrait(x, 'shrimpCleaner')).length;
@@ -331,12 +338,12 @@
       }
     }
 
-    // Corpses physics & decay
+    // Corpses physics & slow persistent decay (180s if no scavengers — water change cannot remove skeletons!)
     for (let i = world.corpses.length - 1; i >= 0; i--) {
       const c = world.corpses[i];
       c.age += dt;
       if (c.y < floorY - 4 && !blocked(c.x,c.y+38*dt,3)) c.y += 38 * dt;
-      if (c.mass <= 0 || c.age > 34) {
+      if (c.mass <= 0 || c.age > 180) {
         world.corpses.splice(i, 1);
       }
     }

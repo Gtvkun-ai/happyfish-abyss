@@ -55,9 +55,23 @@ function nestPersonality(f){
   return {kind:'cautious',label:'⚖️ Thận trọng',minHp:.45,maxSizeMul:1.32,ignoreThreat:false};
 }
 function everydayChoices(f,others,offer,ctx){const e=ecologyState();if(!e.enabled)return;const a=fishDaily(f),now=world.timeSec,{threat,hpRatio,floorY,isNight,hungry,oldIntent}=ctx;const d=o=>dist(f.x,f.y,o.x,o.y);if(f.onDryRock||f.postSpawn||f.isFrenzy||f.isBoss)return;
-  // Explicit food patches with hysteresis (start < 74, finish >= 93) to prevent forage <-> roam ping-pong spam.
-  const keepForage = a.foraging && f.hunger < 93;
-  if(dailyFoodFish(f)&&!f.exhausted&&(keepForage||f.hunger<74)){const old=e.patches.find(p=>p.id===a.patchId&&p.mass>3&&d(p)<1250);const p=old||closest(e.patches.filter(p=>p.mass>6&&d(p)<(hungry?1500:900)),p=>d(p)-p.mass*.8+speciesRisk(f,p.x,p.y)*70);if(p){a.patchId=p.id;a.foraging=true;offer('forage',hungry?101:f.hunger<58?69:46+(keepForage?6:0),p);}else{a.patchId=null;a.foraging=false;}}else a.foraging=false;
+  // Explicit food patches with hysteresis + cooldown + timeout to prevent forage <-> home/roam ping-pong or stuck loops.
+  const keepForage = a.foraging && f.hunger < 92 && now < (a.forageUntil || 0);
+  if(dailyFoodFish(f)&&!f.exhausted&&(keepForage||(f.hunger<72&&(hungry||now>=(a.forageCd||0))))){
+    const old=e.patches.find(p=>p.id===a.patchId&&p.mass>3&&d(p)<1250);
+    const p=old||closest(e.patches.filter(p=>p.mass>6&&d(p)<(hungry?1500:860)&&!blocked(p.x,p.y,fishRadius(f))),p=>d(p)-p.mass*.8+speciesRisk(f,p.x,p.y)*70);
+    if(p){
+      if(!a.foraging){a.foraging=true;a.forageUntil=now+14;}
+      a.patchId=p.id;
+      offer('forage',hungry?104:f.hunger<58?74:50+(keepForage?12:0),p);
+    }else{
+      if(a.foraging)a.forageCd=now+9;
+      a.patchId=null;a.foraging=false;
+    }
+  }else{
+    if(a.foraging)a.forageCd=now+10;
+    a.foraging=false;a.patchId=null;
+  }
   if(a.retreatUntil>now){const parent=others.find(o=>o.uid===a.retreatUid);if(parent&&d(parent)<170)offer('flee',121,parent);}
   // Personality-driven Nest Defense: Bold fish fight even huge raiders at low HP; Timid/Cautious fish abandon nest & flee if outmatched!
   const egg=world.eggs.find(e=>e.health>0&&(e.parent.uid===f.uid||e.mate.uid===f.uid));
@@ -105,7 +119,7 @@ function everydayChoices(f,others,offer,ctx){const e=ecologyState();if(!e.enable
   if(!a.home){const y=f.p.zone==='surface'?WATER_TOP+120:f.p.zone==='bottom'?floorY-45:clamp(f.y,WATER_TOP+90,floorY-80);const k=hasTrait(f,'plantStealth')?closest(world.kelps.filter(k=>k.hp>25),k=>Math.abs(k.x-f.x)):null;a.home=k?dailyPoint(f,k.x,k.y-kelpHeight(k)*.48):dailyPoint(f,f.x,y);}
   if(a.waitUntil>now&&a.goal&&d(a.goal)<90){offer('snooze',22,a.goal);return;}
   if(!a.goal||now>a.nextPick||d(a.goal)<45){if(a.goal&&d(a.goal)<45&&a.waitUntil===0){a.waitUntil=now+2.5+a.seed*4;offer('snooze',22,a.goal);return;}
-    a.waitUntil=0;const wantHome=(a.visit%(a.style==='Thích yên tĩnh'?2:3)===(a.style==='Thích yên tĩnh'?1:2))||(isNight&&!hasTrait(f,'nocturnal')&&a.seed>.35&&a.visit%2===0);const homeTime=wantHome&&d(a.home)>125;a.goal=homeTime?a.home:chooseDailyGoal(f,a,floorY);if(homeTime)a.visit++;a.goalMode=homeTime?'home':'roam';a.nextPick=now+14+a.seed*6;}
+    a.waitUntil=0;a.visit++;const wantHome=(now>=(a.homeCd||0))&&((a.visit%(a.style==='Thích yên tĩnh'?3:4)===0)||(isNight&&!hasTrait(f,'nocturnal')&&a.seed>.45&&a.visit%3===0));const homeTime=wantHome&&d(a.home)>150;if(homeTime)a.homeCd=now+24;a.goal=homeTime?a.home:chooseDailyGoal(f,a,floorY);a.goalMode=homeTime?'home':'roam';a.nextPick=now+14+a.seed*6;}
   offer(a.goalMode||'roam',18+(oldIntent===a.goalMode?4:0),a.goal);
 }
 function executeEveryday(f,mode,target,spd,dt){const a=fishDaily(f),d=dist(f.x,f.y,target.x,target.y);let staminaRate=9,arrive=true;f.tx=target.x;f.ty=target.y;

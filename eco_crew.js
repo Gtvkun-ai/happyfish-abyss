@@ -72,7 +72,7 @@
     }
     SPR.maid_meat.push(mk('ui/pets/maid_brown.png'));
     SPR.maid_pellet.push(mk('ui/pets/maid_pink.png'));
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 8; i++) {
       SPR.reindeer.push(mk(`ui/pets/reindeer_${i}.png`));
     }
   }

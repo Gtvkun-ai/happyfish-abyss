@@ -23,8 +23,114 @@ const duelState = {
   blueCheers: 0,
   lastEndAt: -999,
   sparks: [], // { x0, y0, x1, y1, color, life, maxLife }
+  tourney: null, // { playerUid, round (1..3), nextRoundDelay, earnedCoins, cx, cy }
 };
 world.duelState = duelState;
+
+const KING_ROUNDS = [
+  { round: 1, title: 'VÒNG 1/3 · KHIÊU CHIẾN', npcTitle: '⚓ Võ sĩ của Captain Finn', powerMul: 0.86, reward: 120, exp: 80, lvMin: 2 },
+  { round: 2, title: 'VÒNG 2/3 · BÁN KẾT',     npcTitle: '🏁 Chiến thần của Atlas',    powerMul: 1.00, reward: 250, exp: 120, lvMin: 3 },
+  { round: 3, title: '👑 CHUNG KẾT NGÔI VƯƠNG', npcTitle: '👑 Đương Kim Vua Cá Orion',  powerMul: 1.13, reward: 600, exp: 250, lvMin: 4 },
+];
+
+function cleanupArenaNpcs() {
+  for (let i = world.fishes.length - 1; i >= 0; i--) {
+    if (world.fishes[i]?.isArenaNpc) world.fishes.splice(i, 1);
+  }
+}
+
+function spawnKingNpcChallenger(playerFish, roundDef) {
+  cleanupArenaNpcs();
+  const fighterIds = Object.keys(SPECIES).map(Number).filter(id => ['predator', 'fighter'].includes(SPECIES[id]?.profile?.group));
+  const pool = fighterIds.length ? fighterIds : Object.keys(SPECIES).map(Number);
+  const pickId = pool[Math.floor(Math.random() * pool.length)];
+  const npc = spawnFish(pickId);
+  if (!npc) return null;
+  npc.isArenaNpc = true;
+  npc.ownerName = roundDef.npcTitle;
+  npc.name = roundDef.npcTitle;
+  npc.level = Math.max(roundDef.lvMin, Math.min(5, (playerFish.level || 1) + (roundDef.round === 3 ? 1 : 0)));
+  const pHp = Math.max(85, playerFish.maxHp || 120);
+  const pAtk = (playerFish.p?.atk || 14) * (playerFish.growth || 1) * (playerFish.genes?.sizeGene || 1) * (window.getEvoTier ? getEvoTier(playerFish.level || 1).dmgMul : 1);
+  npc.maxHp = Math.round(pHp * roundDef.powerMul * (0.94 + Math.random() * 0.12));
+  npc.hp = npc.maxHp;
+  npc.growth = clamp((playerFish.growth || 1) * (0.95 + roundDef.round * 0.05), 0.9, 1.35);
+  npc.genes.sizeGene = clamp((playerFish.genes?.sizeGene || 1) * (0.96 + roundDef.round * 0.04), 0.9, 1.3);
+  npc.genes.speedGene = clamp(1.0 + roundDef.round * 0.08, 1.0, 1.3);
+  npc.p = { ...npc.p, atk: Math.max(8, Math.round((pAtk * roundDef.powerMul) / Math.max(0.8, npc.growth * npc.genes.sizeGene * (window.getEvoTier ? getEvoTier(npc.level).dmgMul : 1)))) };
+  npc.stamina = 100;
+  npc.exhausted = false;
+  npc.wounded = false;
+  if (roundDef.round === 3) npc.kingCrown = true;
+  return npc;
+}
+
+function launchKingRound(tourney) {
+  const playerFish = world.fishes.find(f => f.uid === tourney.playerUid);
+  if (!playerFish || playerFish.onDryRock || window.isRaidEvent?.()) {
+    cleanupArenaNpcs();
+    duelState.tourney = null;
+    return false;
+  }
+  const roundDef = KING_ROUNDS[tourney.round - 1];
+  const npc = spawnKingNpcChallenger(playerFish, roundDef);
+  if (!npc) {
+    duelState.tourney = null;
+    return false;
+  }
+  const cx = tourney.cx, cy = tourney.cy;
+  duelState.active = true;
+  duelState.timer = 22;
+  duelState.x = cx;
+  duelState.y = cy;
+  duelState.redUid = playerFish.uid;
+  duelState.blueUid = npc.uid;
+  duelState.redCheers = 0;
+  duelState.blueCheers = 0;
+  duelState.sparks = [];
+
+  // Round 1 full HP; subsequent rounds recover 40% maxHp so endurance matters!
+  playerFish.hp = tourney.round === 1 ? playerFish.maxHp : Math.min(playerFish.maxHp, Math.max(playerFish.hp, playerFish.maxHp * 0.45) + playerFish.maxHp * 0.40);
+  playerFish.stamina = 100; playerFish.exhausted = false; playerFish.wounded = false; playerFish.ichTimer = 0; playerFish.venomTimer = 0; playerFish.duelStun = 0;
+  const rp = nearestFree(cx - 145, cy, fishRadius(playerFish));
+  const bp = nearestFree(cx + 145, cy, fishRadius(npc));
+  playerFish.x = rp.x; playerFish.y = rp.y; playerFish.vx = 45; playerFish.vy = 0; playerFish.facing = 1;
+  npc.x = bp.x; npc.y = bp.y; npc.vx = -45; npc.vy = 0; npc.facing = -1;
+
+  world.cam.x = cx; world.cam.y = cy;
+  if (typeof clampCamera === 'function') clampCamera();
+  world.shake = 8;
+  world.shockwaves.push({ x: cx, y: cy, r: 24, maxR: duelState.radius, life: 0.85, maxLife: 0.85, color: '#fde047' });
+  soundEffect('alert');
+  addPopup(cx, cy - 165, `${roundDef.title}: ${playerFish.name} VS ${roundDef.npcTitle}!`, '#fde047');
+  addLog(`👑 <b>${roundDef.title}:</b> <b>${playerFish.name}</b> (Lv.${playerFish.level || 1}) đối đầu <b>${roundDef.npcTitle}</b>!`, 'kill');
+  return true;
+}
+
+function startKingTournament(playerUid = null) {
+  if (duelState.active || duelState.tourney) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Võ đài đang diễn ra trận đấu!', '#fbbf24');
+    return false;
+  }
+  if (window.isRaidEvent?.() || window.isMajorDangerEvent?.()) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Đang có biến cố lớn, hãy thử lại sau!', '#fbbf24');
+    return false;
+  }
+  const pool = world.fishes.filter(f => !f.isBoss && !f.isArenaNpc && !f.onDryRock && !f.postSpawn && !isCrawler(f));
+  const chosen = (playerUid ? pool.find(f => f.uid === Number(playerUid)) : null)
+    || pool.sort((a, b) => ((b.level || 1) * 100 + b.maxHp) - ((a.level || 1) * 100 + a.maxHp))[0];
+  if (!chosen) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Không tìm thấy cá võ sĩ hợp lệ trong bể!', '#fbbf24');
+    return false;
+  }
+  if (window.FishEconomy?.active?.() && !FishEconomy.spend(150, 'Đăng ký Giải Ngôi Vương Vua Cá')) {
+    return false;
+  }
+  const cx = clamp(world.cam.x || world.w * 0.5, 420, world.w - 420);
+  const cy = clamp(world.h * 0.48, WATER_TOP + 260, world.h - SAND_H - 290);
+  duelState.tourney = { playerUid: chosen.uid, round: 1, nextRoundDelay: 0, earnedCoins: 0, cx, cy };
+  return launchKingRound(duelState.tourney);
+}
 
 // ----------------------------------------------------------------------------
 // 1. Persistent Storage (localStorage: Hall of Fame + Revive Graveyard)
@@ -178,6 +284,54 @@ function finishArenaDuel(winner, loser, reason = 'KO') {
   duelState.blueUid = null;
   duelState.lastEndAt = world.timeSec;
 
+  // King of the Ocean 3-round NPC tournament settlement!
+  if (duelState.tourney) {
+    const tr = duelState.tourney;
+    const roundDef = KING_ROUNDS[tr.round - 1];
+    const playerWon = winner && winner.uid === tr.playerUid;
+    cleanupArenaNpcs();
+    const playerFish = world.fishes.find(f => f.uid === tr.playerUid);
+
+    if (playerWon && playerFish) {
+      tr.earnedCoins += roundDef.reward;
+      playerFish.duelWins = (playerFish.duelWins || 0) + 1;
+      playerFish.kills = (playerFish.kills || 0) + 1;
+      window.grantFishExp?.(playerFish, roundDef.exp);
+      if (window.FishEconomy?.active?.()) FishEconomy.credit(roundDef.reward, `Thắng ${roundDef.title}`);
+      world.shockwaves.push({ x: playerFish.x, y: playerFish.y, r: 18, maxR: 210, life: 0.85, maxLife: 0.85, color: '#fde047' });
+
+      if (tr.round < 3) {
+        tr.round++;
+        tr.nextRoundDelay = 2.4;
+        addPopup(playerFish.x, playerFish.y - 46, `🏆 THẮNG VÒNG ${tr.round - 1}/3! +${roundDef.reward} xu`, '#fde047');
+        addLog(`🏆 <b>${playerFish.name}</b> hạ gục <b>${roundDef.npcTitle}</b> (+${roundDef.reward} xu · +${roundDef.exp} EXP)! Chuẩn bị vào <b>${KING_ROUNDS[tr.round - 1].title}</b>...`, 'birth');
+        soundEffect('victory', playerFish.x, playerFish.y);
+      } else {
+        // CROWNED KING OF THE OCEAN!
+        for (const f of world.fishes) if (f.kingCrown) f.kingCrown = false;
+        playerFish.kingCrown = true;
+        playerFish.hp = playerFish.maxHp;
+        if (window.FishEconomy?.active?.()) {
+          FishEconomy.addTreasure?.('chest', 1);
+          FishEconomy.save?.();
+        }
+        addPopup(playerFish.x, playerFish.y - 54, `👑 ĐĂNG QUANG VUA CÁ! +${roundDef.reward} xu + Rương`, '#fde047');
+        addLog(`👑 <b>TÂN VUA CÁ ĐẠI DƯƠNG!</b> <b>${playerFish.name}</b> toàn thắng 3 vòng Giải Ngôi Vương — thưởng tổng <b>${tr.earnedCoins} xu</b> + <b>📦 1 Rương Kho Báu</b> &amp; Vương Miện Vàng!`, 'birth');
+        soundEffect('victory', playerFish.x, playerFish.y);
+        duelState.tourney = null;
+      }
+    } else {
+      if (playerFish) {
+        playerFish.hp = Math.max(playerFish.maxHp * 0.35, playerFish.hp);
+        addPopup(playerFish.x, playerFish.y - 38, `💫 DỪNG BƯỚC TẠI VÒNG ${tr.round}/3`, '#fda4af');
+      }
+      addLog(`⚔️ <b>Giải Ngôi Vương kết thúc:</b> Chiến thần của bạn dừng bước trước <b>${roundDef.npcTitle}</b> (${reason}). Tổng thưởng đã nhận: <b>${tr.earnedCoins} xu</b>.`, 'env');
+      soundEffect('alert');
+      duelState.tourney = null;
+    }
+    return;
+  }
+
   if (winner) {
     winner.hp = winner.maxHp;
     winner.kills++;
@@ -287,10 +441,25 @@ function updateArenaDuel(dt) {
     duelState.sparks[i].life -= dt;
     if (duelState.sparks[i].life <= 0) duelState.sparks.splice(i, 1);
   }
-  if (!duelState.active) return;
+  if (!duelState.active) {
+    if (duelState.tourney && duelState.tourney.nextRoundDelay > 0) {
+      if (window.isRaidEvent?.()) {
+        cleanupArenaNpcs();
+        duelState.tourney = null;
+        return;
+      }
+      duelState.tourney.nextRoundDelay -= dt;
+      if (duelState.tourney.nextRoundDelay <= 0) {
+        launchKingRound(duelState.tourney);
+      }
+    }
+    return;
+  }
   if (window.isRaidEvent?.()) {
     duelState.active = false;
     duelState.redUid = duelState.blueUid = null;
+    cleanupArenaNpcs();
+    duelState.tourney = null;
     return;
   }
   const red = world.fishes.find(f => f.uid === duelState.redUid);
@@ -341,6 +510,16 @@ function renderArenaDuel(ctx) {
     ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(sp.x0, sp.y0); ctx.lineTo(sp.x1, sp.y1); ctx.stroke();
     ctx.restore();
+  }
+  // Persistent Golden Crown floating over the crowned King Fish!
+  for (const f of world.fishes) {
+    if (f.kingCrown && !f.onDryRock) {
+      ctx.save();
+      ctx.font = 'bold 18px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('👑', f.x, f.y - Math.max(24, fishSize(f) * 0.48) - Math.sin(world.timeSec * 4) * 3);
+      ctx.restore();
+    }
   }
   if (!duelState.active) return;
 
@@ -415,7 +594,8 @@ function renderArenaDuel(ctx) {
     ctx.textAlign = 'right'; ctx.fillStyle = '#7dd3fc';
     ctx.fillText(`(🔥${duelState.blueCheers}) Lv.${blue.level || 1} ${bName} [2] 🔵`, bx + bw - 12, by + 18);
     ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
-    ctx.fillText(`⚔️ ${Math.ceil(duelState.timer)}s`, cx, by + 18);
+    const midTitle = duelState.tourney ? `${KING_ROUNDS[duelState.tourney.round - 1].title} · ${Math.ceil(duelState.timer)}s` : `⚔️ ${Math.ceil(duelState.timer)}s`;
+    ctx.fillText(midTitle, cx, by + 18);
 
     const barW = 190, barH = 14, barY = by + 30;
     // Left (Red) HP fills right-to-left from center
@@ -437,6 +617,7 @@ window.recordHallOfFame = recordHallOfFame;
 window.getTopHallOfFame = getTopHallOfFame;
 window.clearLivePersistence = clearLivePersistence;
 window.startArenaDuel = startArenaDuel;
+window.startKingTournament = startKingTournament;
 window.getDuelOpponent = getDuelOpponent;
 window.handleDuelHit = handleDuelHit;
 window.cheerDuelSide = cheerDuelSide;

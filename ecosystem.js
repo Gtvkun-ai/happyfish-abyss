@@ -75,7 +75,7 @@
       return;
     }
     m.atSleepSpot=false;
-    if(peaceful(f)&&!isCrawler(f)){if(f.p.group==='fighter'){const ward=others.find(o=>m.bonds[o.uid]?.role==='guard'&&m.bonds[o.uid].score>=48&&o.memory?.alarm&&d(f,o)<300);const attacker=ward&&others.find(o=>o.uid===ward.memory.alarm.uid&&o.id!==f.id&&d(f,o)<260&&fishSize(o)<fishSize(f)*1.2);if(attacker){offer('bodyguard',106,attacker);return;}}const partner=others.filter(o=>safe(o)&&m.bonds[o.uid]?.score>=48&&role(f,o)&&d(f,o)<650).sort((a,b)=>m.bonds[b.uid].score-m.bonds[a.uid].score)[0];if(partner){const b=m.bonds[partner.uid];if(d(f,partner)>125&&d(f,partner)<500&&(f.uid>partner.uid||trait(f,'shrimpCleaner'))&&b.role!=='doctor'){const q=point(f,partner.x-partner.facing*85,partner.y+((f.uid%3)-1)*30);if(q)offer('buddy',47,q);}}}
+    if(peaceful(f)&&!isCrawler(f)){if(f.p.group==='fighter'){const ward=others.find(o=>m.bonds[o.uid]?.role==='guard'&&m.bonds[o.uid].score>=48&&o.memory?.alarm&&d(f,o)<300);const attacker=ward&&others.find(o=>o.uid===ward.memory.alarm.uid&&o.id!==f.id&&d(f,o)<260&&fishSize(o)<fishSize(f)*1.2);if(attacker){offer('bodyguard',106,attacker);return;}}const partner=others.filter(o=>safe(o)&&m.bonds[o.uid]?.score>=48&&role(f,o)&&d(f,o)<650).sort((a,b)=>m.bonds[b.uid].score-m.bonds[a.uid].score)[0];if(partner){const b=m.bonds[partner.uid],wasB=ctx.oldIntent==='buddy',minD=wasB?68:140;if(d(f,partner)>minD&&d(f,partner)<500&&(f.uid>partner.uid||trait(f,'shrimpCleaner'))&&b.role!=='doctor'){const q=point(f,partner.x-partner.facing*85,partner.y+((f.uid%3)-1)*30);if(q)offer('buddy',47+(wasB?6:0),q);}}}
     const nowSec=world.timeSec||0;
     const distH=h?d(f,h):0;
     const openSwimmer=['school','surface','hardy','sentinel','rival','stalk'].includes(p.style);

@@ -1045,7 +1045,17 @@
       speciesChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       window.LivingWorld?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       window.Ecosystem?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
-      const choice=choices.reduce((a,b)=>b.score>a.score?b:a);
+      const URGENT_INTENTS = new Set(['flee','shelter','air','o2','cool','dash','duel','raid','grudge','mob','bodyguard','guard','shell','hide','feed','steal','corpse','graze','hunt','nip','heal','seekDoc','court']);
+      let choice=choices.reduce((a,b)=>b.score>a.score?b:a);
+      if(oldIntent && oldIntent!=='wander' && !URGENT_INTENTS.has(choice.mode) && choice.mode!==oldIntent && choice.score<85){
+        let kept=null;
+        for(const c of choices) if(c.mode===oldIntent && (!kept || c.score>kept.score)) kept=c;
+        const holdMargin = world.timeSec < (f.intentHoldUntil || 0) ? 18 : 8;
+        if(kept && choice.score < kept.score + holdMargin) choice = kept;
+      }
+      if(choice.mode!==oldIntent){
+        f.intentHoldUntil = URGENT_INTENTS.has(choice.mode) ? 0 : (world.timeSec + 2.6 + (f.uid % 5) * 0.25);
+      }
       let mode=choice.mode, target=choice.target;
       window.Ecosystem?.activity(f,mode,target);
       let spd=f.p.spd*f.speedMul*(f.buffTimer>0?1.35:1)*(bloodMoon?1.35:1);

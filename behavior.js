@@ -62,15 +62,15 @@ function everydayChoices(f,others,offer,ctx){const e=ecologyState();if(!e.enable
     const old=e.patches.find(p=>p.id===a.patchId&&p.mass>3&&d(p)<1250);
     const p=old||closest(e.patches.filter(p=>p.mass>6&&d(p)<(hungry?1500:860)&&!blocked(p.x,p.y,fishRadius(f))),p=>d(p)-p.mass*.8+speciesRisk(f,p.x,p.y)*70);
     if(p){
-      if(!a.foraging){a.foraging=true;a.forageUntil=now+14;}
+      if(!a.foraging){a.foraging=true;a.forageUntil=now+20;}
       a.patchId=p.id;
-      offer('forage',hungry?104:f.hunger<58?74:50+(keepForage?12:0),p);
+      offer('forage',hungry?104:keepForage?84:f.hunger<58?74:58,p);
     }else{
       if(a.foraging)a.forageCd=now+9;
       a.patchId=null;a.foraging=false;
     }
   }else{
-    if(a.foraging)a.forageCd=now+10;
+    if(a.foraging)a.forageCd=now+(f.hunger>=92?25:12);
     a.foraging=false;a.patchId=null;
   }
   if(a.retreatUntil>now){const parent=others.find(o=>o.uid===a.retreatUid);if(parent&&d(parent)<170)offer('flee',121,parent);}

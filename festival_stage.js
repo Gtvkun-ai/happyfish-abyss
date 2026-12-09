@@ -378,6 +378,7 @@
     });
     cv.addEventListener('pointerdown', (e) => {
       if (!st || st.stage !== 'play') return;
+      try { cv.setPointerCapture?.(e.pointerId); } catch {}
       const pt = toLocal(e);
       st.ptrX = clamp(pt.x, 12, W - 12);
       st.ptrY = clamp(pt.y, 12, H - 12);
@@ -443,9 +444,11 @@
   function close() {
     stopMusic();
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    const afterClose = st?.onClose || null;
     st = null;
     const dlg = document.getElementById('festivalStageModal');
     if (dlg && dlg.open) dlg.close();
+    if (typeof afterClose === 'function') { try { afterClose(); } catch {} }
   }
 
   // ==================== UPDATE PER MODE ====================
@@ -1276,7 +1279,7 @@
     rafId = requestAnimationFrame(loop);
   }
 
-  function playInteractive(contest, playerFish, basePlayerScore, rivalsList, onComplete) {
+  function playInteractive(contest, playerFish, basePlayerScore, rivalsList, onComplete, onClose = null) {
     if (typeof document === 'undefined' || typeof requestAnimationFrame !== 'function') return false;
     const dlg = document.getElementById('festivalStageModal');
     const cv = document.getElementById('festivalCanvas');
@@ -1293,6 +1296,7 @@
       bonus: 0,
       committed: false,
       onComplete,
+      onClose,
       result: null,
       ordered: null,
       t: 0,

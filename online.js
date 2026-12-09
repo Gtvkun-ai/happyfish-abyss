@@ -30,6 +30,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const fmtXu = n => (window.FishEconomy?.fmt ? FishEconomy.fmt(n) : Math.round(n || 0).toLocaleString('vi-VN') + ' xu');
   const getWorld = () => (typeof world !== 'undefined' ? world : window.world);
+  const getSpecies = () => (typeof SPECIES !== 'undefined' ? SPECIES : (window.SPECIES || {}));
 
   function isEnabled() {
     return !!(typeof window !== 'undefined' && window.FishEconomy?.active?.() && window.supabase?.createClient);
@@ -452,7 +453,7 @@
     let list = cachedListings.slice();
     if (marketSearch) {
       list = list.filter(x => {
-        const spName = window.SPECIES?.[x.species_id]?.profile?.vi || '';
+        const spName = getSpecies()[x.species_id]?.profile?.vi || '';
         return (x.fish_name + ' ' + spName + ' ' + x.seller_name).toLowerCase().includes(marketSearch);
       });
     }
@@ -478,7 +479,7 @@
     if (!list.length) return controls + '<div class="online-empty">Chưa có cá nào đang treo bán. Hãy sang tab <b>📤 Treo Bán Cá</b> để đăng bán cá hiếm của bạn!</div>';
 
     const cards = list.map(item => {
-      const sp = window.SPECIES?.[item.species_id];
+      const sp = getSpecies()[item.species_id];
       const icon = sp?.iconUrl || 'icons/pwa-192.png';
       const spVi = sp?.profile?.vi || ('Loài #' + item.species_id);
       const rem = formatRemaining(item.expires_at);
@@ -523,7 +524,7 @@
       : !eligible.length
         ? '<div class="online-empty">Không có cá đủ điều kiện treo bán (cá đang gắn ⭐ Yêu thích, Boss hoặc Pet sẽ được bảo vệ).</div>'
         : eligible.map(f => {
-            const sp = window.SPECIES?.[f.id];
+            const sp = getSpecies()[f.id];
             const npcVal = Math.max(10, FishEconomy.sellPrice(f));
             const suggested = Math.max(20, Math.round(npcVal * 1.4 / 10) * 10);
             return `
@@ -546,7 +547,7 @@
     const myRows = !cachedMyListings.length
       ? '<div class="online-empty">Bạn chưa treo bán con cá nào trên Chợ Cá Online.</div>'
       : `<div class="online-grid">${cachedMyListings.map(item => {
-          const sp = window.SPECIES?.[item.species_id];
+          const sp = getSpecies()[item.species_id];
           const rem = formatRemaining(item.expires_at);
           const statusMap = {
             active: rem.expired ? '⏰ Hết hạn (chờ thu hồi)' : '🟢 Đang treo bán',
@@ -587,7 +588,7 @@
 
     return `<div style="max-height:52vh;overflow-y:auto">${cachedInbox.map(item => {
       const isCoins = item.kind === 'coins';
-      const sp = !isCoins && item.fish_json ? window.SPECIES?.[item.fish_json.id] : null;
+      const sp = !isCoins && item.fish_json ? getSpecies()[item.fish_json.id] : null;
       const icon = isCoins ? 'ui/hf/coins5.png' : (sp?.iconUrl || 'icons/pwa-192.png');
       const title = isCoins ? `+${fmtXu(item.amount)}` : esc(item.fish_json?.name || sp?.profile?.vi || 'Cá');
       const btnText = isCoins ? '💰 Nhận xu' : '🐟 Thả vào bể';
@@ -641,7 +642,7 @@
       seller_id: user.id,
       seller_name: profile?.display_name || user.email?.split('@')[0] || 'Ngư Dân',
       species_id: fishJson.id,
-      fish_name: String(fishJson.name || window.SPECIES?.[fishJson.id]?.profile?.vi || 'Cá').slice(0, 80),
+      fish_name: String(fishJson.name || getSpecies()[fishJson.id]?.profile?.vi || 'Cá').slice(0, 80),
       fish_level: Math.max(1, Math.floor(Number(fishJson.level) || 1)),
       fish_gen: Math.max(1, Math.floor(Number(fishJson.generation) || 1)),
       has_crown: !!fishJson.kingCrown,
@@ -989,7 +990,7 @@
     const orderRank = { predator: 5, fighter: 4, bottom: 3, support: 2, prey: 1 };
     for (const f of (fishes || [])) {
       const spId = Number(f.id);
-      if (!window.SPECIES?.[spId]) continue;
+      if (!getSpecies()[spId]) continue;
       let g = groups.get(spId);
       if (!g) {
         g = { id: spId, count: 0, maxLv: 1, maxGen: 0, hasCrown: false, rareColor: '', sampleName: f.name || '' };
@@ -1004,7 +1005,7 @@
 
     const sorted = [...groups.values()].sort((a, b) =>
       (b.hasCrown - a.hasCrown) ||
-      ((orderRank[window.SPECIES[b.id]?.profile?.group] || 0) - (orderRank[window.SPECIES[a.id]?.profile?.group] || 0)) ||
+      ((orderRank[getSpecies()[b.id]?.profile?.group] || 0) - (orderRank[getSpecies()[a.id]?.profile?.group] || 0)) ||
       (b.count - a.count)
     );
 
@@ -1014,7 +1015,7 @@
       if (swimmers.length >= 18) break;
       const copies = g.count <= 2 ? g.count : 1;
       for (let c = 0; c < copies && swimmers.length < 18; c++) {
-        const sp = window.SPECIES[g.id];
+        const sp = getSpecies()[g.id];
         const grp = sp?.profile?.group || 'prey';
         const baseSz = grp === 'predator' ? 54 : grp === 'fighter' ? 46 : grp === 'bottom' ? 42 : 36;
         const yBand = grp === 'bottom' ? [230, 295] : grp === 'predator' ? [85, 220] : [55, 240];
@@ -1182,16 +1183,16 @@
     const { sorted, swimmers } = buildCondensedTank(data.fishes || []);
     const crawlers = new Set([1013409, 1013895, 1014540]);
     const champCand = (data.fishes || [])
-      .filter(f => window.SPECIES?.[Number(f.id)] && !crawlers.has(Number(f.id)))
+      .filter(f => getSpecies()[Number(f.id)] && !crawlers.has(Number(f.id)))
       .sort((a, b) => {
-        const pa = window.SPECIES[Number(a.id)].profile, pb = window.SPECIES[Number(b.id)].profile;
+        const pa = getSpecies()[Number(a.id)].profile, pb = getSpecies()[Number(b.id)].profile;
         const sa = (a.kingCrown ? 220 : 0) + (Number(a.level) || 1) * 100 + (pa.hp || 80) + (pa.atk || 10) * 4;
         const sb = (b.kingCrown ? 220 : 0) + (Number(b.level) || 1) * 100 + (pb.hp || 80) + (pb.atk || 10) * 4;
         return sb - sa;
       })[0] || null;
     const champion = champCand ? {
       speciesId: Number(champCand.id),
-      fishName: champCand.name || window.SPECIES[Number(champCand.id)]?.profile?.vi || 'Võ sĩ',
+      fishName: champCand.name || getSpecies()[Number(champCand.id)]?.profile?.vi || 'Võ sĩ',
       lv: Number(champCand.level) || 1,
       generation: Number(champCand.generation) || 0,
       growth: Number(champCand.growth) || 1,
@@ -1213,7 +1214,7 @@
     roster.innerHTML = !sorted.length
       ? '<div class="online-empty">Chưa có cá nào trong bể này.</div>'
       : `<div class="online-grid" style="max-height:22vh">${sorted.map(g => {
-          const sp = window.SPECIES?.[g.id];
+          const sp = getSpecies()[g.id];
           return `
             <div class="online-card" style="padding:7px 10px">
               <div class="online-card-top">

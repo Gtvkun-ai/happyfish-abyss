@@ -101,7 +101,10 @@ function speciesPlan(f,a,p,ctx){
   const kelps=world.kelps.filter(k=>k.hp>30),kelp=closest(kelps,k=>safeCost({x:k.x,y:k.y-kelpHeight(k)*.45}));
   const cave=world.caves[f.homeCaveIdx];
   const dir=f.x<180?1:f.x>world.w-180?-1:f.facing||1;
-  const shift=(120+a.curiosity*220)*(f.uid%2?1:-1);
+  a.patrolStep=(a.patrolStep||0)+1;
+  const pAng=(a.patrolStep*2.17+f.uid*0.73)%(Math.PI*2);
+  const shift=(120+a.curiosity*220)*Math.cos(pAng);
+  const shiftY=(65+a.curiosity*95)*Math.sin(pAng);
   const set=(m,q,t)=>speciesSetGoal(f,a,m,q,t);
   switch(p.style){
     case 'shell':case 'sand':case 'bottom':{
@@ -110,11 +113,11 @@ function speciesPlan(f,a,p,ctx){
       set('sift',point(f.x+dir*step,floorY-2),8);break;
     }
     case 'shrimp':case 'grazer':case 'algae':case 'kelp':
-      if(kelp){const frac=p.style==='shrimp'?.18:p.style==='kelp'?.58:.42;set(p.style==='kelp'?'patrol':'browse',point(kelp.x+shift*.13,kelp.y-kelpHeight(kelp)*frac),8);}break;
+      if(kelp){const frac=p.style==='shrimp'?.18:p.style==='kelp'?.58:.42;set(p.style==='kelp'?'patrol':'browse',point(kelp.x+shift*.35,kelp.y-kelpHeight(kelp)*frac+shiftY*.3),10);}break;
     case 'cave':case 'caveNip':case 'sonar':case 'territory': {
-      if(cave){const ang=(Math.floor(now/9)+f.uid)*1.7,rr=cave.r*(p.style==='territory'?1.65:.6);
-        set('patrol',point(cave.x+Math.cos(ang)*rr,Math.min(floorY,cave.y+Math.sin(ang)*rr*.6)),9);}
-      else if(p.style==='territory'){if(!a.home)a.home=point(f.x,floorY-65);if(a.home)set('patrol',point(a.home.x+shift*.45,a.home.y),9);}
+      if(cave){const rr=cave.r*(p.style==='territory'?1.65:.75);
+        set('patrol',point(cave.x+Math.cos(pAng)*rr,Math.min(floorY-14,cave.y+Math.sin(pAng)*rr*.65)),11);}
+      else if(p.style==='territory'){if(!a.home)a.home=point(f.x,floorY-65);if(a.home)set('patrol',point(a.home.x+shift*.75,clamp(a.home.y+shiftY*.45,WATER_TOP+90,floorY-24)),11);}
       break;}
     case 'doctor':
       if(!a.home){const z=closest(world.zones.filter(z=>z.light>.45&&z.o2>=0),safeCost);a.home=z?point(z.x,z.y):point(world.w*.5,WATER_TOP+(floorY-WATER_TOP)*.45);}
@@ -147,9 +150,9 @@ function speciesPlan(f,a,p,ctx){
     case 'surface':set('patrol',point(f.x+dir*320,WATER_TOP+75+f.uid%5*24),8);break;
     case 'salmon':{
       if(f.age>=40&&f.frenzyTimer>30){const z=closest(world.zones.filter(z=>z.flowX>20),d);set('run',point(z?z.x-z.rx*.45:world.w*.2,WATER_TOP+(floorY-WATER_TOP)*.34),10);}break;}
-    case 'leaf':if(kelp)set('patrol',point(kelp.x,kelp.y-kelpHeight(kelp)*.5),10);break;
-    case 'stalk':case 'rival':set('patrol',point(f.x+dir*(220+a.curiosity*220),f.y+shift*.42),8);break;
-    case 'hardy':{const z=closest(world.zones.filter(z=>z.o2>=0),safeCost);if(z)set('patrol',point(z.x+shift*.5,z.y),9);break;}
+    case 'leaf':if(kelp)set('patrol',point(kelp.x+shift*.32,kelp.y-kelpHeight(kelp)*.5+shiftY*.25),11);break;
+    case 'stalk':case 'rival':set('patrol',point(f.x+dir*(220+a.curiosity*220),clamp(f.y+shiftY*.6,WATER_TOP+80,floorY-40)),10);break;
+    case 'hardy':{const z=closest(world.zones.filter(z=>z.o2>=0),safeCost);if(z)set('patrol',point(z.x+shift*.65,clamp(z.y+shiftY*.45,WATER_TOP+80,floorY-40)),11);break;}
     default:break;
   }
 }
@@ -166,13 +169,21 @@ function speciesChoices(f,others,offer,ctx){
     if(p.tier>=2&&f.hunger<74&&f.hunger>30){const food=closest(a.places.filter(q=>q.kind==='food'&&q.weight>.45&&q.until>now&&d(q)>75&&d(q)<650&&speciesRisk(f,q.x,q.y)<1.8),q=>d(q)-q.weight*55);if(food&&(!a.goal||a.mode!=='learnFood'||now>=a.until))speciesSetGoal(f,a,'learnFood',speciesPoint(f,food.x,food.y),7);}
     if(!isCrawler(f)&&speciesRisk(f,f.x,f.y)>2.5&&(!a.goal||a.mode!=='learnAvoid')){const q=speciesPoint(f,f.x+(f.x<world.w/2?1:-1)*230,f.y+(f.y>floorY-230?-110:80));if(q&&speciesRisk(f,q.x,q.y)<speciesRisk(f,f.x,f.y))speciesSetGoal(f,a,'learnAvoid',q,6);}
   }
-  if(a.goal&&a.mode&&a.mode!=='station'&&d(a.goal)<=22){
+  const arriveR=Math.max(28,fishRadius(f)*1.15);
+  if(a.goal&&a.mode&&a.mode!=='station'&&d(a.goal)<=arriveR){
     if(a.mode==='learnFood'){const q=a.places.find(q=>q.kind==='food'&&dist(q.x,q.y,a.goal.x,a.goal.y)<100);if(q)q.weight*=.55;}
     a.goal=null;a.mode=null;
-    a.nextPlan=Math.max(a.nextPlan,now+1.4+a.curiosity);
+    a.nextPlan=Math.max(a.nextPlan,now+5.5+a.curiosity*4.5);
   }
-  if(now>=a.nextPlan&&(!a.goal||now>=a.until)){a.nextPlan=now+1.2+a.curiosity;a.goal=null;a.mode=null;speciesPlan(f,a,p,ctx);}
-  if(a.goal&&a.mode&&now<a.until&&d(a.goal)>22){const score=({sift:30,browse:32,station:40,patrol:32,bank:38,run:61,learnFood:50,learnAvoid:57})[a.mode]||30;offer(a.mode,score,a.goal);}
+  if(now>=a.nextPlan&&(!a.goal||now>=a.until)){
+    // Do not yank a fish back into patrol mid-trip while it is calmly heading home/snoozing
+    if((ctx.oldIntent==='home'||ctx.oldIntent==='snooze')&&a.goal==null&&Math.random()<0.65){
+      a.nextPlan=now+3.5+a.curiosity*2;
+    }else{
+      a.nextPlan=now+3.2+a.curiosity*2;a.goal=null;a.mode=null;speciesPlan(f,a,p,ctx);
+    }
+  }
+  if(a.goal&&a.mode&&now<a.until&&d(a.goal)>arriveR){const score=({sift:30,browse:32,station:40,patrol:32,bank:38,run:61,learnFood:50,learnAvoid:57})[a.mode]||30;offer(a.mode,score+(ctx.oldIntent===a.mode?4:0),a.goal);}
   else if(a.mode==='station'&&a.home)offer('station',39,a.home);
 }
 function executeSpecies(f,mode,target,spd,dt){

@@ -6,7 +6,7 @@
       id: 'starfish',
       name: 'Sao Biển Hồng',
       icon: 'ui/pets/starfish_2.png',
-      price: 280,
+      price: 1200,
       maxHp: 180,
       atk: 12,
       role: 'Bám đáy nuốt chất thải, bón phân Rạn sống & hộ vệ đáy bể (chết tự hồi sinh sau 1 ngày)'
@@ -15,7 +15,7 @@
       id: 'seahorse',
       name: 'Cá Ngựa Lam Gom Ngọc',
       icon: 'ui/pets/seahorse_0.png',
-      price: 360,
+      price: 1600,
       maxHp: 165,
       atk: 14,
       role: 'Gom Ngọc & Rương rơi, bảo vệ tổ trứng/cá con khi có Boss (chết tự hồi sinh sau 1 ngày)'
@@ -24,7 +24,7 @@
       id: 'dolphin',
       name: 'Cá Heo Vàng Sục O₂',
       icon: 'ui/pets/dolphin_0.png',
-      price: 420,
+      price: 2200,
       maxHp: 240,
       atk: 20,
       role: 'Sục +0.65 O₂/giây & chủ động lao húc Boss Raid bảo vệ tổ (chết tự hồi sinh sau 1 ngày)'

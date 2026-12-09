@@ -4,12 +4,12 @@
   const params = new URLSearchParams(location.search);
   const enabled = params.get('mode') !== 'sandbox' && params.get('live') !== '1';
   const KEY = 'happyfish_abyss_tank_economy_v1';
-  const COST = {feed: 5, meat: 12, water: 25, medicine: 35, kelp: 65, insects: 20};
+  const COST = {feed: 5, meat: 12, water: 25, medicine: 35, kelp: 280, insects: 20};
   const BASE = {prey:65, support:90, bottom:145, fighter:240, predator:360};
   const WEIGHT = {prey:0.8, support:0.8, bottom:1.2, fighter:1.8, predator:2.8};
   const HARD_CAP = 100;
   const UPGRADE_MAX = 3;
-  const UPGRADE_COST = [180, 360, 620];
+  const UPGRADE_COST = [600, 1800, 4500];
   const UPGRADE_DEFS = {
     cave: { name: '🪨 Gia cố Hang đá', desc: 'Giấy phép kỹ thuật chung: hồi +2.2 HP/s khi núp; giảm thêm sát thương. Gia cố từng hang ở menu Địa hình sống.' },
     filter: { name: '🧪 Lọc & Sưởi Sinh Thái', desc: '+5 sức chứa/cấp, lọc NH₃ tốt hơn, tăng O₂ & giảm sốc nhiệt khi thiên tai' },
@@ -721,7 +721,7 @@
     const aid=el('ecoRescueAid');if(aid){aid.hidden=world.eventState?.active!=='rescue_drifter';aid.disabled=world.speed===0||account.cash<20;}
     const sr=el('ecoSirenRevive');if(sr){const hasFallen=Array.isArray(account.fallenFavs)&&account.fallenFavs.length>0;const sirenOn=world.eventState?.active==='siren_song';sr.hidden=!(sirenOn&&hasFallen);sr.disabled=world.speed===0||((Number(account.soulPearls)||0)<1&&account.cash<300);sr.textContent=(Number(account.soulPearls)||0)>=1?'🧜‍♀️ Hồi sinh cá quý (1 Ngọc)':'🧜‍♀️ Siren hồi sinh · 300 xu';}
     const upg=el('ecoUpgrades');if(upg&&el('ecoPanel')?.open){
-      const entries=Object.entries(UPGRADE_DEFS).filter(([k])=>!(k==='cave'&&window.LivingTerrain));
+      const entries=Object.entries(UPGRADE_DEFS).filter(([k])=>k==='net');
       const caveCard=window.LivingTerrain?`<div class="eco-upg-row"><div><b>🪨 Hang Trú Ẩn &amp; Địa Hình Sống (${(world.terrainSites||[]).length}/${LivingTerrain.CAP})</b><small>Xây 4 cấp hang mới (Khe đá · Tự nhiên · San hô · Vực sâu), dời vị trí, sửa chữa &amp; gia cố từng hang tới Lv.3.</small></div><button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="document.getElementById('ecoPanel').close();LivingTerrain.open()">Mở Địa hình</button></div>`:'';
       upg.innerHTML=caveCard+entries.map(([k,d])=>{const lv=upgradeLevel(k),maxed=lv>=UPGRADE_MAX,cost=maxed?0:UPGRADE_COST[lv];return `<div class="eco-upg-row"><div><b>${d.name} · Lv.${lv}/${UPGRADE_MAX}</b><small>${d.desc}</small></div><button type="button" class="hf-btn hf-btn-blue hf-btn-sm" ${maxed||account.cash<cost?'disabled':''} onclick="FishEconomy.upgrade('${k}')">${maxed?'Tối đa':fmt(cost)}</button></div>`;}).join('');
     }

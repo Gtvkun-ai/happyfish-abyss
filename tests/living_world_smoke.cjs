@@ -22,7 +22,7 @@ eventState.bundleReady=true;buildEnvironmentGeometry();`,context);return context
  const id=1014613,cost=FishEconomy.market(id),n=world.fishes.length;
  const f=FishEconomy.buy(id,1200,500,1);ok(f&&world.fishes.length===n+1,'buy');ok(FishEconomy.account().cash===1500-cost,'debit');
  const sale=FishEconomy.sellPrice(f),deaths=world.totalDeaths;FishEconomy.sell(f.uid);ok(world.fishes.length===n&&world.totalDeaths===deaths,'sell not death');ok(FishEconomy.account().cash===1500-cost+sale,'credit sale');
- const before=FishEconomy.account().cash;waterChange();addKelp();ok(FishEconomy.account().cash===before-90,'maintenance');
+ const before=FishEconomy.account().cash;waterChange();addKelp();ok(FishEconomy.account().cash===before-(FishEconomy.COST.water+FishEconomy.COST.kelp),'maintenance');
  const mom=world.fishes[2],dad=world.fishes[3];mom.generation=4;dad.generation=4;mom.gender='F';dad.gender='M';mom.level=5;mom.exp=600;mom.memory.poison.set(123,42);mom.dexObserved=new Set(['school']);mom.genes.colorLabel='Lam';const egg=layEgg(mom,dad,.54);ok(egg&&egg.generation===5,'egg reserved');
  setSpeed(0);triggerEvent('boss_shark');eventState.actors[0].hp=111;eventState.timer=22;for(const fish of world.fishes){delete fish.genes.courageGene;delete fish.socialLife;}delete egg.parent.genes.courageGene;delete egg.mate.genes.courageGene;ok(FishEconomy.save(),'save');
  return {cash:FishEconomy.account().cash,fish:world.fishes.length,eggs:world.eggs.length,uid:mom.uid,kelps:world.kelps.length};})()`);

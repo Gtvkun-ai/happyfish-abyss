@@ -19,21 +19,29 @@
  const shift=()=>day()*2+half();
  function state(a){let s=a.tides;if(!s||typeof s!=='object'||Array.isArray(s)){s=a.tides={stockDay:day(),stockHalf:half(),bought:[],bmBought:[],debt:null,loans:0,defaults:0};}
   const curDay=day(),curHalf=half();
-  if(s.stockDay!==curDay){s.stockDay=curDay;s.stockHalf=curHalf;s.bought=[];s.bmBought=[];}
-  else if((s.stockHalf??0)!==curHalf){s.stockHalf=curHalf;s.bought=[];}
+  if(s.stockDay!==curDay){s.stockDay=curDay;s.stockHalf=0;s.bought=[];s.bmBought=[];}
   s.bought=Array.isArray(s.bought)?s.bought.filter(v=>Number.isInteger(v)&&v>=0&&v<8):[];
   s.bmBought=Array.isArray(s.bmBought)?s.bmBought.filter(v=>v===0||v===1):[];
   return s;}
+ function miraMul(group,r){
+  if(group==='predator')return 2.20+r*.40;
+  if(group==='fighter'||group==='bottom')return 1.70+r*.30;
+  return 1.30+r*.20;
+ }
  function offers(a){
-  const s=state(a),k=shift();
+  const s=state(a),k=day();
   const byGroup=gs=>Object.keys(SPECIES).map(Number).filter(id=>gs.includes(SPECIES[id].profile.group)).sort((x,y)=>x-y);
-  const preys=byGroup(['prey']),supBot=byGroup(['support','bottom']),fighters=byGroup(['fighter']),allRest=byGroup(['predator','fighter','bottom','support','prey']);
+  const preys=byGroup(['prey']),supBot=byGroup(['support','bottom']),fighters=byGroup(['fighter']),rarePool=byGroup(['predator','fighter','bottom']);
   const pick=(arr,salt,avoid=[])=>{const f=arr.filter(id=>!avoid.includes(id));const p=f.length?f:arr;return p[Math.floor(hash(k*salt+3)*p.length)];};
   const p0=pick(preys,5);
   const p1=pick(supBot,11,[p0]);
   const p2=pick(fighters,19,[p0,p1]);
-  const p3=pick(allRest,29,[p0,p1,p2]);
-  return [p0,p1,p2,p3].flatMap((id,p)=>!id?[]:[0,1].map(sex=>{const i=p*2+sex,base=FishEconomy.price(id);return {i,id,gender:sex?'F':'M',speed:Math.round((1.08+hash(k*31+i)*.22)*100)/100,immune:Math.round((1.12+hash(k*47+i)*.27)*100)/100,courage:Math.round((.55+hash(k*13+i)*.35)*100)/100,price:Math.ceil(base*(1.25+hash(k*17+i)*.25)/5)*5,bought:s.bought.includes(i)};}));
+  const p3=pick(rarePool,29,[p0,p1,p2]);
+  return [p0,p1,p2,p3].filter(Boolean).map((id,i)=>{
+   const base=FishEconomy.price(id),grp=SPECIES[id].profile.group;
+   const r=hash(k*17+i*7);
+   return {i,id,gender:hash(k*23+i*11)>.5?'F':'M',speed:Math.round((1.08+hash(k*31+i)*.22)*100)/100,immune:Math.round((1.12+hash(k*47+i)*.27)*100)/100,courage:Math.round((.55+hash(k*13+i)*.35)*100)/100,price:Math.ceil(base*miraMul(grp,r)/5)*5,bought:s.bought.includes(i)};
+  });
  }
  const isBlackMarketOpen=(d=day())=>d>=2&&(d-2)%3===0;
  const nextBlackMarketDay=(d=day())=>d<2?2:(isBlackMarketOpen(d)?d:d+(3-((d-2)%3)));
@@ -48,7 +56,7 @@
   return [id0,id1].filter(Boolean).map((id,i)=>{
    const tint=(typeof RARE_TINTS!=='undefined'&&RARE_TINTS.length)?RARE_TINTS[Math.floor(hash(d*41+i*11)*RARE_TINTS.length)]:{label:'Hắc Kim',rgb:[1.15,1.05,.72]};
    const base=FishEconomy.price(id);
-   return {i,id,tint,gender:hash(d*53+i)>.5?'F':'M',size:Math.round((1.12+hash(d*61+i)*.12)*100)/100,speed:Math.round((1.18+hash(d*67+i)*.14)*100)/100,immune:Math.round((1.30+hash(d*71+i)*.15)*100)/100,courage:Math.round((.72+hash(d*73+i)*.23)*100)/100,price:Math.ceil(base*(i===0?2.1:1.95)/5)*5,bought:s.bmBought.includes(i)};
+   return {i,id,tint,gender:hash(d*53+i)>.5?'F':'M',size:Math.round((1.12+hash(d*61+i)*.12)*100)/100,speed:Math.round((1.18+hash(d*67+i)*.14)*100)/100,immune:Math.round((1.30+hash(d*71+i)*.15)*100)/100,courage:Math.round((.72+hash(d*73+i)*.23)*100)/100,price:Math.ceil(base*(i===0?3.45:3.05)/5)*5,bought:s.bmBought.includes(i)};
   });
  }
  function applyBlackMarket(f,o){
@@ -67,14 +75,14 @@
  function repay(a,n){if(!Number.isFinite(n)||n<=0)return 0;const paid=reduce(a,Math.min(a.cash,n));a.cash-=paid;a.spent+=paid;return paid;}
  function accrue(a){const d=state(a).debt,today=day();if(!d||today<=d.lastInterest)return 0;const old=d.balance;d.balance=Math.min(d.principal*3,d.balance+Math.ceil(d.principal*RATE)*(today-d.lastInterest));d.lastInterest=today;return d.balance-old;}
  function collect(a,seize,notify){const s=state(a),d=s.debt,today=day();if(!d||today<d.due||d.lastCollect===today||world.eventState?.active&&isRaidEvent())return false;d.lastCollect=today;s.defaults++;const paid=repay(a,Math.max(0,a.cash-100));if(paid)notify('Noir đã thu '+FishEconomy.fmt(paid)+' tiền quá hạn.');if(s.debt){const eligible=world.fishes.filter(f=>!f.isBoss&&!f.isKeeper);const nonFav=eligible.filter(f=>!f.favorite);const pool=nonFav.length?nonFav:eligible;const f=pool.sort((x,y)=>FishEconomy.sellPrice(y)-FishEconomy.sellPrice(x))[0];if(f){const val=FishEconomy.sellPrice(f);if(seize(f)){const paid=reduce(a,val);if(val>paid){a.cash+=val-paid;a.earned+=val-paid;}notify('Noir tịch thu '+f.p.vi+' · trừ '+FishEconomy.fmt(paid)+' nợ.');}}}return true;}
- function advice(a){const s=state(a);if(s.debt&&day()>=s.debt.due)return 'Noir đang đòi nợ. Bán bớt cá trước khi mất cá quý nhé.';if(world.nh3>55)return 'Nước đục quá, em thay nước trước khi mua thêm cá nhé.';if(world.o2<38)return 'Bể thiếu O₂. Chị khuyên em giảm tải hoặc bật sục khí.';if(!world.fishes.length)return 'Mình bắt đầu lại với một cặp dễ nuôi nhé.';if(world.fishes.filter(f=>f.p.group==='predator').length>world.fishes.length*.35)return 'Nhiều cá săn mồi quá. Em nhớ dự trữ thức ăn và bảo vệ cá con.';if(world.disaster.cooldown<60)return 'Biến cố sắp tới, giữ lại ít vốn phòng khi phải chữa bể.';return 'Chị bày 4 cặp cá (8 con) đủ đực cái theo ca. Đổi hàng mới lúc 12:00 và 00:00.';}
+ function advice(a){const s=state(a);if(s.debt&&day()>=s.debt.due)return 'Noir đang đòi nợ. Bán bớt cá trước khi mất cá quý nhé.';if(world.nh3>55)return 'Nước đục quá, em thay nước trước khi mua thêm cá nhé.';if(world.o2<38)return 'Bể thiếu O₂. Chị khuyên em giảm tải hoặc bật sục khí.';if(!world.fishes.length)return 'Mình bắt đầu lại với một cặp dễ nuôi nhé.';if(world.fishes.filter(f=>f.p.group==='predator').length>world.fishes.length*.35)return 'Nhiều cá săn mồi quá. Em nhớ dự trữ thức ăn và bảo vệ cá con.';if(world.disaster.cooldown<60)return 'Biến cố sắp tới, giữ lại ít vốn phòng khi phải chữa bể.';return 'Chị bày 4 cá giống lẻ mỗi ngày (đổi hàng lúc 00:00). Muốn ghép cặp xịn hãy canh ngày sau, lặn tàu ngầm hoặc lên Chợ Cá Online!';}
  let shopKey='',debtKey='';
  const el=id=>document.getElementById(id);
  function ui(a){if(!active())return;const s=state(a),d=s.debt,w=weather();if(el('tideWeather'))el('tideWeather').textContent=w.icon+' '+w.name+' · Mai: '+forecast(day()+1).icon;
   const bmOpen=isBlackMarketOpen();
   const badge=el('tideDebtBadge');
   if(badge){badge.textContent=d?'Nợ '+FishEconomy.fmt(d.balance):(bmOpen?'Noir · Chợ Đen!':'Noir · vay vốn');badge.classList.toggle('has-bm',!d&&bmOpen);}
-  if(el('tideShop')?.open){const list=offers(a),key=JSON.stringify([day(),half(),s.bought,a.cash,a.ecoPets||[],advice(a),world.fishes.length,world.eggs.length,Math.floor(FishEconomy.capacity())]);if(shopKey!==key){shopKey=key;el('tideStock').innerHTML=`<p class="tide-say">${advice(a)}</p><small>Ngày ${day()} · ${w.icon} ${w.name}. Mai: ${forecast(day()+1).name}. ${w.tip}</small><h3>Hàng gây giống ${half()?'đợt chiều (12:00)':'đợt sáng (00:00)'} · 8 con</h3><div class="tide-stock">${list.map(o=>`<article><img src="${SPECIES[o.id].iconUrl}" alt=""><div><b>${SPECIES[o.id].profile.vi} ${o.gender==='M'?'♂ Đực':'♀ Cái'}</b><small>Tốc ${Math.round(o.speed*100)}% · Kháng ${Math.round(o.immune*100)}% · Dũng cảm ${Math.round(o.courage*100)}%</small><button class="hf-btn hf-btn-green" onclick="FishEconomy.buyBreeder(${o.i})" ${o.bought||a.cash<o.price||!FishEconomy.canAdd(o.id)?'disabled':''}>${o.bought?'Đã bán':'<img src="ui/hf/coin.png" alt="">'+FishEconomy.fmt(o.price)+' · Mua'}</button></div></article>`).join('')}</div>${window.EcoCrew?.shopHtml?.(a.cash)||''}<small>Sinh tồn: Tiệm Mira bán 8 con/đợt và tự đổi hàng mới lúc 12:00 trưa &amp; 00:00 đêm.</small>`;}}
+  if(el('tideShop')?.open){const list=offers(a),key=JSON.stringify([day(),s.bought,a.cash,a.ecoPets||[],advice(a),world.fishes.length,world.eggs.length,Math.floor(FishEconomy.capacity())]);if(shopKey!==key){shopKey=key;el('tideStock').innerHTML=`<p class="tide-say">${advice(a)}</p><small>Ngày ${day()} · ${w.icon} ${w.name}. Mai: ${forecast(day()+1).name}. ${w.tip}</small><h3>Hàng gây giống hôm nay · 4 con lẻ</h3><div class="tide-stock">${list.map(o=>`<article><img src="${SPECIES[o.id].iconUrl}" alt=""><div><b>${SPECIES[o.id].profile.vi} ${o.gender==='M'?'♂ Đực':'♀ Cái'}</b><small>Tốc ${Math.round(o.speed*100)}% · Kháng ${Math.round(o.immune*100)}% · Dũng cảm ${Math.round(o.courage*100)}%</small><button class="hf-btn hf-btn-green" onclick="FishEconomy.buyBreeder(${o.i})" ${o.bought||a.cash<o.price||!FishEconomy.canAdd(o.id)?'disabled':''}>${o.bought?'Đã bán':'<img src="ui/hf/coin.png" alt="">'+FishEconomy.fmt(o.price)+' · Mua'}</button></div></article>`).join('')}</div>${window.EcoCrew?.shopHtml?.(a.cash)||''}<small>Sinh tồn: Tiệm Mira bán 4 cá giống lẻ/ngày và đổi hàng mới lúc 00:00. Tìm cá khác giới qua Tàu Ngầm hoặc Chợ Cá Online.</small>`;}}
   if(el('tideLoan')?.open){const bm=blackOffers(a),key=JSON.stringify([day(),d,a.cash,s.defaults,s.bmBought,bmOpen,world.fishes.length,world.eggs.length]);if(debtKey!==key){debtKey=key;const loanHtml=d?`<p class="tide-say">${day()>=d.due?'Đã đến hạn. Ta sẽ thu tiền, hoặc lấy cá có giá trị.':'Cứ đầu tư đi. Mỗi ngày, món nợ tăng thêm.'}</p><div class="tide-debt"><b><img src="ui/hf/coin.png" alt="">${FishEconomy.fmt(d.balance)}</b><small>Gốc ${FishEconomy.fmt(d.principal)} · Hạn ngày ${d.due} · Lãi mỗi ngày ${FishEconomy.fmt(Math.ceil(d.principal*RATE))}</small></div><div class="tide-actions"><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.repayLoan(100)" ${a.cash<1?'disabled':''}>Trả 100 xu</button><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.repayLoan(500)" ${a.cash<1?'disabled':''}>Trả 500 xu</button><button class="hf-btn hf-btn-red" onclick="FishEconomy.repayLoan(${d.balance})" ${a.cash<d.balance?'disabled':''}>Tất toán</button></div>`:`<p class="tide-say">Thiếu vốn? Ta cho vay. Đại dương chẳng có gì miễn phí.</p><div class="tide-actions">${[500,1000,2000].map(n=>`<button class="hf-btn hf-btn-yellow" onclick="FishEconomy.takeLoan(${n})"><img src="ui/hf/coin.png" alt="">Vay ${FishEconomy.fmt(n)}</button>`).join('')}</div>`;
    const bmHtml=bmOpen?`<div class="tide-bm-head"><h3>🏴‍☠️ Chợ Đen Hôm Nay (Ngày ${day()})</h3><small>Hàng xịn đột biến hiếm · Sẵn Lv.2 · Mỗi con 1 lượt</small></div><div class="tide-bm-grid">${bm.map(o=>`<article class="tide-bm-card"><img src="${SPECIES[o.id].iconUrl}" alt=""><div><b>${SPECIES[o.id].profile.vi} ${o.gender==='M'?'♂ Đực':'♀ Cái'}</b><small class="tide-bm-tag">🎨 ${o.tint.label} · Lv.2</small><small>Cỡ ${Math.round(o.size*100)}% · Tốc ${Math.round(o.speed*100)}% · Kháng ${Math.round(o.immune*100)}%</small><button class="hf-btn hf-btn-yellow hf-btn-sm" onclick="FishEconomy.buyBlackMarket(${o.i})" ${o.bought||a.cash<o.price||!FishEconomy.canAdd(o.id)?'disabled':''}>${o.bought?'Đã bán':'<img src="ui/hf/coin.png" alt="">'+FishEconomy.fmt(o.price)+' · Mua'}</button></div></article>`).join('')}</div>`:`<div class="tide-bm-closed">🏴‍☠️ Chợ Đen đang đóng — Lô cá hiếm tiếp theo mở vào <b>Ngày ${nextBlackMarketDay()}</b> (chu kỳ 3 ngày).</div>`;
    el('tideLoanBody').innerHTML=loanHtml+bmHtml;}}

@@ -20,9 +20,9 @@ eventState.bundleReady=true;buildEnvironmentGeometry();`,context);return context
  const result=run(c,`(()=>{const ok=(v,m)=>{if(!v)throw Error(m)};
  ok(Tides.dayLength()===360,'long day');ok(FishEconomy.account().cash===1500,'legacy balance');
  const old=world.dayFloat;updateEnvironment(.36);ok(Math.abs(world.dayFloat-old-.001)<.00001,'calendar step');
- const offers=Tides.offers(FishEconomy.account());ok(offers.length===8&&offers[0].id===offers[1].id&&offers[0].gender!==offers[1].gender,'paired stock');
+ const offers=Tides.offers(FishEconomy.account());ok(offers.length===4&&new Set(offers.map(o=>o.id)).size===4,'daily single stock');
  const cash=FishEconomy.account().cash;const f=FishEconomy.buyBreeder(0);ok(f&&f.gender===offers[0].gender&&f.genes.speedGene===offers[0].speed&&f.genes.immuneGene===offers[0].immune,'exact genotype');ok(FishEconomy.account().cash===cash-offers[0].price,'stock purchase debit');ok(!FishEconomy.buyBreeder(0),'stock unique');
- world.dayFloat=0.52;const pmStock=Tides.offers(FishEconomy.account());ok(pmStock.length===8&&pmStock.every(o=>!o.bought),'midday stock reset');
+ world.dayFloat=0.52;const pmStock=Tides.offers(FishEconomy.account());ok(pmStock.length===4&&pmStock[0].bought,'same-day stock persists');
  const before=FishEconomy.account().cash;ok(FishEconomy.takeLoan(1000),'loan');ok(FishEconomy.account().cash===before+1000,'loan proceeds');ok(!FishEconomy.takeLoan(500),'one debt');
  const d=FishEconomy.account().tides.debt;ok(d.balance===1000&&d.due===3,'terms');world.dayCount=2;world.dayFloat=0.1;FishEconomy.tick();ok(FishEconomy.account().tides.debt.balance===1250,'daily simple interest');FishEconomy.tick();ok(FishEconomy.account().tides.debt.balance===1250,'no duplicate interest');ok(FishEconomy.repayLoan(100)===100,'partial repayment');ok(FishEconomy.account().tides.debt.balance===1150,'repay balance');
  const newStock=Tides.offers(FishEconomy.account());ok(newStock.every(o=>!o.bought),'daily rotation');const weather=Tides.weather();ok(weather===Tides.forecast(2),'deterministic weather');ok(Tides.forecast(3)===Tides.forecast(3),'stable forecast');

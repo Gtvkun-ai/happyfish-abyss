@@ -1528,8 +1528,8 @@
     const dt = rawDt * world.speed;
 
     if (dt > 0) {
-      // Substeps keep interception, bite cooldown and boids stable at 5x.
-      const steps=Math.ceil(dt/.033), step=dt/steps;
+      // Cap substeps at 4 so 5x speed never spirals into CPU freeze on large tanks.
+      const steps=Math.min(4,Math.ceil(dt/.033)), step=dt/steps;
       for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);window.LivingSurface?.tick(step);updateFishAI(step);updateNursery(step);window.updateTreasures?.(step);window.EcoCrew?.tick?.(step);window.updateEvents?.(step);window.updateArenaDuel?.(step);window.FishEconomy?.tick();}
       uiTick += rawDt;
       if (uiTick > 0.25) { uiTick = 0; updateSidebarUI(); }

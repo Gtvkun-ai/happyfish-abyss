@@ -440,16 +440,16 @@ function triggerEvent(key, customCaller = null) {
       gemVal += Math.max(0, Number(gqty) || 0) * (window.getTreasureDef?.(gid)?.price || 25);
     }
     const wealth = cash + gemVal * 0.85;
-    const wealthBonus = Math.min(1.15, Math.sqrt(Math.max(0, wealth - 1500) / 11000));
+    const wealthBonus = Math.min(0.35, Math.sqrt(Math.max(0, wealth - 1500) / 85000));
     const eliteCnt = world.fishes.filter(f => !f.isBoss && ((f.level || 1) >= 3 || f.p.group === 'predator')).length;
-    const dayBonus = Math.min(0.32, Math.max(0, (world.dayCount || 1) - 2) * 0.045);
-    const powerBonus = Math.min(0.45, eliteCnt * 0.045) + dayBonus;
-    bossHpMul = +(1 + wealthBonus + powerBonus).toFixed(2);
-    bossDmgMul = +(1 + Math.min(0.65, (wealthBonus + powerBonus) * 0.48)).toFixed(2);
-    if (isRaidEvent(key) && bossHpMul > 1.08) threatLabel = ` · ☠️ Đe dọa x${bossHpMul.toFixed(2)}`;
+    const dayBonus = Math.min(0.14, Math.max(0, (world.dayCount || 1) - 2) * 0.02);
+    const powerBonus = Math.min(0.20, eliteCnt * 0.025) + dayBonus;
+    bossHpMul = +clamp(1 + wealthBonus + powerBonus, 1, 1.55).toFixed(2);
+    bossDmgMul = +clamp(1 + (bossHpMul - 1) * 0.62, 1, 1.35).toFixed(2);
+    if (isRaidEvent(key) && bossHpMul > 1.06) threatLabel = ` · ☠️ Đe dọa x${bossHpMul.toFixed(2)}`;
   }
   eventState.bossDmgMul = isRaidEvent(key) ? bossDmgMul : 1;
-  const baseRaidHp = window.FishEconomy?.active() ? Math.round(290 + Math.min(40, FishEconomy.load()) * 11) : Math.round(330 + Math.min(28, world.fishes.length) * 23);
+  const baseRaidHp = window.FishEconomy?.active() ? Math.round(280 + Math.min(36, FishEconomy.load()) * 9.5) : Math.round(330 + Math.min(28, world.fishes.length) * 20);
   const raidHp = Math.round(baseRaidHp * bossHpMul);
 
   if (key === 'boss_kraken') {

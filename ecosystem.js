@@ -34,8 +34,9 @@
   function risk(f,x,y){if(!enabled())return 0;return (f.ecoMind?.memories||[]).reduce((v,q)=>v+(q.map===world.bgId?Math.max(0,1-d(q,{x,y})/240)*q.weight*Math.max(0,1-(world.timeSec-q.last)/900):0),0);}
   function point(f,x,y){const r=fishRadius(f),q=nearestFree(x,y,r);return q&&!blocked(q.x,q.y,r)?q:null;}
   function habitats(f){const floor=world.h-SAND_H-18,zone=f.p.zone,style=speciesProfile(f).style;let out=[];const add=(key,x,y,label)=>{const p=point(f,x,y);if(p)out.push({...p,key,label,map:world.bgId});};
+    const wantsCave=['territory','cave','caveNip','sonar','night'].includes(style)||(f.p.group==='fighter'&&zone!=='surface');
     if(zone!=='surface')for(const k of world.kelps.filter(k=>k.hp>30).sort((a,b)=>Math.abs(a.x-f.x)-Math.abs(b.x-f.x)).filter((k,i)=>i<6||mind(f).home?.key==='reef:'+Math.round(k.x/100)))add('reef:'+Math.round(k.x/100),k.x,zone==='bottom'||isCrawler(f)?floor-16:k.y-kelpHeight(k)*.48,'Rạn '+Math.round(k.x/100));
-    if(zone!=='surface'&&!isCrawler(f))for(const [i,c] of world.caves.entries())if(fishRadius(f)<=c.maxRadius&&(c.ownerUid==null||c.ownerUid===f.uid))add('cave:'+i,c.x,c.y,'Hang '+(i+1));
+    if(zone!=='surface'&&!isCrawler(f)&&wantsCave)for(const [i,c] of world.caves.entries())if(fishRadius(f)<=c.maxRadius&&(c.ownerUid==null||c.ownerUid===f.uid))add('cave:'+i,c.x,c.y,'Hang '+(i+1));
     for(let i=0;i<5;i++){const x=world.w*(.1+i*.2),y=zone==='surface'?WATER_TOP+110:zone==='bottom'||isCrawler(f)?floor-20:WATER_TOP+(floor-WATER_TOP)*.48;add('water:'+zone+':'+i,x,y,['Tây','Tây giữa','Trung tâm','Đông giữa','Đông'][i]);}
     if(['territory','cave','caveNip','sonar'].includes(style)&&world.caves[f.homeCaveIdx]){const c=world.caves[f.homeCaveIdx];add('cave:'+f.homeCaveIdx,c.x,c.y,'Hang '+(f.homeCaveIdx+1));}return out;
   }
@@ -47,7 +48,10 @@
   function scan(){if(!enabled()||window.isRaidEvent?.())return;const now=world.timeSec;if(now<last||map!==world.bgId){next=0;map=world.bgId;}last=now;if(now<next)return;next=now+INTERVAL;
     const fs=world.fishes.filter(normal),ids=new Set(fs.map(f=>f.uid)),counts={};
     for(const f of fs){const m=mind(f);trimBonds(f,ids);m.memories=m.memories.filter(q=>now-q.last<900);if(m.home?.map===world.bgId)counts[m.home.key]=(counts[m.home.key]||0)+1;}
-    for(const f of fs){const m=mind(f),p=speciesProfile(f);if(p.tier>=2){const old=m.home,valid=old&&old.map===world.bgId&&!blocked(old.x,old.y,fishRadius(f));const poor=valid&&(quality(f,old)<18||risk(f,old.x,old.y)>2.6);m.bad=poor?m.bad+INTERVAL:0;if(!valid||m.bad>=12){const cs=habitats(f),q=pickHome(f,cs,counts,valid?old:null);if(q&&(!valid||quality(f,q)>quality(f,old)+10)){if(valid)counts[old.key]=Math.max(0,(counts[old.key]||1)-1);m.home=q;counts[q.key]=(counts[q.key]||0)+1;m.bad=0;if(old&&old.map===world.bgId&&old.key!==q.key)record('migration',`${name(f)} rời ${old.label} đến ${q.label}.`,[f]);}else if(!valid)m.home=null;}}
+    for(const f of fs){const m=mind(f),p=speciesProfile(f);if(p.tier>=2){const old=m.home;
+      let caveOwnedByOther=false,caveInvalidForSpecies=false;
+      if(old?.key?.startsWith('cave:')){const cIdx=Number(old.key.split(':')[1]);const cv=world.caves[cIdx];if(!cv||(cv.ownerUid!=null&&cv.ownerUid!==f.uid))caveOwnedByOther=true;if(!['territory','cave','caveNip','sonar','night'].includes(p.style)&&f.p.group!=='fighter')caveInvalidForSpecies=true;}
+      const valid=old&&old.map===world.bgId&&!blocked(old.x,old.y,fishRadius(f))&&!caveOwnedByOther&&!caveInvalidForSpecies;const poor=valid&&(quality(f,old)<18||risk(f,old.x,old.y)>2.6);m.bad=poor?m.bad+INTERVAL:0;if(!valid||m.bad>=12){const cs=habitats(f),q=pickHome(f,cs,counts,valid?old:null);if(q&&(!valid||quality(f,q)>quality(f,old)+10)){if(valid)counts[old.key]=Math.max(0,(counts[old.key]||1)-1);m.home=q;counts[q.key]=(counts[q.key]||0)+1;m.bad=0;if(old&&old.map===world.bgId&&old.key!==q.key)record('migration',`${name(f)} rời ${old.label} đến ${q.label}.`,[f]);}else if(!valid)m.home=null;}}
       if(!safe(f)||p.tier<2)continue;for(const o of fs){if(o.uid<=f.uid||!safe(o)||speciesProfile(o).tier<2||d(f,o)>180)continue;const r=role(f,o);if(r&&lineClear(f.x,f.y,o.x,o.y,0))bond(f,o,r,r==='doctor'?2:5);}}
     for(const f of fs){const m=mind(f);trimBonds(f,ids);for(const [uid,b] of Object.entries(m.bonds)){const o=fs.find(o=>o.uid===+uid);if(o&&d(f,o)>650)b.score=Math.max(0,b.score-.3);}}
     // A community requires actual residents near the same physical home for several scans.
@@ -60,7 +64,17 @@
     const keys=Object.keys(s.lines);for(const k of keys.filter(k=>s.lines[k].gone).slice(0,Math.max(0,keys.length-250)))delete s.lines[k];
   }
   function choices(f,others,offer,ctx){if(!enabled()||!normal(f)||!safe(f)||ctx.threat||ctx.hungry||f.wounded||f.exhausted||f.ichTimer>0||f.venomTimer>0||window.isMajorDangerEvent?.()||window.isRaidEvent?.())return;const m=mind(f),p=speciesProfile(f),h=m.home;if(p.tier<2)return;
-    if(resting(f)&&f.hunger>85&&!f.everyday?.foraging&&!isCrawler(f)&&!trait(f,'shrimpCleaner')&&!trait(f,'spawningFrenzy')&&h&&h.map===world.bgId&&risk(f,h.x,h.y)<2&&sampleEnv(h.x,h.y).o2>35&&!(f.motherUid&&world.timeSec<f.nurseryUntil)&&!world.eggs.some(e=>speciesEggCare(f)&&(e.parent.uid===f.uid||e.mate.uid===f.uid))){const q=point(f,h.x+((f.uid%5)-2)*23,h.y+((f.uid%3)-1)*18);if(q)offer(d(f,q)>65?'home':'snooze',76,q);return;}
+    if(resting(f)&&f.hunger>85&&!f.everyday?.foraging&&!isCrawler(f)&&!trait(f,'shrimpCleaner')&&!trait(f,'spawningFrenzy')&&h&&h.map===world.bgId&&risk(f,h.x,h.y)<2&&sampleEnv(h.x,h.y).o2>35&&!(f.motherUid&&world.timeSec<f.nurseryUntil)&&!world.eggs.some(e=>speciesEggCare(f)&&(e.parent.uid===f.uid||e.mate.uid===f.uid))){
+      const q=point(f,h.x+((f.uid%7)-3)*26,h.y+((f.uid%3)-1)*20);
+      if(q){
+        const distQ=d(f,q);
+        if(distQ<=48)m.atSleepSpot=true;
+        else if(distQ>110)m.atSleepSpot=false;
+        offer(m.atSleepSpot?'snooze':'home',76,q);
+      }
+      return;
+    }
+    m.atSleepSpot=false;
     if(peaceful(f)&&!isCrawler(f)){if(f.p.group==='fighter'){const ward=others.find(o=>m.bonds[o.uid]?.role==='guard'&&m.bonds[o.uid].score>=48&&o.memory?.alarm&&d(f,o)<300);const attacker=ward&&others.find(o=>o.uid===ward.memory.alarm.uid&&o.id!==f.id&&d(f,o)<260&&fishSize(o)<fishSize(f)*1.2);if(attacker){offer('bodyguard',106,attacker);return;}}const partner=others.filter(o=>safe(o)&&m.bonds[o.uid]?.score>=48&&role(f,o)&&d(f,o)<650).sort((a,b)=>m.bonds[b.uid].score-m.bonds[a.uid].score)[0];if(partner){const b=m.bonds[partner.uid];if(d(f,partner)>125&&d(f,partner)<500&&(f.uid>partner.uid||trait(f,'shrimpCleaner'))&&b.role!=='doctor'){const q=point(f,partner.x-partner.facing*85,partner.y+((f.uid%3)-1)*30);if(q)offer('buddy',47,q);}}}
     const nowSec=world.timeSec||0;
     const distH=h?d(f,h):0;

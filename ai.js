@@ -936,7 +936,7 @@
           const k = closest(world.kelps.filter(k => k.hp > 25), k => dist(f.x, f.y, k.x, k.y - kelpHeight(k) * 0.45));
           if (k) perch = { x: k.x, y: k.y - kelpHeight(k) * 0.45, r: 42 };
         }
-        if (perch) offer('ambush', 46, perch);
+        if (perch) offer('ambush', oldIntent === 'ambush' ? 52 : 46, perch);
       }
       // Active courtship: Salmon in frenzy actively seek an opposite-gender mate; non-salmon species + rare paired predators court cleanly!
       if (hasTrait(f, 'spawningFrenzy') && f.isFrenzy && !f.postSpawn) {
@@ -1358,7 +1358,7 @@
       if (!attacking) { f.huntTarget = null; f.chaseSec = 0; }
       const school=hasTrait(f,'schooling') && ['wander','roam','home','buddy','forage','rally','learnFood'].includes(mode);
       const boids=boidForce(f,school,snapshot,!!(f.split && f.split.until>world.timeSec), duelOpp ? duelOpp.uid : null);
-      const weight=f.inBaitBall?.22:attacking?.12:(mode==='feed'||mode==='corpse'||mode==='steal')?.16:mode==='raid'?.20:mode==='flee'?.65:mode==='snooze'?.25:mode==='forage'?.55:1;
+      const weight=f.inBaitBall?.22:attacking?.12:(mode==='feed'||mode==='corpse'||mode==='steal')?.16:mode==='raid'?.20:mode==='flee'?.65:(mode==='shelter'||mode==='hide'||mode==='rest'||mode==='ambush')?.15:(mode==='snooze'||mode==='home')?.25:mode==='forage'?.55:1;
       tvx+=boids.x*weight;
       tvy+=isCrawler(f) ? (climbingOver ? 0 : Math.max(0, boids.y * 0.15)) : boids.y*weight;
       // Only pull crawlers down to sand/rock when not climbing over an intervening boulder/cave wall

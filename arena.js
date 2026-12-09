@@ -208,9 +208,57 @@ function handleDuelHit(attacker, target, dmg) {
                  (attacker.uid === duelState.blueUid && target.uid === duelState.redUid);
   if (!isPair) return false;
 
-  target.hp -= dmg;
-  addPopup(target.x, target.y - 22, `-${Math.round(dmg)}`, '#fde047');
+  // 1. Dodge check (scaled by speedGene + agileDodge trait!)
+  const spdBonus = Math.max(0, ((target.genes?.speedGene || 1) - 0.9) * 0.25);
+  const dodgeChance = clamp(0.14 + spdBonus + (hasTrait(target, 'agileDodge') ? 0.14 : 0), 0.12, 0.36);
+  if ((target.duelStun || 0) <= 0 && Math.random() < dodgeChance) {
+    const side = Math.random() < 0.5 ? 1 : -1;
+    target.vx = (target.x >= attacker.x ? 1 : -1) * 190;
+    target.vy = side * 145;
+    addPopup(target.x, target.y - 26, '💨 NÉ ĐÒN!', '#67e8f9');
+    soundEffect('splash', target.x, target.y);
+    // 35% Counter-strike chance right after a clean dodge!
+    if (Math.random() < 0.35) {
+      const cDmg = Math.max(4, Math.round(dmg * 0.65));
+      attacker.hp = Math.max(attacker.maxHp * 0.17, attacker.hp - cDmg);
+      attacker.vx = (attacker.x >= target.x ? 1 : -1) * 180;
+      addPopup(attacker.x, attacker.y - 32, `⚡ PHẢN ĐÒN -${cDmg}!`, '#38bdf8');
+      world.shockwaves.push({ x: attacker.x, y: attacker.y, r: 10, maxR: 62, life: 0.32, maxLife: 0.32, color: '#38bdf8' });
+    }
+    return true;
+  }
+
+  // 2. Crit & Stun & Knockback!
+  const critChance = clamp(0.18 + ((attacker.level || 1) - 1) * 0.04, 0.18, 0.34);
+  const isCrit = Math.random() < critChance;
+  const finalDmg = isCrit ? dmg * 1.6 : dmg;
+  const dx = target.x - attacker.x, dy = target.y - attacker.y, len = Math.max(1, Math.hypot(dx, dy));
+  const kb = isCrit ? 290 : 195;
+  target.vx = (dx / len) * kb;
+  target.vy = (dy / len) * kb * 0.55 - 24;
+  target.hitFlash = 0.25;
+
+  const stunChance = isCrit ? 0.48 : 0.20;
+  let stunned = false;
+  if ((target.duelStun || 0) <= 0 && Math.random() < stunChance) {
+    target.duelStun = isCrit ? 1.35 : 0.95;
+    stunned = true;
+  }
+
+  target.hp -= finalDmg;
+  if (isCrit) {
+    world.shake = Math.max(world.shake || 0, 5.5);
+    world.shockwaves.push({ x: target.x, y: target.y, r: 12, maxR: 88, life: 0.38, maxLife: 0.38, color: '#f43f5e' });
+    addPopup(target.x, target.y - 30, stunned ? `🔥 CHÍ MẠNG -${Math.round(finalDmg)} · ⚡ CHOÁNG!` : `🔥 CHÍ MẠNG -${Math.round(finalDmg)}!`, '#fb7185');
+  } else if (stunned) {
+    world.shockwaves.push({ x: target.x, y: target.y, r: 10, maxR: 68, life: 0.34, maxLife: 0.34, color: '#facc15' });
+    addPopup(target.x, target.y - 26, `⚡ CHOÁNG! -${Math.round(finalDmg)}`, '#facc15');
+  } else {
+    addPopup(target.x, target.y - 22, `💥 -${Math.round(finalDmg)}`, '#fde047');
+  }
+
   if (target.hp <= target.maxHp * 0.16) {
+    target.duelStun = 0;
     finishArenaDuel(attacker, target, 'K.O');
   }
   return true;
@@ -257,6 +305,12 @@ function updateArenaDuel(dt) {
   for (const f of world.fishes) {
     const dx = f.x - duelState.x, dy = f.y - duelState.y, d = Math.hypot(dx, dy) || 1;
     if (f.uid === duelState.redUid || f.uid === duelState.blueUid) {
+      if ((f.duelStun || 0) > 0) {
+        f.duelStun = Math.max(0, f.duelStun - dt);
+        f.vx *= Math.max(0, 1 - dt * 3.5);
+        f.vy *= Math.max(0, 1 - dt * 3.5);
+        f.biteCd = Math.max(f.biteCd || 0, 0.25);
+      }
       if (d > duelState.radius - 26) {
         const pull = Math.min(1, (d - (duelState.radius - 26)) / 60);
         f.x -= (dx / d) * pull * 80 * dt;
@@ -293,6 +347,22 @@ function renderArenaDuel(ctx) {
   const red = world.fishes.find(f => f.uid === duelState.redUid);
   const blue = world.fishes.find(f => f.uid === duelState.blueUid);
   const cx = duelState.x, cy = duelState.y, r = duelState.radius;
+
+  // 1b. Spinning Stun Stars over stunned duelists!
+  for (const df of [red, blue]) {
+    if (df && (df.duelStun || 0) > 0) {
+      ctx.save();
+      ctx.font = 'bold 14px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      const spin = world.timeSec * 8;
+      for (let k = 0; k < 3; k++) {
+        const a = spin + k * (Math.PI * 2 / 3);
+        ctx.fillText('✦', df.x + Math.cos(a) * 22, df.y - 26 + Math.sin(a) * 7);
+      }
+      ctx.restore();
+    }
+  }
 
   // 1. Glowing Colosseum Duel Ring
   ctx.save();

@@ -1,20 +1,14 @@
 'use strict';
-// FestivalStage v2: Interactive 3-Round Ocean Festival Tournament!
-// Players pick a tactical move matching each round's judge theme, hit the Ocean Band rhythm timing bar
-// to earn real score bonuses (+0 to +11/round) that can genuinely upset stronger NPC rivals,
-// advance Vòng Loại (6->4) -> Bán Kết (4->2) -> Chung Kết (1v1) -> Podium & Champion Perk!
+// FestivalStage v3: 3 Distinct Interactive Mini-Games for Tides of Civilization!
+// 1. Beauty / Rare (beauty, rare)  -> Solo Catwalk Photo-Snap (catch the glowing pose flash!)
+// 2. Abyss Racing  (speed)         -> Live 6-Lane Turbo Sprint with Stamina bar!
+// 3. Titan / Line / Gene / Team    -> Head-to-Head Power Clash Tug-of-War!
 (() => {
   const W = 760, H = 415;
   const BAND_SPR = [[], [], [], [], []];
   let bandLoaded = false;
   let bandAudio = null;
   let trackIdx = 0;
-
-  const THEMES = [
-    { id: 'pose',  label: '🎨 Đọ Sắc Màu & Thần Thái', counter: 'pose',  hint: 'Khắc chế: ✨ Tạo Dáng' },
-    { id: 'dash',  label: '⚡ Thử Thách Bứt Tốc',      counter: 'dash',  hint: 'Khắc chế: ⚡ Bứt Tốc' },
-    { id: 'aura',  label: '🔥 Đọ Khí Chất Áp Đảo',     counter: 'aura',  hint: 'Khắc chế: 🔥 Áp Đảo' },
-  ];
 
   function ensureBandSprites() {
     if (bandLoaded || typeof Image === 'undefined') return;
@@ -65,6 +59,12 @@
     return v - Math.floor(v);
   }
 
+  function modeOf(contestId) {
+    if (contestId === 'speed') return 'race';
+    if (contestId === 'beauty' || contestId === 'rare') return 'catwalk';
+    return 'clash';
+  }
+
   function buildContestants(contest, playerFish, basePlayerScore, rivalsList) {
     const allIds = Object.keys(SPECIES).map(Number).sort((a, b) => a - b);
     const playerSpeciesId = playerFish?.id || world.fishes.find(f => !f.isBoss)?.id || allIds[0];
@@ -74,9 +74,7 @@
       ...rivalsList.map(r => ({ name: r.name, score: r.score, player: false })),
     ];
     return raw.map((r, idx) => {
-      const spId = r.player
-        ? playerSpeciesId
-        : allIds[Math.floor(hashNum(seedBase + idx * 13) * allIds.length)];
+      const spId = r.player ? playerSpeciesId : allIds[Math.floor(hashNum(seedBase + idx * 13) * allIds.length)];
       return {
         name: r.name,
         fishLabel: r.player ? (playerFish ? playerFish.name : 'Đội hình Bể') : (SPECIES[spId]?.profile?.vi || 'Cá Đại Dương'),
@@ -84,6 +82,7 @@
         player: !!r.player,
         baseScore: r.score,
         roundScore: r.score,
+        racePos: 0,
         eliminated: false,
         eliminatedRound: 0,
         phase: idx * 1.1,
@@ -107,9 +106,22 @@
     }
   }
 
-  function pickRoundTheme(roundNum) {
-    const seed = (world.dayCount || 1) * 19 + st.contest.id.length * 7 + roundNum * 11;
-    return THEMES[Math.floor(hashNum(seed) * THEMES.length)];
+  function initRoundState() {
+    st.stage = 'play';
+    st.roundT = 0;
+    st.revealT = 0;
+    st.flashAlpha = 0;
+    // Catwalk Photo-Snap state
+    st.poseOpen = false;
+    st.poseWindow = 0;
+    st.poseNext = 1.0 + Math.random() * 0.9;
+    // Racing state
+    st.raceStamina = 100;
+    st.raceTired = 0;
+    for (const c of st.contestants) c.racePos = 0;
+    // Power Clash state
+    st.clashPos = 0.48; // 0 = NPC pushes you out, 1 = You push NPC out!
+    st.clashPresses = 0;
   }
 
   function updateControls() {
@@ -117,82 +129,55 @@
     const phaseBar = document.getElementById('festStagePhase');
     const status = document.getElementById('festStageStatus');
     const moveRow = document.getElementById('festMoveRow');
-    const rhythmBtn = document.getElementById('festRhythmBtn');
+    const actBtn = document.getElementById('festRhythmBtn');
     const skipBtn = document.getElementById('festSkipBtn');
     const closeBtn = document.getElementById('festCloseBtn');
+    if (moveRow) moveRow.hidden = true;
 
     if (st.stage === 'podium') {
       const medal = st.result.rank === 1 ? '🥇 VÔ ĐỊCH!' : (st.result.rank === 2 ? '🥈 Á QUÂN!' : (st.result.rank === 3 ? '🥉 HẠNG 3!' : `Hạng ${st.result.rank}/6`));
       if (phaseBar) phaseBar.textContent = `🏆 TRAO GIẢI: ${medal} · ${st.contest.name}`;
-      const perkTxt = st.result.perkLabel ? ` · 🎁 Đặc quyền: ${st.result.perkLabel}` : '';
-      if (status) status.textContent = `Điểm chung cuộc: ${st.result.score}/100 (Bonus kỹ năng: +${st.totalBonus}) · Thưởng: ${FishEconomy.fmt(st.result.prize)}${perkTxt}`;
-      if (moveRow) moveRow.hidden = true;
-      if (rhythmBtn) rhythmBtn.hidden = true;
+      const perkTxt = st.result.perkLabel ? ` · 🎁 ${st.result.perkLabel}` : '';
+      if (status) status.textContent = `Điểm chung cuộc: ${st.result.score}/100 (Kỹ năng: +${st.totalBonus}đ) · Thưởng: ${FishEconomy.fmt(st.result.prize)}${perkTxt}`;
+      if (actBtn) actBtn.hidden = true;
       if (skipBtn) skipBtn.hidden = true;
       if (closeBtn) { closeBtn.hidden = false; closeBtn.textContent = '🎉 Nhận giải & Đóng'; }
       return;
     }
 
     const rNames = ['', 'VÒNG 1: VÒNG LOẠI (6 → 4)', 'VÒNG 2: BÁN KẾT (4 → 2)', 'VÒNG 3: CHUNG KẾT 1v1'];
-    if (phaseBar) phaseBar.textContent = `🎪 ${rNames[st.round]} · Chủ đề: ${st.theme.label}`;
+    const mNames = { catwalk: '📸 SOLO CATWALK CHỤP ẢNH', race: '🏁 ĐUA BỨT TỐC THỂ LỰC', clash: '🔥 ĐỌ KHÍ THẾ KÉO CO' };
+    if (phaseBar) phaseBar.textContent = `🎪 ${rNames[st.round]} · ${mNames[st.gameMode]}`;
     if (closeBtn) closeBtn.hidden = true;
     if (skipBtn) skipBtn.hidden = false;
 
-    if (st.stage === 'pick') {
-      if (moveRow) moveRow.hidden = false;
-      if (rhythmBtn) rhythmBtn.hidden = true;
-      if (status) status.textContent = `Giám khảo hô "${st.theme.label}" — chọn chiêu khắc chế cho cá của bạn!`;
-    } else if (st.stage === 'rhythm') {
-      if (moveRow) moveRow.hidden = true;
-      if (rhythmBtn) { rhythmBtn.hidden = false; rhythmBtn.disabled = false; }
-      if (status) status.textContent = `🎵 Canh thanh nhịp vào vùng VÀNG rồi bấm nút (hoặc Space) để tung chiêu!`;
+    if (st.stage === 'play') {
+      if (actBtn) {
+        actBtn.hidden = false;
+        actBtn.disabled = false;
+        actBtn.textContent = st.gameMode === 'catwalk'
+          ? '📸 CHỤP ẢNH KHOE DÁNG! (Space)'
+          : st.gameMode === 'race'
+            ? '⚡ ĐẠP VÂY BỨT TỐC! (Space)'
+            : '🔥 ĐẨY KHÍ THẾ! (Space)';
+        actBtn.className = 'hf-btn ' + (st.gameMode === 'catwalk' ? 'hf-btn-yellow' : (st.gameMode === 'race' ? 'hf-btn-blue' : 'hf-btn-red'));
+      }
+      if (status) {
+        status.textContent = st.gameMode === 'catwalk'
+          ? 'Chờ cá của bạn lượn ra giữa thảm đỏ và PHÁT SÁNG TUNG DÁNG rồi bấm chụp đúng khoảnh khắc!'
+          : st.gameMode === 'race'
+            ? 'Nhấp nhịp nút (hoặc Space) để đạp vây vượt NPC — coi chừng cạn thanh Thể lực sẽ bị hụt hơi!'
+            : 'Nhấp nhanh liên tục (hoặc Space) để đẩy vạch khí thế ép đối thủ NPC lùi khỏi sàn!';
+      }
     } else if (st.stage === 'reveal') {
-      if (moveRow) moveRow.hidden = true;
-      if (rhythmBtn) rhythmBtn.hidden = true;
-      if (status) status.textContent = st.lastFeedback || 'Ban giám khảo đang công bố bảng điểm vòng này...';
+      if (actBtn) actBtn.hidden = true;
+      if (status) status.textContent = st.lastFeedback || 'Giám khảo đang công bố bảng điểm...';
     }
   }
 
-  function chooseMove(moveId) {
-    if (!st || st.stage !== 'pick') return;
-    st.pickedMove = moveId;
-    st.stage = 'rhythm';
-    st.rhythmPos = 0.05;
-    st.rhythmDir = 1;
-    st.rhythmSpeed = 1.15 + st.round * 0.25; // gets faster each round!
-    soundEffect?.('ui');
-    updateControls();
-  }
-
-  function hitRhythm() {
-    if (!st || st.stage !== 'rhythm') return;
-    const distFromCenter = Math.abs(st.rhythmPos - 0.5);
-    let rBonus = 0, rText = '💧 Hụt nhịp (+0đ)';
-    if (distFromCenter <= 0.085) {
-      rBonus = 6; rText = '🌟 PERFECT! (+6đ)';
-      spawnFireworks(26, W * 0.5, 190);
-      soundEffect?.('birth');
-    } else if (distFromCenter <= 0.19) {
-      rBonus = 3; rText = '✨ GOOD! (+3đ)';
-      spawnFireworks(12, W * 0.5, 190);
-      soundEffect?.('ui');
-    } else {
-      soundEffect?.('hit');
-    }
-
-    const matched = st.pickedMove === st.theme.counter;
-    const mBonus = matched ? 5 : 1;
-    const mText = matched ? '🎯 Khắc chế chuẩn (+5đ)' : '👍 Chiêu cơ bản (+1đ)';
-    const roundGain = mBonus + rBonus;
+  function resolveRound(roundGain, feedbackText) {
+    if (!st || st.stage !== 'play') return;
     st.totalBonus += roundGain;
-
-    // Aura move intimidates top NPC rival by -3 pts!
-    if (st.pickedMove === 'aura' && matched) {
-      const topNpc = st.contestants.filter(c => !c.player && !c.eliminated).sort((a, b) => b.baseScore - a.baseScore)[0];
-      if (topNpc) topNpc.baseScore = Math.max(25, topNpc.baseScore - 3);
-    }
-
-    // Score all active contestants for this round!
     const active = st.contestants.filter(c => !c.eliminated);
     for (const c of active) {
       if (c.player) {
@@ -203,7 +188,6 @@
       }
     }
     active.sort((a, b) => b.roundScore - a.roundScore || Number(!!b.player) - Number(!!a.player));
-
     const keepCount = st.round === 1 ? 4 : (st.round === 2 ? 2 : 1);
     if (st.round < 3) {
       for (let i = keepCount; i < active.length; i++) {
@@ -211,17 +195,49 @@
         active[i].eliminatedRound = st.round;
       }
     }
-
-    st.lastFeedback = `${mText} · ${rText} → Tổng thưởng kỹ năng +${st.totalBonus}đ!`;
+    st.lastFeedback = feedbackText;
     st.stage = 'reveal';
     st.revealT = 0;
     updateControls();
   }
 
+  function handleAction() {
+    if (!st || st.stage !== 'play') return;
+    if (st.gameMode === 'catwalk') {
+      st.flashAlpha = 0.85;
+      if (st.poseOpen) {
+        soundEffect?.('birth');
+        spawnFireworks(32, W * 0.5, 165);
+        resolveRound(10, '📸 ẢNH BÌA HOÀN HẢO! Đúng khoảnh khắc tung dáng (+10đ)!');
+      } else {
+        soundEffect?.('ui');
+        resolveRound(2, '📷 Chụp hơi sớm/trễ nhịp tung dáng (+2đ).');
+      }
+      return;
+    }
+    if (st.gameMode === 'race') {
+      if (st.raceTired > 0) return;
+      const p = st.contestants.find(c => c.player);
+      if (!p) return;
+      st.raceStamina = Math.max(0, st.raceStamina - 17);
+      p.racePos = Math.min(1, p.racePos + 0.088);
+      soundEffect?.('splash');
+      if (st.raceStamina <= 2) {
+        st.raceTired = 0.75; // over-spammed! brief gasp
+      }
+      return;
+    }
+    if (st.gameMode === 'clash') {
+      st.clashPresses++;
+      st.clashPos = clamp(st.clashPos + 0.062, 0.05, 0.96);
+      soundEffect?.('hit');
+      spawnFireworks(4, 150 + st.clashPos * (W - 300), 170);
+    }
+  }
+
   function finishTournament() {
     if (!st || st.committed) return;
     st.committed = true;
-    // Build final ranking ordered by elimination round (survivors first) then final roundScore!
     const ordered = [...st.contestants].sort((a, b) => {
       const aAlive = a.eliminated ? a.eliminatedRound : 99;
       const bAlive = b.eliminated ? b.eliminatedRound : 99;
@@ -239,13 +255,10 @@
 
   function skipToPodium() {
     if (!st || st.stage === 'podium') return;
-    // Auto-resolve remaining rounds cleanly with base scores
     while (st.round <= 3 && !st.committed) {
       const active = st.contestants.filter(c => !c.eliminated);
       for (const c of active) {
-        c.roundScore = c.player
-          ? Math.min(100, Math.round(c.baseScore + st.totalBonus))
-          : clamp(Math.round(c.baseScore), 28, 99);
+        c.roundScore = c.player ? Math.min(100, Math.round(c.baseScore + st.totalBonus)) : clamp(Math.round(c.baseScore), 28, 99);
       }
       active.sort((a, b) => b.roundScore - a.roundScore || Number(!!b.player) - Number(!!a.player));
       const keepCount = st.round === 1 ? 4 : (st.round === 2 ? 2 : 1);
@@ -277,44 +290,78 @@
     if (!ctx) return;
 
     st.t += dt;
+    if (st.flashAlpha > 0) st.flashAlpha = Math.max(0, st.flashAlpha - dt * 2.4);
 
-    if (st.stage === 'rhythm') {
-      st.rhythmPos += st.rhythmDir * st.rhythmSpeed * dt;
-      if (st.rhythmPos >= 0.96) { st.rhythmPos = 0.96; st.rhythmDir = -1; }
-      else if (st.rhythmPos <= 0.04) { st.rhythmPos = 0.04; st.rhythmDir = 1; }
+    // Update active mini-game physics
+    if (st.stage === 'play') {
+      st.roundT += dt;
+      if (st.gameMode === 'catwalk') {
+        if (!st.poseOpen) {
+          st.poseNext -= dt;
+          if (st.poseNext <= 0) {
+            st.poseOpen = true;
+            st.poseWindow = Math.max(0.45, 0.78 - st.round * 0.11); // tighter in finals!
+          }
+        } else {
+          st.poseWindow -= dt;
+          if (st.poseWindow <= 0) {
+            st.poseOpen = false;
+            st.poseNext = 1.0 + Math.random() * 0.9;
+          }
+        }
+        if (st.roundT >= 7.5) resolveRound(1, '⏳ Hết giờ chụp ảnh catwalk (+1đ).');
+      } else if (st.gameMode === 'race') {
+        if (st.raceTired > 0) st.raceTired = Math.max(0, st.raceTired - dt);
+        st.raceStamina = Math.min(100, st.raceStamina + (st.raceTired > 0 ? 18 : 30) * dt);
+        const active = st.contestants.filter(c => !c.eliminated);
+        let playerFinished = false;
+        for (const c of active) {
+          if (c.player) {
+            c.racePos = Math.min(1, c.racePos + 0.045 * dt);
+            if (c.racePos >= 1) playerFinished = true;
+          } else {
+            const npcSpd = 0.12 + (c.baseScore / 100) * 0.095 + Math.sin(st.t * 4 + c.phase) * 0.02;
+            c.racePos = Math.min(1, c.racePos + npcSpd * dt);
+          }
+        }
+        if (playerFinished || st.roundT >= 5.0) {
+          const p = st.contestants.find(c => c.player);
+          const beaten = active.filter(c => !c.player && p && p.racePos >= c.racePos).length;
+          const gain = Math.min(10, 2 + beaten * 2 + (playerFinished ? 2 : 0));
+          resolveRound(gain, playerFinished ? `🏁 VỀ ĐÍCH BỨT TỐC! (+${gain}đ tốc độ!)` : `🏁 Hết chặng đua — vượt ${beaten} đối thủ (+${gain}đ)!`);
+        }
+      } else if (st.gameMode === 'clash') {
+        const npcPush = 0.15 + st.round * 0.045;
+        st.clashPos = clamp(st.clashPos - npcPush * dt, 0.04, 0.96);
+        if (st.clashPos >= 0.92 || st.roundT >= 4.2) {
+          const gain = st.clashPos >= 0.72 ? 10 : (st.clashPos >= 0.50 ? 6 : 2);
+          resolveRound(gain, st.clashPos >= 0.72 ? `🔥 ÁP ĐẢO KHÍ THẾ HOÀN TOÀN! (+${gain}đ)` : (st.clashPos >= 0.50 ? `✨ Thắng thế kéo co (+${gain}đ)` : `💧 Bị đối thủ ép ngược (+${gain}đ)`));
+        }
+      }
     } else if (st.stage === 'reveal') {
       st.revealT += dt;
       if (st.revealT >= 2.2) {
         const player = st.contestants.find(c => c.player);
-        if (st.round >= 3 || player?.eliminated) {
-          finishTournament();
-        } else {
-          st.round++;
-          st.theme = pickRoundTheme(st.round);
-          st.stage = 'pick';
-          soundEffect?.('ui');
-          updateControls();
-        }
+        if (st.round >= 3 || player?.eliminated) finishTournament();
+        else { st.round++; initRoundState(); soundEffect?.('ui'); updateControls(); }
       }
     }
 
-    // 1. Royal Underwater Arena Backdrop
+    // 1. Arena Backdrop
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#071b36');
-    bg.addColorStop(0.58, '#0c2f59');
+    bg.addColorStop(0, st.gameMode === 'catwalk' ? '#230b36' : (st.gameMode === 'clash' ? '#2a0f18' : '#071b36'));
+    bg.addColorStop(0.6, st.gameMode === 'catwalk' ? '#3b1557' : (st.gameMode === 'clash' ? '#451a24' : '#0c2f59'));
     bg.addColorStop(1, '#081b30');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
-    // Sweeping spotlights
-    const spotCols = ['rgba(253, 224, 71, 0.14)', 'rgba(244, 114, 182, 0.14)', 'rgba(56, 189, 248, 0.15)'];
+    const beat = Math.abs(Math.sin(st.t * 6.4));
+
+    // Spotlights
+    const spotCols = ['rgba(253, 224, 71, 0.13)', 'rgba(244, 114, 182, 0.14)', 'rgba(56, 189, 248, 0.14)'];
     for (let i = 0; i < 3; i++) {
-      const sx = W * (0.2 + i * 0.3);
-      const sway = Math.sin(st.t * (1.1 + i * 0.3) + i * 2) * 110;
+      const sx = W * (0.2 + i * 0.3), sway = Math.sin(st.t * (1.1 + i * 0.3) + i * 2) * 105;
       ctx.fillStyle = spotCols[i];
-      ctx.beginPath();
-      ctx.moveTo(sx, 0); ctx.lineTo(sx + sway - 95, H); ctx.lineTo(sx + sway + 95, H); ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx + sway - 95, H); ctx.lineTo(sx + sway + 95, H); ctx.closePath(); ctx.fill();
     }
 
     // Stage floor
@@ -322,21 +369,7 @@
     ctx.beginPath(); ctx.ellipse(W * 0.5, H - 36, W * 0.48, 54, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)'; ctx.lineWidth = 3; ctx.stroke();
 
-    // Judges booth
-    ctx.save();
-    ctx.fillStyle = 'rgba(10, 25, 47, 0.80)';
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.6)';
-    ctx.lineWidth = 1.5;
-    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(W * 0.5 - 190, 8, 380, 30, 15); ctx.fill(); ctx.stroke(); }
-    ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 12px system-ui,sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('👑 Giám khảo: Lady Pearl · 🔬 Prof. Neris · 🧜‍♀️ Mira', W * 0.5, 27);
-    ctx.restore();
-
-    const beat = Math.abs(Math.sin(st.t * 6.4));
-
-    // 2. Contestants or Podium
+    // 2. Render Mode-Specific Stage!
     if (st.stage === 'podium') {
       const top3 = (st.ordered || st.contestants).slice(0, 3);
       const slots = [
@@ -345,15 +378,13 @@
         { idx: 2, x: W * 0.75, h: 56, medal: '🥉 HẠNG 3', col: '#fb923c' },
       ];
       for (const sl of slots) {
-        const c = top3[sl.idx];
-        if (!c) continue;
+        const c = top3[sl.idx]; if (!c) continue;
         const py = H - 86 - sl.h;
         ctx.fillStyle = c.player ? 'rgba(16, 185, 129, 0.35)' : 'rgba(30, 58, 95, 0.78)';
         ctx.strokeStyle = sl.col; ctx.lineWidth = 2.5;
         ctx.fillRect(sl.x - 70, py, 140, sl.h); ctx.strokeRect(sl.x - 70, py, 140, sl.h);
         const im = getFishImg(c.speciesId);
-        const bob = Math.sin(st.t * 4 + sl.idx) * 6;
-        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, sl.x - 44, py - 74 + bob, 88, 68);
+        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, sl.x - 44, py - 74 + Math.sin(st.t * 4 + sl.idx) * 6, 88, 68);
         ctx.fillStyle = sl.col; ctx.font = 'bold 13px system-ui,sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(sl.medal, sl.x, py + 22);
         ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 12px system-ui,sans-serif';
@@ -361,181 +392,142 @@
         ctx.fillStyle = '#bae6fd'; ctx.font = '11px system-ui,sans-serif';
         ctx.fillText(`${c.roundScore} điểm`, sl.x, py + 55);
       }
-    } else {
-      const visible = st.contestants.filter(c => !c.eliminated || (st.stage === 'reveal' && c.eliminatedRound === st.round));
-      const isRace = st.contest.id === 'speed';
-      const isBeauty = st.contest.id === 'beauty' || st.contest.id === 'rare';
-      const isFlex = !isRace && !isBeauty;
-
-      if (isRace) {
-        // 🏁 ABYSS RACING: Horizontal swim lanes + checkered finish line + turbo speed burst!
-        const laneTop = 54, laneH = Math.min(44, Math.floor(210 / Math.max(2, visible.length)));
-        const startX = 92, finishX = W - 82;
+    } else if (st.stage === 'reveal') {
+      // Scoreboard reveal between rounds
+      const visible = st.contestants.filter(c => !c.eliminated || c.eliminatedRound === st.round);
+      const cols = visible.length > 4 ? 3 : 2;
+      visible.forEach((c, i) => {
+        const col = i % cols, row = Math.floor(i / cols);
+        const spacingX = cols === 3 ? 225 : 280;
+        const cx = W * 0.5 - ((cols - 1) * spacingX) * 0.5 + col * spacingX;
+        const cy = visible.length === 2 ? 158 : (104 + row * 98);
         ctx.save();
-        // Checkered finish strip
-        for (let sq = 0; sq < Math.ceil((visible.length * laneH) / 10); sq++) {
-          ctx.fillStyle = sq % 2 === 0 ? '#f8fafc' : '#0f172a';
-          ctx.fillRect(finishX, laneTop + sq * 10, 10, 10);
-          ctx.fillStyle = sq % 2 === 0 ? '#0f172a' : '#f8fafc';
-          ctx.fillRect(finishX + 10, laneTop + sq * 10, 10, 10);
-        }
-        visible.forEach((c, i) => {
-          const ly = laneTop + i * laneH;
-          ctx.fillStyle = c.player ? 'rgba(253, 224, 71, 0.14)' : (i % 2 ? 'rgba(15, 35, 62, 0.55)' : 'rgba(22, 48, 82, 0.45)');
-          ctx.fillRect(46, ly, W - 92, laneH - 4);
-          ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
-          ctx.strokeRect(46, ly, W - 92, laneH - 4);
-
-          const scoreNorm = clamp((c.roundScore || c.baseScore) / 100, 0.25, 1.0);
-          const sprint = st.stage === 'reveal'
-            ? clamp(st.revealT / 1.4, 0, 1) * scoreNorm
-            : (0.18 + ((st.t * (0.28 + scoreNorm * 0.25) + c.phase * 0.17) % 0.65));
-          const cx = startX + sprint * (finishX - startX - 24);
-          const cy = ly + (laneH - 4) * 0.5;
-          const isOut = st.stage === 'reveal' && c.eliminated;
-
-          ctx.save();
-          if (isOut) ctx.globalAlpha = 0.4;
-          // Turbo speed lines behind racing fish!
-          ctx.strokeStyle = c.player ? '#fde047' : '#38bdf8';
-          ctx.lineWidth = c.player ? 2.5 : 1.6;
-          for (let s = 0; s < 3; s++) {
-            const sy = cy + (s - 1) * 7;
-            ctx.beginPath(); ctx.moveTo(cx - 30, sy); ctx.lineTo(cx - 56 - s * 8, sy); ctx.stroke();
-          }
-          const im = getFishImg(c.speciesId);
-          if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, cx - 28, cy - 20, 56, 40);
-          ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'left';
-          ctx.fillStyle = c.player ? '#fde047' : '#e2e8f0';
-          ctx.fillText(c.player ? `⭐ BẠN` : c.name, 54, cy + 4);
-          if (st.stage === 'reveal') {
-            ctx.textAlign = 'right';
-            ctx.fillStyle = isOut ? '#fca5a5' : '#6ee7b7';
-            ctx.fillText(isOut ? `❌ ${c.roundScore}đ` : `🏁 ${c.roundScore}đ`, finishX - 8, cy + 4);
-          }
-          ctx.restore();
-        });
+        if (c.eliminated) ctx.globalAlpha = 0.4;
+        const im = getFishImg(c.speciesId);
+        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, cx - 38, cy - 28, 76, 56);
+        ctx.fillStyle = c.eliminated ? '#991b1b' : (c.player ? '#15803d' : '#1e3a8a');
+        ctx.strokeStyle = c.eliminated ? '#fca5a5' : '#fde047'; ctx.lineWidth = 1.5;
+        ctx.fillRect(cx - 38, cy - 50, 76, 22); ctx.strokeRect(cx - 38, cy - 50, 76, 22);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(c.eliminated ? `❌ ${c.roundScore}đ` : `✨ ${c.roundScore}đ`, cx, cy - 35);
+        ctx.fillStyle = c.player ? '#fde047' : '#e2e8f0'; ctx.font = 'bold 11.5px system-ui,sans-serif';
+        ctx.fillText(c.player ? `⭐ BẠN · ${c.fishLabel}` : c.name, cx, cy + 40);
         ctx.restore();
-      } else {
-        // 👑 BEAUTY CATWALK (gliding back-and-forth runway + sparkles/flashes) OR 🐋 TITAN/BLOODLINE AURA FLEX!
-        if (isBeauty) {
-          ctx.save();
-          const rGrad = ctx.createLinearGradient(80, 0, W - 80, 0);
-          rGrad.addColorStop(0, 'rgba(244, 114, 182, 0.05)');
-          rGrad.addColorStop(0.5, 'rgba(244, 114, 182, 0.28)');
-          rGrad.addColorStop(1, 'rgba(244, 114, 182, 0.05)');
-          ctx.fillStyle = rGrad;
-          ctx.fillRect(60, 74, W - 120, 190);
-          ctx.restore();
-        }
-        const cols = visible.length > 4 ? 3 : 2;
-        visible.forEach((c, i) => {
-          const col = i % cols, row = Math.floor(i / cols);
-          const spacingX = cols === 3 ? 225 : 280;
-          const startX = W * 0.5 - ((cols - 1) * spacingX) * 0.5;
-          const baseY = visible.length === 2 ? 158 : (108 + row * 96);
-          // Beauty fish glide gracefully back & forth flipping direction; Flex fish pulse size & golden aura!
-          const glide = isBeauty ? Math.sin(st.t * 1.9 + c.phase) * 58 : Math.sin(st.t * 2.2 + c.phase) * 12;
-          const glideDir = isBeauty ? (Math.cos(st.t * 1.9 + c.phase) >= 0 ? 1 : -1) : 1;
-          const cx = startX + col * spacingX + glide;
-          const cy = baseY + Math.sin(st.t * 3.1 + c.phase) * (isBeauty ? 10 : 5);
-          const isOut = st.stage === 'reveal' && c.eliminated;
-          const sz = (visible.length === 2 ? 1.2 : 1.0) * (isFlex ? (1 + beat * 0.08) : 1);
-
-          ctx.save();
-          if (isOut) ctx.globalAlpha = 0.42;
-          if (c.player) {
-            ctx.fillStyle = isBeauty ? 'rgba(244, 114, 182, 0.24)' : 'rgba(253, 224, 71, 0.22)';
-            ctx.beginPath(); ctx.arc(cx, cy, 46 + beat * 6, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = isBeauty ? '#f472b6' : '#fde047'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.arc(cx, cy, 44, 0, Math.PI * 2); ctx.stroke();
-          }
-          // Beauty sparkles or Flex royal aura ring
-          if (isBeauty && Math.sin(st.t * 5 + c.phase) > 0.5) {
-            ctx.fillStyle = '#fef08a';
-            ctx.font = '14px system-ui'; ctx.textAlign = 'center';
-            ctx.fillText('✨', cx + Math.cos(st.t * 3 + i) * 34, cy - 22);
-          } else if (isFlex) {
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
-            ctx.lineWidth = 1.6;
-            ctx.beginPath(); ctx.arc(cx, cy, 36 + beat * 12, 0, Math.PI * 2); ctx.stroke();
-          }
-          const im = getFishImg(c.speciesId);
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.scale(glideDir, 1);
-          if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -40 * sz, -30 * sz, 80 * sz, 60 * sz);
-          else { ctx.fillStyle = c.player ? '#fde047' : '#38bdf8'; ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill(); }
-          ctx.restore();
-
-          ctx.font = 'bold 11.5px system-ui,sans-serif'; ctx.textAlign = 'center';
-          ctx.fillStyle = c.player ? '#fde047' : '#e2e8f0';
-          ctx.fillText(c.player ? `⭐ BẠN · ${c.fishLabel}` : `${c.name} (${c.fishLabel})`, cx, cy + 42 * sz);
-
-          if (st.stage === 'reveal') {
-            ctx.fillStyle = isOut ? '#991b1b' : (c.player ? '#15803d' : '#1e3a8a');
-            ctx.strokeStyle = isOut ? '#fca5a5' : '#fde047'; ctx.lineWidth = 1.5;
-            ctx.fillRect(cx - 38, cy - 50 * sz, 76, 22); ctx.strokeRect(cx - 38, cy - 50 * sz, 76, 22);
-            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 12px system-ui,sans-serif';
-            ctx.fillText(isOut ? `❌ ${c.roundScore}đ` : `✨ ${c.roundScore}đ`, cx, cy - 35 * sz);
-          }
-          ctx.restore();
-        });
-      }
-    }
-
-    // 3. Rhythm Timing Bar (during 'rhythm' stage!)
-    if (st.stage === 'rhythm') {
-      const bx = 130, by = H - 118, bw = W - 260, bh = 22;
+      });
+    } else if (st.gameMode === 'catwalk') {
+      // 📸 SOLO CATWALK RUNWAY!
+      const p = st.contestants.find(c => c.player);
+      // Red carpet runway
       ctx.save();
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
-      ctx.fillRect(bx, by, bw, bh); ctx.strokeRect(bx, by, bw, bh);
-      // Good zone (green) & Perfect zone (gold)
-      ctx.fillStyle = 'rgba(34, 197, 94, 0.55)';
-      ctx.fillRect(bx + bw * 0.31, by + 2, bw * 0.38, bh - 4);
-      ctx.fillStyle = 'rgba(250, 204, 21, 0.92)';
-      ctx.fillRect(bx + bw * 0.415, by + 2, bw * 0.17, bh - 4);
-      // Moving beat cursor
-      const curX = bx + st.rhythmPos * bw;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(curX - 4, by - 5, 8, bh + 10);
-      ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2;
-      ctx.strokeRect(curX - 4, by - 5, 8, bh + 10);
+      const rg = ctx.createLinearGradient(90, 0, W - 90, 0);
+      rg.addColorStop(0, 'rgba(225, 29, 72, 0.15)');
+      rg.addColorStop(0.5, 'rgba(244, 63, 94, 0.55)');
+      rg.addColorStop(1, 'rgba(225, 29, 72, 0.15)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(90, 145, W - 180, 95);
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
+      ctx.strokeRect(90, 145, W - 180, 95);
+      // Solo fish gliding gracefully across runway
+      if (p) {
+        const glide = Math.sin(st.t * 2.1) * 190;
+        const dir = Math.cos(st.t * 2.1) >= 0 ? 1 : -1;
+        const fx = W * 0.5 + glide, fy = 186 + Math.sin(st.t * 4.2) * 12;
+        if (st.poseOpen) {
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.38)';
+          ctx.beginPath(); ctx.arc(fx, fy, 74 + beat * 12, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(fx, fy, 68, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#fef08a'; ctx.font = 'bold 16px system-ui,sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('🌟 TUNG DÁNG! CHỤP NGAY! 📸', fx, fy - 76);
+        }
+        const im = getFishImg(p.speciesId);
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.scale(dir * (st.poseOpen ? 1.25 : 1), st.poseOpen ? 1.25 : 1);
+        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -58, -44, 116, 88);
+        ctx.restore();
+      }
+      ctx.restore();
+    } else if (st.gameMode === 'race') {
+      // 🏁 LIVE 6-LANE TURBO RACING!
+      const active = st.contestants.filter(c => !c.eliminated);
+      const laneTop = 36, laneH = Math.min(44, Math.floor(225 / Math.max(2, active.length)));
+      const startX = 95, finishX = W - 80;
+      ctx.save();
+      for (let sq = 0; sq < Math.ceil((active.length * laneH) / 10); sq++) {
+        ctx.fillStyle = sq % 2 === 0 ? '#f8fafc' : '#0f172a'; ctx.fillRect(finishX, laneTop + sq * 10, 10, 10);
+        ctx.fillStyle = sq % 2 === 0 ? '#0f172a' : '#f8fafc'; ctx.fillRect(finishX + 10, laneTop + sq * 10, 10, 10);
+      }
+      active.forEach((c, i) => {
+        const ly = laneTop + i * laneH;
+        ctx.fillStyle = c.player ? 'rgba(253, 224, 71, 0.16)' : (i % 2 ? 'rgba(15, 35, 62, 0.55)' : 'rgba(22, 48, 82, 0.45)');
+        ctx.fillRect(46, ly, W - 92, laneH - 4);
+        const cx = startX + c.racePos * (finishX - startX - 24);
+        const cy = ly + (laneH - 4) * 0.5;
+        ctx.strokeStyle = c.player ? '#fde047' : '#38bdf8'; ctx.lineWidth = c.player ? 2.5 : 1.5;
+        for (let s = 0; s < 3; s++) { ctx.beginPath(); ctx.moveTo(cx - 28, cy + (s - 1) * 6); ctx.lineTo(cx - 54 - s * 8, cy + (s - 1) * 6); ctx.stroke(); }
+        const im = getFishImg(c.speciesId);
+        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, cx - 26, cy - 19, 52, 38);
+        ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'left';
+        ctx.fillStyle = c.player ? '#fde047' : '#e2e8f0';
+        ctx.fillText(c.player ? '⭐ BẠN' : c.name, 52, cy + 4);
+      });
+      // Stamina bar at bottom of track
+      const sbX = 160, sbY = H - 118, sbW = W - 320;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'; ctx.fillRect(sbX, sbY, sbW, 18);
+      ctx.fillStyle = st.raceTired > 0 ? '#ef4444' : (st.raceStamina < 30 ? '#f59e0b' : '#38bdf8');
+      ctx.fillRect(sbX + 2, sbY + 2, (sbW - 4) * clamp(st.raceStamina / 100, 0, 1), 14);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(st.raceTired > 0 ? '💨 HỤT HƠI! CHỜ HỒI LỰC!' : `⚡ Thể lực: ${Math.round(st.raceStamina)}%`, W * 0.5, sbY + 13);
+      ctx.restore();
+    } else if (st.gameMode === 'clash') {
+      // 🔥 HEAD-TO-HEAD POWER CLASH TUG-OF-WAR!
+      const p = st.contestants.find(c => c.player);
+      const rival = st.contestants.filter(c => !c.player && !c.eliminated).sort((a, b) => b.baseScore - a.baseScore)[0];
+      const clashX = 160 + st.clashPos * (W - 320);
+      const cy = 172;
+      ctx.save();
+      // Left golden beam (Player) vs Right crimson beam (NPC)
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.55)'; ctx.fillRect(130, cy - 18, Math.max(10, clashX - 130), 36);
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.55)'; ctx.fillRect(clashX, cy - 18, Math.max(10, (W - 130) - clashX), 36);
+      // Energy clash orb
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(clashX, cy, 24 + beat * 8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.stroke();
+      // Player fish left, NPC fish right
+      if (p) {
+        const im = getFishImg(p.speciesId);
+        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, 64, cy - 46, 112, 86);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`⭐ BẠN · ${p.fishLabel}`, 120, cy + 60);
+      }
+      if (rival) {
+        const im = getFishImg(rival.speciesId);
+        ctx.save(); ctx.translate(W - 120, cy); ctx.scale(-1, 1);
+        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -56, -46, 112, 86);
+        ctx.restore();
+        ctx.fillStyle = '#fda4af'; ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`${rival.name} (${rival.fishLabel})`, W - 120, cy + 60);
+      }
+      ctx.fillStyle = '#fef08a'; ctx.font = 'bold 14px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`🔥 ĐẨY KHÍ THẾ! (${Math.max(0, (4.2 - st.roundT)).toFixed(1)}s)`, W * 0.5, 58);
       ctx.restore();
     }
 
-    // 4. 5-Member Ocean Band dancing at the bottom stage
+    // 3. 5-Member Ocean Band dancing at bottom stage
     ensureBandSprites();
     for (let b = 0; b < 5; b++) {
       const frames = BAND_SPR[b];
       const im = frames[Math.floor(st.t * 7 + b) % 4];
-      const bx = W * 0.5 + (b - 2) * 118;
-      const by = H - 44 - beat * 10;
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.rotate(Math.sin(st.t * 6.4 + b * 0.9) * 0.08);
+      const bx = W * 0.5 + (b - 2) * 118, by = H - 44 - beat * 10;
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.sin(st.t * 6.4 + b * 0.9) * 0.08);
       if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -34, -30, 68, 60);
       ctx.restore();
     }
 
-    // Musical notes
-    if (Math.random() < dt * 7) {
-      const b = Math.floor(Math.random() * 5);
-      st.notes.push({
-        x: W * 0.5 + (b - 2) * 118 + (Math.random() - 0.5) * 24, y: H - 70, vy: -38 - Math.random() * 20,
-        sym: ['♪', '♫', '♬'][Math.floor(Math.random() * 3)],
-        col: ['#f472b6', '#fde047', '#38bdf8', '#a78bfa'][Math.floor(Math.random() * 4)], life: 1.5,
-      });
+    // Camera flash overlay for Catwalk Photo-Snap!
+    if (st.flashAlpha > 0) {
+      ctx.save(); ctx.globalAlpha = st.flashAlpha; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.restore();
     }
-    ctx.save();
-    ctx.font = 'bold 16px system-ui,sans-serif'; ctx.textAlign = 'center';
-    for (let i = st.notes.length - 1; i >= 0; i--) {
-      const n = st.notes[i]; n.life -= dt; n.y += n.vy * dt;
-      if (n.life <= 0) { st.notes.splice(i, 1); continue; }
-      ctx.globalAlpha = clamp(n.life / 1.5, 0, 1); ctx.fillStyle = n.col; ctx.fillText(n.sym, n.x, n.y);
-    }
-    ctx.restore();
 
     // Confetti
     ctx.save();
@@ -565,15 +557,10 @@
     ensureBandSprites();
     st = {
       contest,
+      gameMode: modeOf(contest.id),
       contestants: buildContestants(contest, playerFish, basePlayerScore, rivalsList),
       round: 1,
-      stage: 'pick',
-      theme: null,
-      pickedMove: null,
-      rhythmPos: 0.1,
-      rhythmDir: 1,
-      rhythmSpeed: 1.4,
-      revealT: 0,
+      stage: 'play',
       totalBonus: 0,
       lastFeedback: '',
       committed: false,
@@ -581,10 +568,9 @@
       result: null,
       ordered: null,
       t: 0,
-      notes: [],
       confetti: [],
     };
-    st.theme = pickRoundTheme(1);
+    initRoundState();
 
     if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal();
     updateControls();
@@ -597,12 +583,12 @@
 
   if (typeof window !== 'undefined') {
     window.addEventListener?.('keydown', (e) => {
-      if (st && st.stage === 'rhythm' && e.code === 'Space') {
+      if (st && st.stage === 'play' && e.code === 'Space') {
         e.preventDefault();
-        hitRhythm();
+        handleAction();
       }
     });
   }
 
-  window.FestivalStage = { playInteractive, chooseMove, hitRhythm, skip: skipToPodium, close };
+  window.FestivalStage = { playInteractive, hitRhythm: handleAction, chooseMove: handleAction, skip: skipToPodium, close };
 })();

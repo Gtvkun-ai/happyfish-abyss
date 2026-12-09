@@ -4,7 +4,6 @@
 // roaming NPC explorers (supply O2, reveal treasure, race for rare fish), Sonar ping,
 // Mini-Radar, WASD/Arrows + Mouse/Touch steering + Mobile D-Pad controls!
 (() => {
-  const CAST_COST = 45;
   const CAST_COOLDOWN = 75;
   const VW = 740, VH = 390;        // Viewport canvas size
   const MW = 2000, MH = 1150;      // Vast scrolling ocean map!
@@ -12,9 +11,9 @@
   const ZONE_Y = [90, 420, 760, MH - 30]; // 0: Sunlight, 1: Twilight (Lv.1), 2: Dark Abyss (Lv.2)
 
   const BAITS = {
-    basic: { id: 'basic', name: 'Mồi thường', cost: 0,  desc: 'Chuyến thám hiểm tiêu chuẩn' },
-    meat:  { id: 'meat',  name: 'Mồi thịt',   cost: 25, desc: '+Nhiều Chiến binh & Săn mồi' },
-    glow:  { id: 'glow',  name: 'Đèn siêu âm', cost: 55, desc: '+Cá Đột biến, Rương & Đèn pha siêu sáng' },
+    basic: { id: 'basic', name: 'Mồi thường', cost: 0,   desc: 'Chuyến thám hiểm tiêu chuẩn' },
+    meat:  { id: 'meat',  name: 'Mồi thịt',   cost: 80,  desc: '+Nhiều Chiến binh & Săn mồi' },
+    glow:  { id: 'glow',  name: 'Đèn siêu âm', cost: 180, desc: '+Cá Đột biến, Rương & Đèn pha siêu sáng' },
   };
 
   const RARE_COLORS = [
@@ -25,10 +24,10 @@
   ];
 
   const SUB_TIERS = [
-    { lv: 0, o2: 24, cargo: 1, light: 175, speed: 195, hull: 1, maxDepth: 0, label: 'Tàu Sơ Cấp' },
-    { lv: 1, o2: 32, cargo: 2, light: 215, speed: 230, hull: 2, maxDepth: 1, label: 'Tàu Chạng Vạng' },
-    { lv: 2, o2: 42, cargo: 3, light: 260, speed: 265, hull: 2, maxDepth: 2, label: 'Tàu Vực Sâu' },
-    { lv: 3, o2: 54, cargo: 4, light: 315, speed: 300, hull: 3, maxDepth: 2, label: 'Tàu Thần Thoại' },
+    { lv: 0, o2: 24, cargo: 1, light: 175, speed: 195, hull: 1, maxDepth: 0, tripCost: 90,  label: 'Tàu Sơ Cấp' },
+    { lv: 1, o2: 32, cargo: 2, light: 215, speed: 230, hull: 2, maxDepth: 1, tripCost: 220, label: 'Tàu Chạng Vạng' },
+    { lv: 2, o2: 42, cargo: 3, light: 260, speed: 265, hull: 2, maxDepth: 2, tripCost: 450, label: 'Tàu Vực Sâu' },
+    { lv: 3, o2: 54, cargo: 4, light: 315, speed: 300, hull: 3, maxDepth: 2, tripCost: 750, label: 'Tàu Thần Thoại' },
   ];
   const SUB_UPG_COSTS = [600, 1800, 4500];
 
@@ -87,7 +86,7 @@
   }
   function totalCost() {
     if (isEmergencyFree()) return 0;
-    return CAST_COST + (BAITS[selectedBait]?.cost || 0);
+    return (subSpec().tripCost || 90) + (BAITS[selectedBait]?.cost || 0);
   }
   function canAfford() {
     if (isEmergencyFree()) return true;

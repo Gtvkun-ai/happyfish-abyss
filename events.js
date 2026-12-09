@@ -47,7 +47,7 @@ const WORLD_EVENT_DEFS = {
     kind: 'disaster',
     dur: 24,
     accent: '#ef4444',
-    msg: 'Huyết Nguyệt rút máu toàn bể! Cá cuồng chiến PvP +45% sát thương, ai yếu lộ thiên sẽ bị tế huyết!'
+    msg: 'Huyết Nguyệt kích thích cá cuồng chiến PvP +45% sát thương! Ma Cà Rồng rút sinh lực cá lộ thiên trong vùng sóng đỏ — hãy núp hang hoặc bụi rạn!'
   },
   lightning_storm: {
     title: '⚡ BÃO SÉT LÔI ĐÌNH',
@@ -2052,21 +2052,28 @@ function updateEvents(dt) {
             else world.pellets.push({ x: gx, y: gy, vy: 20 + Math.random() * 18, type: gt, onFloor: false, age: 0 });
           }
         } else if (key === 'blood_moon') {
-          a.skillCd = 3.5;
-          world.shockwaves.push({ x: a.x, y: a.y, r: 20, maxR: 380, life: 0.75, maxLife: 0.75, color: '#ef4444' });
+          a.skillCd = 4.2;
+          world.shockwaves.push({ x: a.x, y: a.y, r: 20, maxR: 440, life: 0.85, maxLife: 0.85, color: '#ef4444' });
           addPopup(a.x, a.y - 70, '🩸 HIẾN TẾ TRĂNG MÁU!', '#fca5a5');
           for (const f of [...world.fishes]) {
             if (!world.fishes.includes(f) || f.isBoss || f.hiddenInCave) continue;
             if (f.p.group === 'predator' || f.p.group === 'fighter') {
-              f.hunger = Math.max(0, f.hunger - 12);
-              f.hp = Math.min(f.maxHp, f.hp + f.maxHp * 0.06);
-            } else {
-              damageFishFromEvent(f, Math.max(10, f.maxHp * 0.14), {
-                caveMult: 0.15,
-                bleed: 2.5,
-                cause: 'Bị Trăng Máu hút cạn sinh lực',
-                killPopup: '🩸 CẠN MÁU!',
-              });
+              f.hunger = Math.max(0, f.hunger - 10);
+              f.hp = Math.min(f.maxHp, f.hp + f.maxHp * 0.04);
+            } else if (Math.hypot(f.x - a.x, f.y - a.y) < 440) {
+              const drainFloor = f.maxHp * 0.15;
+              if (f.hp > drainFloor) {
+                const kelpMult = f.hiddenInKelp ? 0.30 : 1.0;
+                const raw = Math.min(f.hp - drainFloor, Math.max(5, f.maxHp * 0.06) * kelpMult);
+                if (raw > 0) {
+                  damageFishFromEvent(f, raw, {
+                    caveMult: 0.15,
+                    bleed: f.hiddenInKelp ? 0 : 1.1,
+                    cause: 'Bị Trăng Máu hút sinh lực',
+                    killPopup: '🩸 CẠN MÁU!',
+                  });
+                }
+              }
             }
           }
         }

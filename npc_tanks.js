@@ -6,21 +6,25 @@
   const W = 740, H = 370;
 
   const PROFILES = {
-    orion:   { style: 'Đại gia Vực Sâu (Trùm mạnh sẵn)',    water: ['#061936', '#0c2d5c', '#051024'], groups: ['predator', 'fighter'], caves: ['abyss', 'abyss', 'coral'], reefs: ['glow', 'hard', 'blue', 'hard', 'glow'], shiny: 0.9, growth: 1.55, isTitan: true },
-    maris:   { style: 'Bể Y Tế · Toàn cá chăm & nước sạch', water: ['#083b54', '#0e607a', '#072a3d'], groups: ['support', 'bottom', 'prey'], caves: ['coral', 'natural'], reefs: ['fan', 'rose', 'blue', 'soft', 'kelp', 'fan'], shiny: 0.35, growth: 0.88 },
-    atlas:   { style: 'Trại Võ Sĩ · Tốc độ & Chiến thần',   water: ['#082c4e', '#104472', '#071b33'], groups: ['fighter', 'predator'], caves: ['abyss', 'natural'], reefs: ['hard', 'kelp', 'hard'], shiny: 0.45, growth: 1.24 },
-    finn:    { style: 'Hạm Đội Viễn Dương · Cá Săn Mồi',    water: ['#072642', '#0c3f68', '#06192c'], groups: ['predator', 'fighter'], caves: ['coral', 'natural'], reefs: ['kelp', 'hard', 'kelp'], shiny: 0.35, growth: 1.18 },
-    pearl:   { style: 'Cung Điện Sắc Đẹp · Cá Đột Biến',    water: ['#162452', '#263a78', '#0d1536'], groups: ['prey', 'support', 'fighter'], caves: ['coral'], reefs: ['rose', 'glow', 'blue', 'rose', 'glow'], shiny: 0.85, growth: 1.08 },
-    iris:    { style: 'Phòng Triển Lãm Quý Hiếm',           water: ['#12284e', '#1c4272', '#0a1933'], groups: ['prey', 'support', 'bottom'], caves: ['coral', 'crevice'], reefs: ['glow', 'blue', 'glow', 'rose'], shiny: 0.80, growth: 1.05 },
-    sylva:   { style: 'Khu Bảo Tồn Rạn San Hô',             water: ['#063c46', '#0b6067', '#05272e'], groups: ['prey', 'support', 'bottom'], caves: ['coral', 'crevice'], reefs: ['hard', 'kelp', 'grass', 'fan', 'rose', 'blue', 'hard'], shiny: 0.40, growth: 0.96 },
-    barnaby: { style: 'Trại San Hô & Đội Dọn Đáy',          water: ['#083847', '#0e5766', '#06242f'], groups: ['bottom', 'support'], caves: ['natural', 'crevice'], reefs: ['hard', 'soft', 'kelp', 'grass', 'fan', 'hard'], shiny: 0.25, growth: 0.90 },
-    coral:   { style: 'Vườn Ươm Lai Tạo Thế Hệ Cao',        water: ['#093b5c', '#12638c', '#06263d'], groups: ['prey', 'support'], caves: ['natural', 'crevice'], reefs: ['grass', 'rose', 'grass', 'soft', 'blue'], shiny: 0.55, growth: 0.94 },
-    lumen:   { style: 'Thư Viện Phả Hệ Cổ Đại',             water: ['#0c254a', '#183f73', '#071730'], groups: ['prey', 'fighter', 'bottom'], caves: ['abyss', 'crevice'], reefs: ['glow', 'grass', 'hard', 'glow'], shiny: 0.60, growth: 1.02 },
-    mira:    { style: 'Tiệm Giống Sắc Màu Của Mira',        water: ['#08385c', '#126291', '#06253f'], groups: ['prey', 'support', 'bottom'], caves: ['natural', 'crevice'], reefs: ['soft', 'kelp', 'rose', 'grass', 'fan'], shiny: 0.55, growth: 0.92 },
-    neris:   { style: 'Phòng Thí Nghiệm Gene Vực Sâu',      water: ['#082c49', '#0e4d70', '#051a2e'], groups: ['support', 'bottom', 'fighter'], caves: ['coral', 'natural'], reefs: ['glow', 'fan', 'kelp', 'glow'], shiny: 0.65, growth: 1.06 },
-    nyx:     { style: 'Hồ Đêm Huyền Ảo Của Nyx',            water: ['#090f2b', '#141d4a', '#050817'], groups: ['predator', 'bottom', 'support'], caves: ['abyss', 'crevice'], reefs: ['glow', 'blue', 'glow', 'hard'], shiny: 0.75, growth: 1.12 },
-    brine:   { style: 'Bể Nuôi Thương Phẩm Hoàng Gia',      water: ['#09364f', '#125673', '#062233'], groups: ['prey', 'bottom', 'predator'], caves: ['natural'], reefs: ['soft', 'kelp', 'soft', 'kelp'], shiny: 0.20, growth: 0.84 },
+    orion:   { style: 'Đại gia Vực Sâu (Trùm mạnh sẵn)',    water: ['#061936', '#0c2d5c', '#051024'], groups: ['predator', 'fighter'], caves: ['abyss', 'abyss', 'coral'], reefs: ['glow', 'hard', 'blue', 'hard', 'glow'], shiny: 0.9, growth: 1.55, isTitan: true, duelChance: 0.92, minRep: 3, accept: 'Hừm, ngươi có bản lĩnh đấy. Lên Võ Đài cho ta xem thực lực!', decline: 'Ngươi chưa đủ danh tiếng với ta đâu (cần ≥ 3 Danh tiếng)!' },
+    maris:   { style: 'Bể Y Tế · Toàn cá chăm & nước sạch', water: ['#083b54', '#0e607a', '#072a3d'], groups: ['support', 'bottom', 'prey'], caves: ['coral', 'natural'], reefs: ['fan', 'rose', 'blue', 'soft', 'kelp', 'fan'], shiny: 0.35, growth: 0.88, duelChance: 0.12, accept: 'Thôi được, chỉ giao hữu nhẹ tay thôi nhé!', decline: 'Tôi là bác sĩ cá, không muốn các bé bị thương đâu! Phụ tôi cho ăn nhé?' },
+    atlas:   { style: 'Trại Võ Sĩ · Tốc độ & Chiến thần',   water: ['#082c4e', '#104472', '#071b33'], groups: ['fighter', 'predator'], caves: ['abyss', 'natural'], reefs: ['hard', 'kelp', 'hard'], shiny: 0.45, growth: 1.24, duelChance: 0.95, accept: 'Haha, đúng ý ta! Đem chiến thần lên Võ Đài đọ tốc độ ngay!', decline: 'Cá của ta vừa tập xong, hẹn mai ta tiếp chiêu!' },
+    finn:    { style: 'Hạm Đội Viễn Dương · Cá Săn Mồi',    water: ['#072642', '#0c3f68', '#06192c'], groups: ['predator', 'fighter'], caves: ['coral', 'natural'], reefs: ['kelp', 'hard', 'kelp'], shiny: 0.35, growth: 1.18, duelChance: 0.88, accept: 'Thuyền trưởng không bao giờ né kèo! Lên sàn thôi!', decline: 'Hôm nay gió lớn, ta đang bận xếp hàng hóa, hẹn hôm khác nhé!' },
+    pearl:   { style: 'Cung Điện Sắc Đẹp · Cá Đột Biến',    water: ['#162452', '#263a78', '#0d1536'], groups: ['prey', 'support', 'fighter'], caves: ['coral'], reefs: ['rose', 'glow', 'blue', 'rose', 'glow'], shiny: 0.85, growth: 1.08, duelChance: 0.42, accept: 'Được thôi, nhưng đừng làm xước vây đẹp của cá ta đấy!', decline: 'Cá của ta vừa dưỡng sắc xong, không đánh nhau hôm nay đâu!' },
+    iris:    { style: 'Phòng Triển Lãm Quý Hiếm',           water: ['#12284e', '#1c4272', '#0a1933'], groups: ['prey', 'support', 'bottom'], caves: ['coral', 'crevice'], reefs: ['glow', 'blue', 'glow', 'rose'], shiny: 0.80, growth: 1.05, duelChance: 0.40, accept: 'Một trận biểu diễn nghệ thuật sao? Ta nhận lời!', decline: 'Cá triển lãm chỉ để ngắm thôi, hẹn bạn dịp lễ hội nhé!' },
+    sylva:   { style: 'Khu Bảo Tồn Rạn San Hô',             water: ['#063c46', '#0b6067', '#05272e'], groups: ['prey', 'support', 'bottom'], caves: ['coral', 'crevice'], reefs: ['hard', 'kelp', 'grass', 'fan', 'rose', 'blue', 'hard'], shiny: 0.40, growth: 0.96, duelChance: 0.15, accept: 'Chỉ giao lưu tự nhiên thôi nhé, không làm hỏng rạn!', decline: 'Tôi thích sự yên bình cho khu bảo tồn, xin phép từ chối nhé!' },
+    barnaby: { style: 'Trại San Hô & Đội Dọn Đáy',          water: ['#083847', '#0e5766', '#06242f'], groups: ['bottom', 'support'], caves: ['natural', 'crevice'], reefs: ['hard', 'soft', 'kelp', 'grass', 'fan', 'hard'], shiny: 0.25, growth: 0.90, duelChance: 0.20, accept: 'Đội dọn đáy của ta cũng cứng lắm đấy, thử xem sao!', decline: 'Mấy đứa nhà ta chỉ giỏi dọn cát thôi, không mê đấm đá đâu!' },
+    coral:   { style: 'Vườn Ươm Lai Tạo Thế Hệ Cao',        water: ['#093b5c', '#12638c', '#06263d'], groups: ['prey', 'support'], caves: ['natural', 'crevice'], reefs: ['grass', 'rose', 'grass', 'soft', 'blue'], shiny: 0.55, growth: 0.94, duelChance: 0.18, accept: 'Để xem đời F nhà mình có khỏe không nào!', decline: 'Bể đang có nhiều cá con và trứng lắm, tôi không nhận thách đấu đâu!' },
+    lumen:   { style: 'Thư Viện Phả Hệ Cổ Đại',             water: ['#0c254a', '#183f73', '#071730'], groups: ['prey', 'fighter', 'bottom'], caves: ['abyss', 'crevice'], reefs: ['glow', 'grass', 'hard', 'glow'], shiny: 0.60, growth: 1.02, duelChance: 0.50, accept: 'Hãy để huyết thống cổ đại phân cao thấp trên Võ Đài!', decline: 'Hôm nay ta bận ghi chép phả hệ, để dịp khác nhé!' },
+    mira:    { style: 'Tiệm Giống Sắc Màu Của Mira',        water: ['#08385c', '#126291', '#06253f'], groups: ['prey', 'support', 'bottom'], caves: ['natural', 'crevice'], reefs: ['soft', 'kelp', 'rose', 'grass', 'fan'], shiny: 0.55, growth: 0.92, duelChance: 0.52, accept: 'Chơi luôn! Giao hữu vui vẻ với cậu nhé!', decline: 'Chị đang bận mở tiệm tiếp khách, hẹn cậu hôm khác nha!' },
+    neris:   { style: 'Phòng Thí Nghiệm Gene Vực Sâu',      water: ['#082c49', '#0e4d70', '#051a2e'], groups: ['support', 'bottom', 'fighter'], caves: ['coral', 'natural'], reefs: ['glow', 'fan', 'kelp', 'glow'], shiny: 0.65, growth: 1.06, duelChance: 0.58, accept: 'Tuyệt! Ta cần thêm dữ liệu thực chiến cho nghiên cứu gene!', decline: 'Mẫu thí nghiệm hôm nay chưa ổn định, ta từ chối nhé!' },
+    nyx:     { style: 'Hồ Đêm Huyền Ảo Của Nyx',            water: ['#090f2b', '#141d4a', '#050817'], groups: ['predator', 'bottom', 'support'], caves: ['abyss', 'crevice'], reefs: ['glow', 'blue', 'glow', 'hard'], shiny: 0.75, growth: 1.12, duelChance: 0.82, accept: 'Thú vị đấy... để xem cá của ngươi trụ được mấy hiệp!', decline: 'Đêm nay ta không có hứng, đi chỗ khác chơi đi.' },
+    brine:   { style: 'Bể Nuôi Thương Phẩm Hoàng Gia',      water: ['#09364f', '#125673', '#062233'], groups: ['prey', 'bottom', 'predator'], caves: ['natural'], reefs: ['soft', 'kelp', 'soft', 'kelp'], shiny: 0.20, growth: 0.84, duelChance: 0.48, accept: 'Đấu xong nếu thắng nhớ đãi ta bữa tiệc cá nhé!', decline: 'Bếp hoàng gia đang bận rộn lắm, không rảnh đánh đấm đâu!' },
   };
+
+  function portrait(npcId) {
+    return npcId === 'iris' ? 'npc/iris.jpg' : `npc/${npcId}.png`;
+  }
 
   function hash(str) {
     let h = 2166136261;
@@ -126,9 +130,14 @@
   let lastTs = 0;
 
   function visitKey(npcId) { return `visit:${curDay()}:${npcId}`; }
+  function inviteKey(npcId) { return `invite:${curDay()}:${npcId}`; }
   function hasHelpedToday(npcId) {
     const s = window.Civilization?.state?.();
     return !!s?.claimed?.[visitKey(npcId)];
+  }
+  function inviteStatus(npcId) {
+    const s = window.Civilization?.state?.();
+    return s?.claimed?.[inviteKey(npcId)] || null; // 'accepted' | 'declined' | null
   }
 
   function feedNpcTank() {
@@ -158,6 +167,26 @@
   function challengeNpcChampion() {
     if (!view) return;
     const spec = view.spec;
+    const id = spec.npc.id;
+    const prof = spec.prof;
+    if (inviteStatus(id)) return;
+    const s = window.Civilization?.state?.();
+    const myRep = s?.rep?.[id] || 0;
+    const repBlocked = prof.minRep && myRep < prof.minRep;
+    const prob = repBlocked ? 0 : Math.min(0.98, (prof.duelChance ?? 0.5) + (myRep >= 6 ? 0.14 : 0));
+    const accepted = !repBlocked && Math.random() < prob;
+    if (s) s.claimed[inviteKey(id)] = accepted ? 'accepted' : 'declined';
+
+    if (!accepted) {
+      view.reply = `💬 ${spec.npc.name}: "${prof.decline}"`;
+      view.pops.push({ x: W * 0.5, y: 88, text: `🙅 ${spec.npc.name} từ chối lời mời!`, life: 1.9 });
+      if (typeof soundEffect === 'function') soundEffect('ui');
+      renderModalUI();
+      return;
+    }
+
+    // Accepted! Show NPC's reply in log & launch the 1v1 duel!
+    addLog(`💌 <b>${spec.npc.name} chấp nhận lời mời thách đấu:</b> "${prof.accept}"`, 'birth');
     close();
     document.getElementById('civilizationPanel')?.close?.();
     if (typeof window.startNpcTankDuel === 'function') {
@@ -173,23 +202,34 @@
     const feedBtn = document.getElementById('npcTankFeedBtn');
     const duelBtn = document.getElementById('npcTankDuelBtn');
     const helped = hasHelpedToday(spec.npc.id);
+    const inv = inviteStatus(spec.npc.id);
 
     if (titleEl) titleEl.textContent = `${spec.npc.icon} Bể Cá Của ${spec.npc.name}`;
     if (metaEl) {
       metaEl.innerHTML = `
-        <div class="civ-row" style="border:none;padding:0;gap:10px;flex-wrap:wrap">
-          <span><b>${spec.prof.style}</b> · ${spec.fishes.length} cá · ${spec.caves.length} hang · ${spec.reefs.length} rạn</span>
-          <span class="civ-pill ${spec.prof.isTitan || spec.ratio >= 1.15 ? 'civ-hot' : 'civ-positive'}">${spec.compareLabel} (Sức mạnh ${spec.power.toLocaleString('vi-VN')} vs Bạn ${spec.playerPower.toLocaleString('vi-VN')})</span>
-        </div>
-        <small style="color:#475569">🏆 Võ sĩ mạnh nhất bể: <b>${spec.champion.speciesName}</b> (Lv.${spec.champion.lv} · F${spec.champion.gen}${spec.champion.tint ? ' · 🎨 ' + spec.champion.tint.label : ''} · HP ${spec.champion.hp} · ATK ${spec.champion.atk})</small>`;
+        <div style="display:flex;gap:12px;align-items:center">
+          <img src="${portrait(spec.npc.id)}" alt="${spec.npc.name}" onerror="this.style.display='none'" style="width:62px;height:62px;border-radius:12px;object-fit:cover;object-position:top;border:2px solid #7dd3fc;flex-shrink:0">
+          <div style="flex:1;min-width:0">
+            <div class="civ-row" style="border:none;padding:0;gap:8px;flex-wrap:wrap">
+              <span><b>${spec.prof.style}</b> · ${spec.fishes.length} cá · ${spec.caves.length} hang · ${spec.reefs.length} rạn</span>
+              <span class="civ-pill ${spec.prof.isTitan || spec.ratio >= 1.15 ? 'civ-hot' : 'civ-positive'}">${spec.compareLabel} (⚡ ${spec.power.toLocaleString('vi-VN')} vs Bạn ${spec.playerPower.toLocaleString('vi-VN')})</span>
+            </div>
+            <small style="color:#475569;display:block;margin-top:3px">🏆 Võ sĩ mạnh nhất bể: <b>${spec.champion.speciesName}</b> (Lv.${spec.champion.lv} · F${spec.champion.gen}${spec.champion.tint ? ' · 🎨 ' + spec.champion.tint.label : ''} · HP ${spec.champion.hp} · ATK ${spec.champion.atk})</small>
+            ${view.reply ? `<div style="margin-top:5px;padding:6px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:700">${view.reply}</div>` : ''}
+          </div>
+        </div>`;
     }
     if (feedBtn) {
       feedBtn.disabled = helped;
       feedBtn.textContent = helped ? '✅ Đã chăm bể hôm nay' : '🍽️ Phụ cho ăn (+3 Danh tiếng & Quà)';
     }
     if (duelBtn) {
-      duelBtn.disabled = !!window.isRaidEvent?.();
-      duelBtn.textContent = `⚔️ Thách đấu ${spec.champion.speciesName} (Cược 120 xu)`;
+      duelBtn.disabled = !!window.isRaidEvent?.() || !!inv;
+      duelBtn.textContent = inv === 'declined'
+        ? `🙅 ${spec.npc.name} đã từ chối hôm nay`
+        : inv === 'accepted'
+          ? '✅ Đã giao đấu hôm nay'
+          : `💌 Gửi lời mời thách đấu (120 xu)`;
     }
   }
 
@@ -357,5 +397,5 @@
     return { power: s.power, compareLabel: s.compareLabel, style: s.prof.style, isTitan: !!s.prof.isTitan, helped: hasHelpedToday(npcId) };
   }
 
-  window.NpcTanks = { open, close, feedNpcTank, challengeNpcChampion, summary, buildTankSpec };
+  window.NpcTanks = { open, close, feedNpcTank, challengeNpcChampion, summary, buildTankSpec, portrait };
 })();

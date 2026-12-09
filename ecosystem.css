@@ -1,0 +1,4 @@
+.ecosystem-info{display:grid;gap:4px;padding:8px;margin:5px 0;border:1px solid #438d83;border-radius:9px;background:rgba(45,115,103,.12);font-size:12px;color:var(--text)}
+.ecosystem-info small{font-size:11px;line-height:1.4;color:var(--text)}
+.ecosystem-info button,.ecosystem-open{width:100%;font-size:11px;padding:5px;margin-top:3px}
+#ecosystemPanel{width:min(520px,92vw);max-height:82vh}#ecosystemJournal{display:grid;gap:8px;max-height:52vh;overflow:auto;padding:3px}#ecosystemJournal article{padding:10px 12px;border:1px solid rgba(80,145,139,.45);border-radius:9px;background:rgba(50,116,111,.09);line-height:1.45;font-size:13px}#ecosystemJournal article small{display:block;opacity:.8;font-size:11px;margin-bottom:3px}

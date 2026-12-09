@@ -588,7 +588,7 @@
       const im = SPR.diver[Math.floor(d.frameT) % SPR.diver.length];
       ctx.save();
       ctx.translate(d.x, d.y);
-      ctx.scale(d.dir > 0 ? -1 : 1, 1); // original sprite faces left
+      ctx.scale(d.dir < 0 ? -1 : 1, 1); // pure Normal sprite faces right (+x)
       if (d.dashT > 0) ctx.rotate(-0.14);
       if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -58, -52, 116, 104);
       else { ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill(); }

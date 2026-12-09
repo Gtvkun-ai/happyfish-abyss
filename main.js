@@ -566,7 +566,7 @@
     }
 
     const inheritMind = key => parent ? clamp(((parent.genes[key]??.5)+(mate.genes[key]??.5))*.5+(Math.random()-.5)*.18,0,1) : Math.random();
-    return { aggressionOffset: aggr, sizeGene: sizeG, speedGene: spdG, immuneGene: immG, curiosityGene: inheritMind('curiosityGene'), socialGene: inheritMind('socialGene'), courageGene: inheritMind('courageGene'), tint, colorLabel, mutations };
+    return { ...window.Ecosystem?.inherited(parent,mate), aggressionOffset: aggr, sizeGene: sizeG, speedGene: spdG, immuneGene: immG, curiosityGene: inheritMind('curiosityGene'), socialGene: inheritMind('socialGene'), courageGene: inheritMind('courageGene'), tint, colorLabel, mutations };
   }
 
   function describeTemperament(aggr) {
@@ -725,6 +725,7 @@
     if (idx < 0) return;
     if (victim.favorite) window.FishEconomy?.recordFallenFav?.(victim, reason);
     window.LivingWorld?.lost(victim,killer);
+    window.Ecosystem?.lost(victim,killer,reason);
     world.fishes.splice(idx, 1);
     window.dexDeath?.(victim);
     if (!world.fishes.some(o => o.lineage === victim.lineage) && !world.eggs.some(e => e.parent.lineage === victim.lineage)) {
@@ -934,12 +935,14 @@
       <div style="font-size:12px;color:var(--text)">📍 ${local.zone} · ${local.temp.toFixed(1)}°C · O₂ ${Math.round(local.o2)}% · Sáng ${Math.round(local.light*100)}%</div>
       ${everydayInfo(f)?`<div style="font-size:12px;color:var(--text)">Đời sống: ${everydayInfo(f)}</div>`:''}
       ${window.LivingWorld?.info(f)?`<div class="lw-social">Quan hệ: ${LivingWorld.info(f)}</div>`:''}
+      ${window.Ecosystem?.info(f)||''}
       ${speciesInfo(f)?`<div style="font-size:12px;color:var(--text)">${speciesInfo(f)}</div>`:''}
       <div style="font-size:12px;color:var(--text)">Tính cách: <b>${describeTemperament(f.genes.aggressionOffset)}</b></div>
       <div style="font-size:12px;color:var(--text)">Thiên phú gen: Cỡ <b>${Math.round(f.genes.sizeGene*100)}%</b> · Tốc <b>${Math.round(f.genes.speedGene*100)}%</b> · Kháng <b>${Math.round(f.genes.immuneGene*100)}%</b></div>
       <div style="font-size:12px;color:var(--text)">Trạng thái: <b>${stateTags}</b> · Hạ: <b>${f.kills}</b> · Tuổi: <b>${Math.floor(f.age)}s</b></div>
       ${(() => { const td = window.getTreasureDef?.('fish_' + f.id); return td ? `<div style="font-size:12px;color:#fde68a;display:flex;align-items:center;gap:6px;margin:3px 0"><span>Báu vật nhả:</span><img src="${td.icon}" alt="" style="width:20px;height:20px;object-fit:contain"><b>${escHtml(td.name)}</b><span style="color:#93c5fd">(${td.price} xu)</span></div>` : ''; })()}
       <div style="font-size:12px;color:var(--text)">${f.p.summary}</div>
+      ${window.FishEconomy?.active()?(window.Civilization?.titleHTML(f)||''):''}
       ${window.FishEconomy?.active()?`<div class="eco-sale"><div class="eco-sale-head"><span>ATK thực: <b>${Math.round(f.p.atk*f.growth*f.genes.sizeGene*getEvoTier(f.level).dmgMul)}</b></span><span class="hf-price-chip"><img src="ui/hf/coin.png" alt=""><b>${FishEconomy.fmt(FishEconomy.sellPrice(f))}</b></span></div><div class="eco-sale-btns"><button class="hf-btn hf-btn-green hf-btn-sm" ${window.isRaidEvent?.()?'disabled':''} onclick="FishEconomy.sell(${f.uid})">Bán cá này</button><button class="hf-btn hf-btn-blue hf-btn-sm" onclick="FishEconomy.openSell()">Chợ bán</button></div></div>`:''}
       <button onclick="openAbyssDex(${f.id},${f.uid})" style="margin-top:6px;width:100%">📖 AbyssDex · Hồ sơ cá thể</button>
     `;
@@ -1444,7 +1447,7 @@
   window.clearTank = () => {
     if(window.FishEconomy?.active()&&FishEconomy.ready()&&!FishEconomy.restoring())return;
     soundEffect('ui');
-    world.fishes = []; window.LivingSurface?.reset(); resetEveryday();
+    world.fishes = []; window.LivingSurface?.reset(); window.Ecosystem?.reset(true); resetEveryday();
     world.eggs = []; world.hatchRipples = [];
     world.pellets = [];
     world.corpses = [];

@@ -477,6 +477,7 @@
     const isNight = hrs < 6 || hrs >= 19;
 
     window.LivingWorld?.scan();
+    window.Ecosystem?.scan();
     updateEveryday(dt);
     updateSpeciesAI();
     window.LivingTerrain?.allocate();
@@ -505,7 +506,7 @@
       // Hunger & Starvation (ambushers waiting motionless burn half as much energy!)
       const ambushSave = (oldIntent === 'ambush'||oldIntent==='shell'||oldIntent==='snooze') && Math.hypot(f.vx, f.vy) < 28 ? 0.45 : 1;
       const hungerDrain = (f.p.group === 'predator' ? 0.65 : f.p.group === 'support' ? 0.35 : 0.48) * (f.isFrenzy ? 1.4 : 1) * metabolism(f, env.temp) * ambushSave;
-      f.hunger = Math.max(0, f.hunger - hungerDrain * dt * (window.LivingWorld?.active() && ((world.bgId==='601120'&&hasTrait(f,'currentShield'))||(world.bgId==='601001'&&f.p.group==='bottom')) ? .82 : 1));
+      f.hunger = Math.max(0, f.hunger - hungerDrain * dt * (window.Ecosystem?.cost(f)??1) * (window.LivingWorld?.active() && ((world.bgId==='601120'&&hasTrait(f,'currentShield'))||(world.bgId==='601001'&&f.p.group==='bottom')) ? .82 : 1));
       if (f.hunger <= 0) {
         f.hp -= 5.2 * dt;
       } else if (!f.postSpawn && f.hunger > 72 && f.hp < f.maxHp) {
@@ -549,11 +550,11 @@
       // Environmental Stress (O2, NH3, Temp)
       if (!f.onDryRock && env.o2 < 30) {
         const o2Stress = (30 - env.o2) * 0.28;
-        f.hp -= o2Stress * dt;
+        f.hp -= o2Stress * dt / (window.Ecosystem?.tolerance(f,'oxygenGene')??1);
       }
       if (world.nh3 > 50) {
         const resist = (hasTrait(f, 'envHardy') ? 0.08 : 1.0) / f.genes.immuneGene;
-        f.hp -= (world.nh3 - 50) * 0.14 * resist * dt;
+        f.hp -= (world.nh3 - 50) * 0.14 * resist * dt / (window.Ecosystem?.tolerance(f,'pollutionGene')??1);
       }
       if (hasTrait(f, 'coldLover') && env.temp >= 27) {
         f.hp -= (env.temp - 26) * 1.55 * dt;
@@ -900,8 +901,10 @@
       everydayChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       speciesChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       window.LivingWorld?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
+      window.Ecosystem?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       const choice=choices.reduce((a,b)=>b.score>a.score?b:a);
       let mode=choice.mode, target=choice.target;
+      window.Ecosystem?.activity(f,mode,target);
       let spd=f.p.spd*f.speedMul*(f.buffTimer>0?1.35:1)*(bloodMoon?1.35:1);
       if(hasTrait(f,'coldLover')) spd*=env.temp<=20?1.38:env.temp>=27?.72:1;
       else spd*=metabolism(f, env.temp);
@@ -937,6 +940,7 @@
         if(dTo(target)<(size+fishSize(target))*.32+18 && f.biteCd<=0){
           f.biteCd=1.1;playEat(f);soundEffect('heal',target.x,target.y);
           if(speciesEnabled())speciesState(f).client=target.uid;
+          window.Ecosystem?.heal(f,target);
           const curedIch=target.ichTimer>0;window.dexEvent?.(f,'heal');if(curedIch)window.dexEvent?.(f,'cure');
           if(curedIch)target.ichTimer=0;
           if(target.venomTimer>0)target.venomTimer*=.4;
@@ -1074,7 +1078,7 @@
             target.vx += rx * 160; target.vy += ry * 110;
             f.vx -= rx * 120; f.vy -= ry * 85;
           } else if (dmg > 0) {
-            window.LivingWorld?.hurt(target,f,dmg);target.hp-=dmg;window.dexEvent?.(f,nip?'nip':'strike');rememberSpeciesPlace(target,'danger',target.x,target.y,1.5);rememberSpeciesPlace(f,'food',target.x,target.y,.8);target.hitFlash=.28;target.panicTimer=1.5;
+            window.LivingWorld?.hurt(target,f,dmg);window.Ecosystem?.hurt(target,f);target.hp-=dmg;window.dexEvent?.(f,nip?'nip':'strike');rememberSpeciesPlace(target,'danger',target.x,target.y,1.5);rememberSpeciesPlace(f,'food',target.x,target.y,.8);target.hitFlash=.28;target.panicTimer=1.5;
             if(bloodMoon && dmg>0){ const ls=dmg*0.40; f.hp=Math.min(f.maxHp,f.hp+ls); if(ls>=3) addPopup(f.x,f.y-26,`🩸+${Math.round(ls)}`,'#fb7185'); }
             target.memory.alarm={uid:f.uid,until:world.timeSec+3.2};
             if (!nip && !target.memory.grudge && target.p.group !== 'prey' && target.p.group !== 'support') {

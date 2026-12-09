@@ -58,12 +58,13 @@ function resetSpeciesMind(f){delete f.speciesMind;}
 function rememberSpeciesPlace(f,kind,x=f.x,y=f.y,amount=1){
   if(!speciesEnabled()||f.isBoss||!Number.isFinite(x)||!Number.isFinite(y))return;
   const p=speciesProfile(f);if(!p.memory)return;
+  window.Ecosystem?.remember(f,kind,x,y,amount);
   const a=speciesState(f),now=world.timeSec;
   const old=a.places.find(q=>q.kind===kind&&dist(x,y,q.x,q.y)<135);
   if(old){old.weight=clamp(old.weight+amount,0,5);old.until=now+75;old.last=now;}
   else {a.places.push({kind,x,y,weight:clamp(amount,0,5),until:now+75,last:now});if(a.places.length>p.memory){a.places.sort((a,b)=>b.last-a.last);a.places.length=p.memory;}}
 }
-function speciesRisk(f,x,y){const a=f.speciesMind;if(!a||!speciesEnabled())return 0;return a.places.reduce((n,q)=>n+(q.kind==='danger'&&q.until>world.timeSec?Math.max(0,1-dist(x,y,q.x,q.y)/220)*q.weight:0),0);}
+function speciesRisk(f,x,y){const a=f.speciesMind;if(!a||!speciesEnabled())return 0;return a.places.reduce((n,q)=>n+(q.kind==='danger'&&q.until>world.timeSec?Math.max(0,1-dist(x,y,q.x,q.y)/220)*q.weight:0),0)+(window.Ecosystem?.risk(f,x,y)||0);}
 function speciesEggCare(f){return speciesEnabled()?!!speciesProfile(f).parent:['prey','fighter'].includes(f.p.group)&&!isCrawler(f);}
 function speciesNursery(f){return speciesEnabled()?!!speciesProfile(f).parent:['prey','fighter'].includes(f.p.group)&&!isCrawler(f);}
 function speciesCaves(){

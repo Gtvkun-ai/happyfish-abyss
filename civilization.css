@@ -1,0 +1,30 @@
+#civilizationPanel{width:min(880px,95vw);max-height:88dvh;overflow:auto;color:#0f2d47;font-size:13px}
+#civilizationBody{display:grid;gap:10px;padding:4px 2px 12px;color:#0f2d47}
+#civilizationBody p{margin:3px 0;line-height:1.45;color:#274c6b}
+#civilizationBody h3{margin:6px 0 2px;font-size:14.5px;color:#0c314e}
+.civ-head,.civ-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.civ-head{padding:9px 12px;border-radius:11px;background:linear-gradient(180deg,#fffef5,#fef3c7);border:1.5px solid #f59e0b;color:#78350f}
+.civ-head b{color:#92400e}
+.civ-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.civ-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:9px}
+.civ-card{display:grid;gap:6px;border:1.5px solid #bfe0f5;border-radius:12px;padding:10px 12px;background:#ffffff;box-shadow:0 3px 10px rgba(16,52,82,.08);color:#0f2d47;text-align:left;min-width:0;overflow-wrap:anywhere}
+.civ-card b{color:#0c314e}
+.civ-card small{display:block;color:#476a88;line-height:1.4;font-size:11.5px}
+.civ-card-top{display:flex;align-items:center;gap:10px}
+.civ-card-top img{width:44px;height:38px;object-fit:contain;flex-shrink:0;filter:drop-shadow(0 2px 3px rgba(16,52,82,.18))}
+.civ-card-top>div{flex:1;min-width:0;display:grid;gap:2px}
+.civ-card select,#civilizationBody select{max-width:100%;color:#0f2d47;background:#ffffff;border:1.5px solid #6db4cd;border-radius:8px;padding:5px 8px;font-size:12px;font-weight:600}
+.civ-line{cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
+.civ-line:hover{border-color:#0284c7;background:#f0f9ff}
+.civ-line.selected{outline:2px solid #0284c7;background:#e0f2fe;border-color:#0284c7}
+.civ-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1}
+.civ-pill.civ-positive{background:#dcfce7;color:#15803d;border-color:#86efac}
+.civ-pill.civ-hot{background:#ffedd5;color:#c2410c;border-color:#fdba74}
+.civ-pill.civ-warning{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
+.civ-warning{color:#b91c1c;font-weight:700}
+.civ-positive{color:#15803d;font-weight:800}
+.civ-card .hf-btn{justify-self:start}
+.civ-card .civ-row{padding:3px 0;border-bottom:1px dashed #cbd5e1}
+.civ-card .civ-row:last-child{border-bottom:none}
+.civ-range{width:100%;accent-color:#0284c7;cursor:pointer;margin:4px 0}
+@media(max-width:520px){.civ-grid{grid-template-columns:1fr}#civilizationPanel{max-height:90dvh}}

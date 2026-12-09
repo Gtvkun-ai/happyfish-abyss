@@ -451,10 +451,81 @@
     if(c.site)return c.maxRadius;
     return c.maxRadius === Infinity ? Infinity : c.maxRadius + (window.FishEconomy?.upgradeLevel?.('cave') || 0) * 6;
   }
-  function shelter(f, floorY, caveOnly=false) {
-    const spots = world.caves.filter(c=>fishRadius(f)<=caveCap(c) && (!window.LivingTerrain||LivingTerrain.available(c,f)) && !blocked(c.x,c.y,fishRadius(f))).map(c=>({x:c.x,y:c.y,r:c.r*.75,kind:'cave',owner:c.ownerUid}));
-    if (!caveOnly) for (const k of world.kelps) if(k.hp>25 && !blocked(k.x,k.y-kelpHeight(k)*.35,fishRadius(f))) spots.push({x:k.x,y:k.y-kelpHeight(k)*.35,r:35,kind:'kelp'});
-    return closest(spots,p=>dist(f.x,f.y,p.x,p.y)+(p.owner && p.owner!==f.uid?120:0)+world.fishes.reduce((risk,o)=>risk+(o!==f && hunter(o) && fishSize(o)>fishSize(f)*1.1 && dist(p.x,p.y,o.x,o.y)<100?100:0),0));
+  function kelpCap(k) {
+    if (!k || (k.hp ?? 0) <= 25) return 0;
+    return Math.max(2, Math.min(5, Math.round(1.5 + (k.hp / 100) * 2.1 + ((k.width || 100) / 115))));
+  }
+  function allocateKelpCover() {
+    for (const k of world.kelps) {
+      k._occupants = new Set();
+      k._cap = kelpCap(k);
+    }
+    for (const f of world.fishes) {
+      f._kelpGranted = false;
+      f.coverDenied = false;
+    }
+    for (const k of world.kelps) {
+      if (k._cap <= 0) continue;
+      const kh = kelpHeight(k);
+      const kw = (k.width || 100) * 0.42;
+      const inside = [];
+      for (const f of world.fishes) {
+        if (f.isBoss || f.onDryRock || f.hiddenInCave) continue;
+        if (fishRadius(f) > Math.max(30, kw * 1.15)) continue;
+        if (Math.abs(f.x - k.x) < kw && f.y > k.y - kh * 0.92 && f.y < k.y + 18) {
+          inside.push({ f, score: Math.hypot(f.x - k.x, f.y - (k.y - kh * 0.35)) + fishRadius(f) * 0.8 });
+        }
+      }
+      inside.sort((a, b) => a.score - b.score);
+      for (let i = 0; i < inside.length; i++) {
+        if (i < k._cap) {
+          k._occupants.add(inside[i].f.uid);
+          inside[i].f._kelpGranted = true;
+        } else {
+          inside[i].f.coverDenied = true;
+        }
+      }
+    }
+  }
+  function shelter(f, floorY, opts = false) {
+    const caveOnly = opts === true || !!opts?.caveOnly;
+    const preferCave = !!opts?.preferCave;
+    const preferKelp = !!opts?.preferKelp;
+    const fR = fishRadius(f);
+    const caveSpots = world.caves
+      .filter(c => fR <= caveCap(c) && (!window.LivingTerrain || LivingTerrain.available(c, f)) && !blocked(c.x, c.y, fR))
+      .map(c => ({ x: c.x, y: c.y, r: c.r * 0.75, kind: 'cave', owner: c.ownerUid }));
+    const kelpSpots = [];
+    if (!caveOnly) {
+      for (const k of world.kelps) {
+        const cap = k._cap ?? kelpCap(k);
+        const occ = k._occupants?.size || 0;
+        const alreadyIn = !!k._occupants?.has(f.uid);
+        if (cap <= 0 || (!alreadyIn && occ >= cap)) continue;
+        if (fR > Math.max(30, (k.width || 100) * 0.48)) continue;
+        const ky = k.y - kelpHeight(k) * 0.35;
+        if (!blocked(k.x, ky, fR)) {
+          kelpSpots.push({ x: k.x, y: ky, r: 35, kind: 'kelp', occ, cap });
+        }
+      }
+    }
+    const spots = [...caveSpots, ...kelpSpots];
+    if (!spots.length) return null;
+    const wastes = world.wastes || [];
+    return closest(spots, p => {
+      let cost = dist(f.x, f.y, p.x, p.y);
+      if (p.kind === 'cave' && p.owner && p.owner !== f.uid) cost += 120;
+      if (preferCave && p.kind === 'kelp') cost += 460;
+      if (preferKelp && p.kind === 'kelp') cost -= 65;
+      if (p.kind === 'kelp') {
+        cost += (p.occ / Math.max(1, p.cap)) * 70;
+        let rotNear = 0;
+        for (const w of wastes) if (w.rotting && Math.abs(w.x - p.x) < 110) rotNear++;
+        if (rotNear >= 2) cost += 180;
+      }
+      cost += world.fishes.reduce((risk, o) => risk + (o !== f && hunter(o) && fishSize(o) > fishSize(f) * 1.1 && dist(p.x, p.y, o.x, o.y) < 110 ? 120 : 0), 0);
+      return cost;
+    });
   }
   function growFish(f, amount) {
     const prev=f.maxHp; f.growth=Math.min(f.maxGrowth,f.growth+amount);
@@ -488,6 +559,7 @@
     updateEveryday(dt);
     updateSpeciesAI();
     window.LivingTerrain?.allocate();
+    allocateKelpCover();
     const tickFish = [...world.fishes];
     const snapshot = tickFish.map(f=>({uid:f.uid,id:f.id,x:f.x,y:f.y,vx:f.vx,vy:f.vy,size:fishSize(f),onDryRock:f.onDryRock}));
     for (const f of tickFish) {
@@ -665,9 +737,9 @@
         }
       }
 
-      // Habitat and sensory model. Grazed kelp loses effective cover immediately.
-      f.hiddenInKelp = world.kelps.some(k=>k.hp>25 && Math.abs(f.x-k.x)<(k.width||100)*.40 && f.y>k.y-kelpHeight(k)*.9 && f.y<k.y+18)
-        && (hasTrait(f,'plantStealth') || f.p.group==='prey' || oldIntent==='rest' || oldIntent==='ambush');
+      // Habitat and sensory model. Grazed or overcrowded kelp loses effective cover immediately.
+      f.hiddenInKelp = !!f._kelpGranted
+        && (hasTrait(f,'plantStealth') || f.p.group==='prey' || f.p.group==='support' || oldIntent==='rest' || oldIntent==='ambush' || oldIntent==='shelter' || oldIntent==='hide');
       f.hiddenInCave = window.LivingTerrain?LivingTerrain.hidden(f):world.caves.some(c=>dist(f.x,f.y,c.x,c.y)<c.r*(oldIntent==='shelter'?.92:.82) && fishRadius(f)<=caveCap(c)) && ['hide','rest','wander','ambush','cool','shelter'].includes(oldIntent);
       f.inBaitBall = false;
       let sight = hasTrait(f,'blindSonar') ? (isNight?340:115) : 265;
@@ -759,9 +831,12 @@
         || (evAct === 'deep_freeze' && !hasTrait(f, 'coldLover'))
         || needsBossCover);
       if (stormDanger && (!hungry || markedByJudge || shelterOrdered) && !isCrawler(f) && !f.isBoss) {
-        const safeSpot = getRefuge() || (evAct === 'whirlpool' && world.eventState.whirlpool
-          ? nearestFree(f.x + Math.sign(f.x - world.eventState.whirlpool.x || 1) * 320, floorY - 60, fishRadius(f))
-          : null);
+        const hardDisaster = bossThreat || markedByJudge || shelterOrdered
+          || evAct === 'lightning_storm' || evAct === 'whirlpool' || evAct === 'volcano_eruption' || evAct === 'deep_freeze';
+        const safeSpot = shelter(f, floorY, { preferCave: hardDisaster, preferKelp: !hardDisaster && (hasTrait(f, 'plantStealth') || f.p.group === 'prey') })
+          || (evAct === 'whirlpool' && world.eventState.whirlpool
+            ? nearestFree(f.x + Math.sign(f.x - world.eventState.whirlpool.x || 1) * 320, floorY - 60, fishRadius(f))
+            : null);
         if (safeSpot) {
           let shelScore = markedByJudge ? 195 : (isEconomicRole || hpRatio < 0.65) ? 148 : (evAct === 'deep_freeze' || evAct === 'lightning_storm' ? 92 : 68);
           if (f.hiddenInCave && (bossThreat || needsBossCover)) shelScore = Math.max(shelScore, 162);

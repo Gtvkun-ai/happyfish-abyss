@@ -722,16 +722,20 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
   const caveLv = window.FishEconomy?.upgradeLevel?.('cave') || 0;
   if (f.hiddenInCave) {if(window.LivingTerrain){if(!opts.bypassCave)mult*=Math.max(opts.caveMult??0,LivingTerrain.cover(f))*(1-caveLv*.07);}else mult *= (opts.caveMult ?? 0.16) * (isRaidEvent() && !opts.allowWipe ? 0.45 : 1) * (1 - caveLv * 0.12);}
   if (f.intent === 'shell') mult *= 0.32;
-  const reefCover = (isRaidEvent() || isMajorDangerEvent()) && !opts.allowWipe ? (window.Reef?.shelter?.(f) || 0) : 0;
+  const reefCover = (isRaidEvent() || isMajorDangerEvent()) && !opts.allowWipe && (f.hiddenInKelp || f.hiddenInCave) ? (window.Reef?.shelter?.(f) || 0) : 0;
   if (reefCover > 0) mult *= (1 - reefCover);
-  // Base-building justice: well-built tanks (caves + reefs) protect fish; barren/exposed tanks get punished hard by weather & Bosses!
+  // Base-building justice: well-built tanks (caves + reefs) protect fish; barren/exposed or overcrowded-cover fish get punished hard!
   if ((isRaidEvent() || isMajorDangerEvent()) && !opts.allowWipe) {
     const intactCaves = (world.terrainSites || []).filter(s => s.hp > 0 && (window.LivingTerrain?.defs?.[s.type]?.capacity || 0) > 0).length;
     const healthyReefs = (world.kelps || []).filter(k => (k.hp ?? 0) > 35).length;
     const exposed = !f.hiddenInCave && reefCover < 0.05 && f.intent !== 'shell';
     if (exposed) {
       const barrenPenalty = (intactCaves === 0 ? 0.15 : 0) + (healthyReefs < 2 ? 0.10 : 0);
-      mult *= (1.35 + barrenPenalty); // +35% to +60% extra damage when exposed with poor base!
+      const latePenalty = f.coverDenied ? 0.20 : 0;
+      mult *= (1.35 + barrenPenalty + latePenalty); // +35% to +80% extra damage when exposed or locked out of full cover!
+      if (f.coverDenied && !opts.silentFlash && Math.random() < 0.22) {
+        addPopup(f.x, f.y - 26, '⚠️ Kín chỗ trốn!', '#fca5a5');
+      }
     } else if (intactCaves >= 2 && healthyReefs >= 3) {
       mult *= 0.85; // Reward well-built base: extra -15% damage while taking cover!
     }

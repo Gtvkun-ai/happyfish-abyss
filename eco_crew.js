@@ -36,7 +36,7 @@
       price: 1950,
       maxHp: 165,
       atk: 8,
-      role: 'Thấy cá ăn thịt dưới 50% độ đói là bơi tới trước mặt rải thịt (tốn 12 xu/lần rải · hết xu tự nghỉ, hồi sinh sau 2 ngày)'
+      role: 'Thấy cá ăn thịt dưới 70% độ đói là bơi tới trước mặt rải thịt (tốn 12 xu/lần rải · hết xu tự nghỉ, hồi sinh sau 2 ngày)'
     },
     maid_pellet: {
       id: 'maid_pellet',
@@ -45,7 +45,7 @@
       price: 1650,
       maxHp: 165,
       atk: 8,
-      role: 'Thấy cá ăn cám dưới 50% độ đói là bơi tới trước mặt rải cám (tốn 5 xu/lần rải · hết xu tự nghỉ, hồi sinh sau 2 ngày)'
+      role: 'Thấy cá ăn cám dưới 70% độ đói là bơi tới trước mặt rải cám (tốn 5 xu/lần rải · hết xu tự nghỉ, hồi sinh sau 2 ngày)'
     },
     reindeer: {
       id: 'reindeer',
@@ -890,7 +890,7 @@
         let target = null, bestScore = Infinity;
         for (const f of world.fishes) {
           if (!f || f.isBoss || f.isArenaNpc || f.isKeeper || f.onDryRock || f.hiddenInCave || f.hp <= 0) continue;
-          if ((f.hunger ?? 100) >= 50) continue;
+          if ((f.hunger ?? 100) >= 70) continue;
           if ((world.timeSec - (f._maidFedAt || -999)) < 5.5) continue;
           const isCarn = f.p?.group === 'predator' || f.p?.diet === 'carnivore';
           if (pet.id === 'maid_meat') {

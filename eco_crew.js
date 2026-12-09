@@ -136,11 +136,12 @@
         ? clamp(WATER_TOP + 220, WATER_TOP + 120, floorY - 220)
         : clamp(world.h * (id.startsWith('maid_') || id === 'reindeer' ? 0.48 : 0.55), WATER_TOP + 140, floorY - 120));
     const actor = {
-      id, x: cx + (Math.random() - 0.5) * 260, y, dir: Math.random() < 0.5 ? 1 : -1,
+      id, x: cx + (Math.random() - 0.5) * 260, y, vx: 0, vy: 0, dir: Math.random() < 0.5 ? 1 : -1,
       frameT: 0, cd: 0.4, atkCd: 0.8, grazeCd: 0, phase: Math.random() * 6.28,
       hp: def.maxHp, maxHp: def.maxHp, hunger: 85, stamina: 95, resting: false,
       order: 'auto', sheltered: false,
-      hitFlash: 0, guardDmg: 0, workCount: 0
+      hitFlash: 0, guardDmg: 0, workCount: 0,
+      patrolGoal: null, foodTarget: null, gemTarget: null, cleanTarget: null, maidTargetUid: null
     };
     petActors.set(id, actor);
     return actor;
@@ -331,6 +332,37 @@
       if (typeof best.growth === 'number') best.growth = Math.min(1, best.growth + growGain);
       fxPuffs.push({ x: best.x, y: (best.y || world.h - SAND_H) - 24, col: '#6ee7b7', r: 4.5, life: 0.7, max: 0.7 });
     }
+  }
+
+  function steerPet(pet, tx, ty, maxSpd, dt, accel = 5.2) {
+    const floorY = world.h - SAND_H - 18;
+    const dx = tx - pet.x, dy = ty - pet.y;
+    const d = Math.hypot(dx, dy);
+    let tvx = 0, tvy = 0;
+    if (d > 1) {
+      const slow = d < 32 ? (d / 32) : 1;
+      tvx = (dx / d) * maxSpd * slow;
+      tvy = (dy / d) * maxSpd * slow;
+    }
+    const k = Math.min(1, accel * dt);
+    pet.vx = (pet.vx || 0) + (tvx - (pet.vx || 0)) * k;
+    pet.vy = (pet.vy || 0) + (tvy - (pet.vy || 0)) * k;
+    pet.x = clamp(pet.x + pet.vx * dt, 45, world.w - 45);
+    pet.y = clamp(pet.y + pet.vy * dt, WATER_TOP + 52, floorY - 12);
+    if (Math.abs(pet.vx) > 14) pet.dir = pet.vx >= 0 ? 1 : -1;
+    return d;
+  }
+
+  function patrolPet(pet, spd, yMin, yMax, dt, stepMin = 240, stepMax = 520) {
+    const padX = 130;
+    const g = pet.patrolGoal;
+    if (!g || Math.hypot(g.x - pet.x, g.y - pet.y) < 55 || world.timeSec >= g.until || g.y < yMin - 20 || g.y > yMax + 20) {
+      const dir = pet.x < padX + 80 ? 1 : (pet.x > world.w - padX - 80 ? -1 : (Math.random() < 0.78 ? (pet.dir || 1) : -(pet.dir || 1)));
+      const gx = clamp(pet.x + dir * (stepMin + Math.random() * (stepMax - stepMin)), padX, world.w - padX);
+      const gy = clamp(yMin + Math.random() * Math.max(20, yMax - yMin), yMin, yMax);
+      pet.patrolGoal = { x: gx, y: gy, until: world.timeSec + 4.5 + Math.random() * 4.5 };
+    }
+    steerPet(pet, pet.patrolGoal.x, pet.patrolGoal.y, spd, dt, 3.0);
   }
 
   function tick(dt) {
@@ -643,13 +675,8 @@
           }
         }
         if (sx !== null) {
-          const dx = sx - pet.x, dy = sy - pet.y, len = Math.max(1, Math.hypot(dx, dy));
-          if (len > 28) {
-            pet.dir = dx >= 0 ? 1 : -1;
-            const spd = pet.id === 'starfish' ? 115 : 225;
-            pet.x = clamp(pet.x + (dx / len) * spd * dt, 50, world.w - 50);
-            pet.y = pet.id === 'starfish' ? floorY - 12 : clamp(pet.y + (dy / len) * spd * dt, WATER_TOP + 60, floorY - 14);
-          } else {
+          const d = steerPet(pet, sx, pet.id === 'starfish' ? floorY - 12 : sy, pet.id === 'starfish' ? 115 : 225, dt, 5.5);
+          if (d <= 32) {
             pet.sheltered = true;
             pet.stamina = Math.min(100, pet.stamina + 9 * dt);
           }
@@ -661,23 +688,23 @@
       const isMaid = pet.id === 'maid_meat' || pet.id === 'maid_pellet';
       const wantsFood = isMaid ? (pet.hunger < 48 || pet.order === 'come') : (pet.hunger < 76 || pet.order === 'come');
       if (wantsFood && Array.isArray(world.pellets) && world.pellets.length) {
-        let bestP = null, bestPD = Infinity;
-        for (const p of world.pellets) {
-          if (isMaid && (p.age || 0) < 12) continue;
-          const d = Math.hypot(p.x - pet.x, p.y - pet.y);
-          if (d < bestPD) { bestPD = d; bestP = p; }
+        let bestP = pet.foodTarget && world.pellets.includes(pet.foodTarget) && (!isMaid || (pet.foodTarget.age || 0) >= 12) ? pet.foodTarget : null;
+        if (!bestP) {
+          let bestPD = Infinity;
+          for (const p of world.pellets) {
+            if (isMaid && (p.age || 0) < 12) continue;
+            const d = Math.hypot(p.x - pet.x, p.y - pet.y);
+            if (d < bestPD) { bestPD = d; bestP = p; }
+          }
         }
+        pet.foodTarget = bestP;
         if (bestP) {
-          const dx = bestP.x - pet.x, dy = bestP.y - pet.y, len = Math.max(1, Math.hypot(dx, dy));
-          pet.dir = dx >= 0 ? 1 : -1;
           const fSpd = pet.id === 'starfish' ? 125 : 220;
-          pet.x = clamp(pet.x + (dx / len) * fSpd * dt, 45, world.w - 45);
-          pet.y = pet.id === 'starfish'
-            ? clamp(pet.y + (dy / len) * 90 * dt, WATER_TOP + 80, floorY - 12) // starfish can float/climb briefly to grab food if hungry!
-            : clamp(pet.y + (dy / len) * fSpd * dt, WATER_TOP + 55, floorY - 14);
-          if (len < 46) {
+          const d = steerPet(pet, bestP.x, bestP.y, fSpd, dt, 6.0);
+          if (d < 46) {
             const idx = world.pellets.indexOf(bestP);
             if (idx >= 0) world.pellets.splice(idx, 1);
+            pet.foodTarget = null;
             pet.hunger = Math.min(100, pet.hunger + (bestP.kind === 'meat' ? 42 : 34));
             pet.stamina = Math.min(100, pet.stamina + 28);
             pet.resting = false;
@@ -687,25 +714,20 @@
           }
           continue;
         }
+      } else {
+        pet.foodTarget = null;
       }
 
       // Priority 3: OBEY "GỌI LẠI ĂN" (come to camera center if no pellets yet)
       if (pet.order === 'come') {
         const tx = clamp(world.cam.x || world.w * 0.5, 100, world.w - 100);
         const ty = pet.id === 'starfish' ? floorY - 12 : clamp(world.cam.y || world.h * 0.55, WATER_TOP + 90, floorY - 60);
-        const dx = tx - pet.x, dy = ty - pet.y, len = Math.hypot(dx, dy);
-        if (len > 45) {
-          pet.dir = dx >= 0 ? 1 : -1;
-          const spd = pet.id === 'starfish' ? 120 : 210;
-          pet.x = clamp(pet.x + (dx / len) * spd * dt, 50, world.w - 50);
-          pet.y = pet.id === 'starfish' ? floorY - 12 : clamp(pet.y + (dy / len) * spd * dt, WATER_TOP + 60, floorY - 16);
-        } else {
-          pet.order = 'auto';
-        }
+        const d = steerPet(pet, tx, ty, pet.id === 'starfish' ? 120 : 210, dt, 5.2);
+        if (d <= 45) pet.order = 'auto';
         continue;
       }
 
-      // Priority 4: SELF-SUFFICIENT FORAGING ON LIVING REEFS / GRASS / WASTE when hungry (< 50) & no pellets dropped!
+      // Priority 4: SELF-SUFFICIENT FORAGING ON LIVING REEFS / GRASS / WASTE when hungry (< 52) & no pellets dropped!
       if (pet.hunger < 52 && pet.grazeCd <= 0) {
         // First check bottom waste for Starfish
         if (pet.id === 'starfish' && world.wastes.length) {
@@ -714,10 +736,8 @@
             const d = Math.hypot(w.x - pet.x, w.y - pet.y);
             if (d < bestWD) { bestWD = d; bestW = w; }
           }
-          pet.dir = bestW.x >= pet.x ? 1 : -1;
-          pet.x = clamp(pet.x + pet.dir * 105 * dt, 60, world.w - 60);
-          pet.y = floorY - 12;
-          if (Math.abs(bestW.x - pet.x) < 52) {
+          const d = steerPet(pet, bestW.x, floorY - 12, 105, dt, 4.8);
+          if (d < 52) {
             const idx = world.wastes.indexOf(bestW);
             if (idx >= 0) world.wastes.splice(idx, 1);
             world.nh3 = Math.max(0, world.nh3 - 0.9);
@@ -738,12 +758,8 @@
         }
         if (bestK) {
           const ty = pet.id === 'starfish' ? floorY - 12 : floorY - 56;
-          const dx = bestK.x - pet.x, dy = ty - pet.y, len = Math.max(1, Math.hypot(dx, dy));
-          pet.dir = dx >= 0 ? 1 : -1;
-          const spd = pet.id === 'starfish' ? 105 : 185;
-          pet.x = clamp(pet.x + (dx / len) * spd * dt, 55, world.w - 55);
-          pet.y = pet.id === 'starfish' ? floorY - 12 : clamp(pet.y + (dy / len) * spd * dt, WATER_TOP + 70, floorY - 14);
-          if (len < 52) {
+          const d = steerPet(pet, bestK.x, ty, pet.id === 'starfish' ? 105 : 185, dt, 4.8);
+          if (d < 52) {
             bestK.hp = Math.max(15, bestK.hp - 2.5);
             pet.hunger = Math.min(100, pet.hunger + 26);
             pet.stamina = Math.min(100, pet.stamina + 22);
@@ -760,11 +776,8 @@
         const anchorEgg = pet.id === 'seahorse' && Array.isArray(world.eggs) && world.eggs.length ? world.eggs[0] : null;
         const tx = anchorEgg && Math.hypot(activeBoss.x - anchorEgg.x, activeBoss.y - anchorEgg.y) > 260 ? anchorEgg.x : activeBoss.x;
         const ty = pet.id === 'starfish' ? floorY - 12 : (anchorEgg && tx === anchorEgg.x ? anchorEgg.y - 24 : activeBoss.y);
-        const dx = tx - pet.x, dy = ty - pet.y, len = Math.max(1, Math.hypot(dx, dy));
-        pet.dir = dx >= 0 ? 1 : -1;
         const gSpd = pet.id === 'dolphin' ? 190 : (pet.id === 'seahorse' ? 165 : 68);
-        pet.x = clamp(pet.x + (dx / len) * gSpd * dt, 60, world.w - 60);
-        pet.y = pet.id === 'starfish' ? floorY - 12 : clamp(pet.y + (dy / len) * gSpd * dt, WATER_TOP + 60, floorY - 20);
+        steerPet(pet, tx, ty, gSpd, dt, 5.2);
         pet.stamina = Math.max(0, pet.stamina - 2.2 * dt);
         const distBoss = Math.hypot(activeBoss.x - pet.x, activeBoss.y - pet.y);
         if (distBoss < 135 && pet.atkCd <= 0) {
@@ -783,34 +796,34 @@
       }
 
       if (pet.resting) {
-        // Resting & slowly recovering stamina (faster when not starving)
+        // Resting & slowly recovering stamina smoothly (faster when not starving)
         pet.stamina = Math.min(100, pet.stamina + (pet.hunger >= 25 ? 7.5 : 3.0) * dt);
-        pet.x += pet.dir * 16 * dt;
-        if (pet.x < 90) { pet.x = 90; pet.dir = 1; }
-        else if (pet.x > world.w - 90) { pet.x = world.w - 90; pet.dir = -1; }
-        if (pet.id === 'starfish') pet.y = floorY - 12;
+        const rx = clamp(pet.x + pet.dir * 40, 90, world.w - 90);
+        steerPet(pet, rx, pet.id === 'starfish' ? floorY - 12 : pet.y, 18, dt, 2.5);
         continue;
       }
 
       if (pet.id === 'starfish') {
-        pet.y = floorY - 12;
-        // Starfish scavenges nearby bottom corpses within 650px (still needs Crabs/Catfish across the wide tank!)
-        let targetCorpse = null, bestCD = 650;
-        for (const c of (world.corpses || [])) {
-          if (c.mass <= 0) continue;
-          const d = Math.abs(c.x - pet.x);
-          if (d < bestCD) { bestCD = d; targetCorpse = c; }
+        // Lock bottom cleanup target smoothly across the seabed (glide gently back to floor instead of teleporting!)
+        const corpses = world.corpses || [];
+        let targetCorpse = pet.cleanTarget?.kind === 'corpse' && corpses.includes(pet.cleanTarget.ref) && pet.cleanTarget.ref.mass > 0 ? pet.cleanTarget.ref : null;
+        if (!targetCorpse) {
+          let bestCD = 1400;
+          for (const c of corpses) {
+            if (c.mass <= 0) continue;
+            const d = Math.abs(c.x - pet.x);
+            if (d < bestCD) { bestCD = d; targetCorpse = c; }
+          }
+          if (targetCorpse) pet.cleanTarget = { kind: 'corpse', ref: targetCorpse };
         }
         if (targetCorpse) {
-          const dx = targetCorpse.x - pet.x;
-          pet.dir = dx >= 0 ? 1 : -1;
-          if (Math.abs(dx) > 26) {
-            pet.x = clamp(pet.x + Math.sign(dx) * 76 * dt, 50, world.w - 50);
-          } else {
+          const d = steerPet(pet, targetCorpse.x, floorY - 12, 82, dt, 4.5);
+          if (d <= 30) {
             targetCorpse.mass = Math.max(0, targetCorpse.mass - 12 * dt);
             world.nh3 = Math.max(0, world.nh3 - 0.55 * dt);
             pet.hunger = Math.min(100, pet.hunger + 10 * dt);
             if (targetCorpse.mass <= 0) {
+              pet.cleanTarget = null;
               pet.workCount++;
               fertilizeNearestReef(targetCorpse.x, 6, 0.035);
               fxPuffs.push({ x: targetCorpse.x, y: floorY - 12, col: '#f472b6', r: 6, life: 0.7, max: 0.7 });
@@ -819,61 +832,58 @@
           }
           continue;
         }
-        let target = null, bestD = 650;
-        for (const w of world.wastes) {
-          const d = Math.abs(w.x - pet.x);
-          if (d < bestD) { bestD = d; target = w; }
+        let targetW = pet.cleanTarget?.kind === 'waste' && world.wastes.includes(pet.cleanTarget.ref) ? pet.cleanTarget.ref : null;
+        if (!targetW) {
+          let bestD = 1400;
+          for (const w of world.wastes) {
+            const d = Math.abs(w.x - pet.x);
+            if (d < bestD) { bestD = d; targetW = w; }
+          }
+          pet.cleanTarget = targetW ? { kind: 'waste', ref: targetW } : null;
         }
-        if (target) {
-          pet.dir = target.x >= pet.x ? 1 : -1;
-          pet.x = clamp(pet.x + pet.dir * 52 * dt, 70, world.w - 70);
-          pet.stamina = Math.max(0, pet.stamina - 1.8 * dt);
-          if (Math.hypot(target.x - pet.x, target.y - pet.y) < 52) {
-            const idx = world.wastes.indexOf(target);
+        if (targetW) {
+          const d = steerPet(pet, targetW.x, floorY - 12, 62, dt, 4.5);
+          pet.stamina = Math.max(0, pet.stamina - 1.5 * dt);
+          if (d < 44) {
+            const idx = world.wastes.indexOf(targetW);
             if (idx >= 0) world.wastes.splice(idx, 1);
+            pet.cleanTarget = null;
             world.nh3 = Math.max(0, world.nh3 - 0.9);
-            pet.hunger = Math.min(100, pet.hunger + 14); // eating waste feeds starfish too!
+            pet.hunger = Math.min(100, pet.hunger + 14);
             pet.workCount++;
             fertilizeNearestReef(pet.x, 4, 0.025);
           }
         } else {
           pet.stamina = Math.min(100, pet.stamina + 2.5 * dt);
-          pet.x += pet.dir * 26 * dt;
-          if (pet.x < 85) { pet.x = 85; pet.dir = 1; }
-          else if (pet.x > world.w - 85) { pet.x = world.w - 85; pet.dir = -1; }
+          patrolPet(pet, 32, floorY - 16, floorY - 12, dt, 180, 380);
         }
       } else if (pet.id === 'seahorse') {
-        let target = null, bestD = Infinity;
-        if (Array.isArray(world.treasures)) {
-          for (const tr of world.treasures) {
+        const trList = Array.isArray(world.treasures) ? world.treasures : [];
+        let target = pet.gemTarget && trList.includes(pet.gemTarget) ? pet.gemTarget : null;
+        if (!target) {
+          let bestD = Infinity;
+          for (const tr of trList) {
             if (tr.age < 0.7) continue;
             const d = Math.hypot(tr.x - pet.x, tr.y - pet.y);
             if (d < bestD) { bestD = d; target = tr; }
           }
+          pet.gemTarget = target;
         }
         if (target) {
-          const dx = target.x - pet.x, dy = target.y - pet.y, len = Math.max(1, Math.hypot(dx, dy));
-          pet.dir = dx >= 0 ? 1 : -1;
-          pet.x = clamp(pet.x + (dx / len) * 185 * dt, 50, world.w - 50);
-          pet.y = clamp(pet.y + (dy / len) * 185 * dt, WATER_TOP + 60, floorY - 20);
+          const len = steerPet(pet, target.x, target.y, 188, dt, 5.5);
           pet.stamina = Math.max(0, pet.stamina - 2.6 * dt);
           pet.hunger = Math.max(0, pet.hunger - 0.55 * dt);
           if (len < 42) {
             const idx = world.treasures.indexOf(target);
             if (idx >= 0) { window.collectTreasure?.(idx, 'Cá Ngựa Lam'); pet.workCount++; }
+            pet.gemTarget = null;
           }
         } else {
           pet.stamina = Math.min(100, pet.stamina + 3.2 * dt);
-          pet.x += pet.dir * 58 * dt;
-          if (pet.x < 120) { pet.x = 120; pet.dir = 1; }
-          else if (pet.x > world.w - 120) { pet.x = world.w - 120; pet.dir = -1; }
-          pet.y = clamp(world.h * 0.55 + Math.sin(world.timeSec * 1.4 + pet.phase) * 90, WATER_TOP + 100, floorY - 90);
+          patrolPet(pet, 68, WATER_TOP + 120, floorY - 100, dt);
         }
       } else if (pet.id === 'dolphin') {
-        pet.x += pet.dir * 135 * dt;
-        if (pet.x < 150) { pet.x = 150; pet.dir = 1; }
-        else if (pet.x > world.w - 150) { pet.x = world.w - 150; pet.dir = -1; }
-        pet.y = clamp(WATER_TOP + 230 + Math.sin(world.timeSec * 1.6 + pet.phase) * 95, WATER_TOP + 110, floorY - 210);
+        patrolPet(pet, 138, WATER_TOP + 120, Math.max(WATER_TOP + 220, floorY - 220), dt, 320, 620);
         world.o2 = Math.min(100, world.o2 + 0.35 * dt);
         pet.stamina = Math.max(0, pet.stamina - 1.9 * dt);
         pet.hunger = Math.max(0, pet.hunger - 0.45 * dt);
@@ -886,36 +896,41 @@
       } else if (pet.id === 'maid_meat' || pet.id === 'maid_pellet') {
         if ((pet.pauseUntil || 0) > world.timeSec) {
           pet.stamina = Math.min(100, pet.stamina + 3.0 * dt);
-          pet.y = clamp(pet.y + Math.sin(world.timeSec * 2.2 + pet.phase) * 8 * dt, WATER_TOP + 58, floorY - 28);
+          const drag = Math.exp(-3.5 * dt);
+          pet.vx = (pet.vx || 0) * drag;
+          pet.vy = (pet.vy || 0) * drag;
+          pet.x = clamp(pet.x + pet.vx * dt, 48, world.w - 48);
+          pet.y = clamp(pet.y + pet.vy * dt + Math.sin(world.timeSec * 2.2 + pet.phase) * 6 * dt, WATER_TOP + 58, floorY - 28);
           continue;
         }
         const foodType = pet.id === 'maid_meat' ? 'meat' : 'pellet';
         const isMeat = foodType === 'meat';
         const cost = isMeat ? (window.FishEconomy?.COST?.meat || 12) : (window.FishEconomy?.COST?.feed || 5);
         const allowFighterMeat = pet.id === 'maid_meat' && !hasPet('maid_pellet');
-        let target = null, bestScore = Infinity;
-        for (const f of world.fishes) {
-          if (!f || f.isBoss || f.isArenaNpc || f.isKeeper || f.onDryRock || f.hiddenInCave || f.hp <= 0) continue;
-          if ((f.hunger ?? 100) >= 70) continue;
-          if ((world.timeSec - (f._maidFedAt || -999)) < 8.0) continue;
+        const maidEligible = f => {
+          if (!f || f.isBoss || f.isArenaNpc || f.isKeeper || f.onDryRock || f.hiddenInCave || f.hp <= 0) return false;
+          if ((f.hunger ?? 100) >= 70) return false;
+          if ((world.timeSec - (f._maidFedAt || -999)) < 8.0) return false;
           const isCarn = f.p?.group === 'predator' || f.p?.diet === 'carnivore';
           if (pet.id === 'maid_meat') {
-            if (!isCarn && !(allowFighterMeat && f.p?.group === 'fighter' && f.p?.diet !== 'herbivore')) continue;
-          } else {
-            if (isCarn) continue;
+            if (!isCarn && !(allowFighterMeat && f.p?.group === 'fighter' && f.p?.diet !== 'herbivore')) return false;
+          } else if (isCarn) return false;
+          return !(Array.isArray(world.pellets) && world.pellets.some(p => p.type === foodType && Math.hypot(p.x - f.x, p.y - f.y) < 130));
+        };
+        let target = pet.maidTargetUid ? world.fishes.find(f => f.uid === pet.maidTargetUid && maidEligible(f)) : null;
+        if (!target) {
+          let bestScore = Infinity;
+          for (const f of world.fishes) {
+            if (!maidEligible(f)) continue;
+            const sc = (f.hunger || 0) * 8 + Math.hypot(f.x - pet.x, f.y - pet.y) * 0.15;
+            if (sc < bestScore) { bestScore = sc; target = f; }
           }
-          const alreadyFed = Array.isArray(world.pellets) && world.pellets.some(p => p.type === foodType && Math.hypot(p.x - f.x, p.y - f.y) < 130);
-          if (alreadyFed) continue;
-          const sc = (f.hunger || 0) * 8 + Math.hypot(f.x - pet.x, f.y - pet.y) * 0.15;
-          if (sc < bestScore) { bestScore = sc; target = f; }
+          pet.maidTargetUid = target ? target.uid : null;
         }
         if (target) {
-          const frontX = clamp(target.x + (target.facing || 1) * 34, 55, world.w - 55);
+          const frontX = clamp(target.x + (target.facing || 1) * 28, 55, world.w - 55);
           const frontY = clamp(target.y - 10, WATER_TOP + 62, floorY - 30);
-          const dx = frontX - pet.x, dy = frontY - pet.y, len = Math.max(1, Math.hypot(dx, dy));
-          pet.dir = dx >= 0 ? 1 : -1;
-          pet.x = clamp(pet.x + (dx / len) * 208 * dt, 48, world.w - 48);
-          pet.y = clamp(pet.y + (dy / len) * 208 * dt, WATER_TOP + 58, floorY - 28);
+          const len = steerPet(pet, frontX, frontY, 208, dt, 6.2);
           pet.stamina = Math.max(0, pet.stamina - 1.5 * dt);
           pet.hunger = Math.max(0, pet.hunger - 0.35 * dt);
           if (len < 36 && pet.cd <= 0) {
@@ -937,6 +952,7 @@
                 }
               }
               target._maidFedAt = world.timeSec;
+              pet.maidTargetUid = null;
               pet.workCount++;
               pet.pauseUntil = world.timeSec + 4.0;
               pet.cd = 4.5;
@@ -944,23 +960,18 @@
               addPopup(pet.x, pet.y - 36, isMeat ? '🍖 Rải 1 nắm thịt!' : '🥣 Rải 1 nắm cám!', isMeat ? '#fda4af' : '#fde047');
               soundEffect(isMeat ? 'meat' : 'feed', dropX, dropY);
             } else {
+              pet.maidTargetUid = null;
               pet.pauseUntil = world.timeSec + 4.0;
               pet.cd = 6.5;
             }
           }
         } else {
           pet.stamina = Math.min(100, pet.stamina + 3.5 * dt);
-          pet.x += pet.dir * 68 * dt;
-          if (pet.x < 120) { pet.x = 120; pet.dir = 1; }
-          else if (pet.x > world.w - 120) { pet.x = world.w - 120; pet.dir = -1; }
-          pet.y = clamp(world.h * 0.48 + Math.sin(world.timeSec * 1.3 + pet.phase) * 80, WATER_TOP + 100, floorY - 90);
+          patrolPet(pet, 74, WATER_TOP + 110, floorY - 95, dt);
         }
       } else if (pet.id === 'reindeer') {
         pet.stamina = Math.min(100, pet.stamina + 3.2 * dt);
-        pet.x += pet.dir * 92 * dt;
-        if (pet.x < 130) { pet.x = 130; pet.dir = 1; }
-        else if (pet.x > world.w - 130) { pet.x = world.w - 130; pet.dir = -1; }
-        pet.y = clamp(world.h * 0.44 + Math.sin(world.timeSec * 1.7 + pet.phase) * 76, WATER_TOP + 105, floorY - 120);
+        patrolPet(pet, 94, WATER_TOP + 115, floorY - 115, dt);
         if (pet.cd <= 0) {
           pet.cd = 0.85;
           fxPuffs.push({ x: pet.x - pet.dir * 26, y: pet.y - 6, col: '#fde047', r: 3.4, life: 0.55, max: 0.55 });

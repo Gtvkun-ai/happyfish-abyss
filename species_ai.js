@@ -166,6 +166,14 @@ function speciesPlan(f,a,p,ctx){
       if(f.age>=40&&f.frenzyTimer>30){const z=closest(world.zones.filter(z=>z.flowX>20),d);set('run',point(z?z.x-z.rx*.45:world.w*.2,WATER_TOP+(floorY-WATER_TOP)*.34),10);}break;}
     case 'leaf':if(kelp)set('patrol',point(kelp.x+shift*.32,kelp.y-kelpHeight(kelp)*.5+shiftY*.25),11);break;
     case 'stalk':case 'rival':set('patrol',point(f.x+dir*(220+a.curiosity*220),clamp(f.y+shiftY*.6,WATER_TOP+80,floorY-40)),10);break;
+    case 'school':{
+      const minY=f.p.zone==='surface'?WATER_TOP+65:WATER_TOP+120;
+      const maxY=f.p.zone==='surface'?WATER_TOP+240:floorY-120;
+      const z=closest(world.zones.filter(z=>z.o2>=0&&Math.abs(z.x-f.x)>180),safeCost);
+      const tx=z?clamp(z.x+shift*.55,110,world.w-110):clamp(f.x+dir*(260+a.curiosity*320),110,world.w-110);
+      const ty=clamp((z?z.y:(minY+maxY)*.5)+shiftY*.75,minY,maxY);
+      set('patrol',point(tx,ty),10);break;
+    }
     case 'hardy':{const z=closest(world.zones.filter(z=>z.o2>=0),safeCost);if(z)set('patrol',point(z.x+shift*.65,clamp(z.y+shiftY*.45,WATER_TOP+80,floorY-40)),11);break;}
     default:break;
   }

@@ -40,8 +40,8 @@
     if(['territory','cave','caveNip','sonar'].includes(style)&&world.caves[f.homeCaveIdx]){const c=world.caves[f.homeCaveIdx];add('cave:'+f.homeCaveIdx,c.x,c.y,'Hang '+(f.homeCaveIdx+1));}return out;
   }
   function quality(f,p){const e=sampleEnv(p.x,p.y);return e.o2*.85-risk(f,p.x,p.y)*22-(trait(f,'coldLover')?Math.max(0,e.temp-25)*10:0)-(e.nh3>50?(e.nh3-50)*.3:0);}
-  function pickHome(f,candidates,counts,old){const style=speciesProfile(f).style;return candidates.filter(p=>!old||p.key!==old.key).sort((a,b)=>score(b)-score(a))[0]||null;function score(p){const reef=p.key.startsWith('reef'),cave=p.key.startsWith('cave');return quality(f,p)-d(f,p)*.045-Math.max(0,(counts[p.key]||0)-5)*12+(reef&&['kelp','shrimp','algae','doctor','school'].includes(style)?28:0)+(cave&&['territory','cave','caveNip','sonar'].includes(style)?65:0);}}
-  function schedule(f){const style=speciesProfile(f).style;const night=trait(f,'nocturnal')||trait(f,'blindSonar')||style==='night';const offset=((f.uid%7)-3)*.22;return {night,start:(night?8:20)+offset,end:(night?16:5.5)+offset};}
+  function pickHome(f,candidates,counts,old){const style=speciesProfile(f).style;return candidates.filter(p=>!old||p.key!==old.key).sort((a,b)=>score(b)-score(a))[0]||null;function score(p){const reef=p.key.startsWith('reef'),cave=p.key.startsWith('cave');return quality(f,p)-d(f,p)*.045-Math.max(0,(counts[p.key]||0)-5)*12+(reef&&['kelp','shrimp','algae','doctor'].includes(style)?28:0)+(cave&&['territory','cave','caveNip','sonar'].includes(style)?65:0);}}
+  function schedule(f){const style=speciesProfile(f).style;const night=trait(f,'nocturnal')||trait(f,'blindSonar')||style==='night';const offset=((f.uid%7)-3)*.22;return {night,start:(night?9:22)+offset,end:(night?15:4.5)+offset};}
   function resting(f){const h=world.dayFloat*24,s=schedule(f);return s.start<s.end?h>=s.start&&h<s.end:h>=s.start||h<s.end;}
   let next=0,last=-1,map=null;
   function scan(){if(!enabled()||window.isRaidEvent?.())return;const now=world.timeSec;if(now<last||map!==world.bgId){next=0;map=world.bgId;}last=now;if(now<next)return;next=now+INTERVAL;
@@ -64,9 +64,12 @@
     if(peaceful(f)&&!isCrawler(f)){if(f.p.group==='fighter'){const ward=others.find(o=>m.bonds[o.uid]?.role==='guard'&&m.bonds[o.uid].score>=48&&o.memory?.alarm&&d(f,o)<300);const attacker=ward&&others.find(o=>o.uid===ward.memory.alarm.uid&&o.id!==f.id&&d(f,o)<260&&fishSize(o)<fishSize(f)*1.2);if(attacker){offer('bodyguard',106,attacker);return;}}const partner=others.filter(o=>safe(o)&&m.bonds[o.uid]?.score>=48&&role(f,o)&&d(f,o)<650).sort((a,b)=>m.bonds[b.uid].score-m.bonds[a.uid].score)[0];if(partner){const b=m.bonds[partner.uid];if(d(f,partner)>125&&d(f,partner)<500&&(f.uid>partner.uid||trait(f,'shrimpCleaner'))&&b.role!=='doctor'){const q=point(f,partner.x-partner.facing*85,partner.y+((f.uid%3)-1)*30);if(q)offer('buddy',47,q);}}}
     const nowSec=world.timeSec||0;
     const distH=h?d(f,h):0;
-    if(m.ecoHomeBack&&(!h||distH<150||h.map!==world.bgId)){m.ecoHomeBack=false;m.ecoHomeCd=nowSec+35;}
-    const wantEcoHome=h&&h.map===world.bgId&&(m.ecoHomeBack?distH>=150:(distH>520&&nowSec>=(m.ecoHomeCd||0)))&&risk(f,h.x,h.y)<2&&sampleEnv(h.x,h.y).o2>35&&f.hunger>72&&!isCrawler(f)&&!['salmon','cave','caveNip','sonar','territory','doctor','shore'].includes(p.style);
-    if(wantEcoHome){m.ecoHomeBack=true;offer('home',36,h);}
+    const openSwimmer=['school','surface','hardy','sentinel','rival','stalk'].includes(p.style);
+    const maxRoam=openSwimmer?1150:720;
+    const stopDist=openSwimmer?240:170;
+    if(m.ecoHomeBack&&(!h||distH<stopDist||h.map!==world.bgId)){m.ecoHomeBack=false;m.ecoHomeCd=nowSec+(openSwimmer?75:45);}
+    const wantEcoHome=h&&h.map===world.bgId&&(m.ecoHomeBack?distH>=stopDist:(distH>maxRoam&&nowSec>=(m.ecoHomeCd||0)))&&risk(f,h.x,h.y)<2&&sampleEnv(h.x,h.y).o2>35&&f.hunger>72&&!isCrawler(f)&&!['salmon','cave','caveNip','sonar','territory','doctor','shore'].includes(p.style);
+    if(wantEcoHome){m.ecoHomeBack=true;offer('home',openSwimmer?26:33,h);}
   }
   // Record only actual sleep onset after movement has selected a safe rest mode.
   function activity(f,mode,target){if(!normal(f)||!enabled())return;const m=mind(f),sleep=mode==='snooze'&&resting(f)&&m.home&&target&&d(f,target)<65&&d(m.home,target)<85;if(sleep&&!m.sleep){m.sleep=true;m.sleepAt=world.timeSec;if(m.lastSleepDay!==world.dayCount){m.lastSleepDay=world.dayCount;record('sleep',`${name(f)} nghỉ tại ${m.home.label}.`,[f],false);}}else if(!sleep&&m.sleep){m.sleep=false;if(world.timeSec-m.sleepAt>=3)record('sleep',`${name(f)} thức dậy.`,[f],false);}}

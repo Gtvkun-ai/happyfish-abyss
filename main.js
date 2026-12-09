@@ -1406,10 +1406,9 @@
     world.nh3 = Math.max(0, world.nh3 * 0.55);
     world.o2 = Math.min(100, world.o2 + 18);
     world.temp = Math.max(world.userTemp, world.temp - 2);
-    // Water change refreshes water column ONLY: settled corpses/skeletons and bottom waste remain until cleaned by scavengers!
-    const floorY = world.h - SAND_H - 16;
+    // Water change refreshes water column & siphons ~45% of loose bottom waste (corpses/skeletons stay for scavengers!)
     if (Array.isArray(world.wastes)) {
-      world.wastes = world.wastes.filter(w => w.y >= floorY - 4 || Math.random() < 0.75);
+      world.wastes = world.wastes.filter(() => Math.random() < 0.55);
     }
     for (const f of world.fishes) if (f.ichTimer > 0) f.ichTimer *= 0.65;
     const hasBottomMess = world.corpses.length > 0 || (Array.isArray(world.wastes) && world.wastes.length >= 10);

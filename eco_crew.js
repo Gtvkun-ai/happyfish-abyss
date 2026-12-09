@@ -298,15 +298,15 @@
     const floorY = world.h - SAND_H - 12;
     const isNight = world.dayFloat < 0.24 || world.dayFloat > 0.78;
 
-    // 1. Fish organic waste generation (capped at 65 specks; overcrowding without cleaners causes toxic rot!)
-    if (world.wastes.length < 65) {
+    // 1. Fish organic waste generation (capped at 45 specks; manageable unless cleaners are completely missing)
+    if (world.wastes.length < 45) {
       for (const f of world.fishes) {
         if (f.isBoss || f.isKeeper || f.hiddenInCave || f.onDryRock) continue;
-        if (typeof f.wasteCd !== 'number') f.wasteCd = 16 + Math.random() * 22;
-        if (f.hunger >= 45) {
+        if (typeof f.wasteCd !== 'number') f.wasteCd = 28 + Math.random() * 28;
+        if (f.hunger >= 50) {
           f.wasteCd -= dt;
           if (f.wasteCd <= 0) {
-            f.wasteCd = 24 + Math.random() * 20;
+            f.wasteCd = 42 + Math.random() * 28;
             const big = f.p.group === 'predator' || f.p.group === 'fighter' || (f.growth || 1) >= 1.15;
             world.wastes.push({
               kind: big ? 'large' : 'small',
@@ -317,25 +317,27 @@
               rotting: false,
               r: big ? 4.2 : 2.6,
             });
-            if (world.wastes.length >= 65) break;
+            if (world.wastes.length >= 45) break;
           }
         }
       }
     }
 
-    // Update waste particles: uncleaned waste rots after 25s -> heavy NH3, O2 drain, reef damage & Ich risk!
+    // Update waste particles: rots after 50s -> mild NH3/O2 pressure; healthy biofilter/grass/fan neutralizes most of it
     let settledCount = 0;
     let rottingCount = 0;
+    const rotMul = window.LivingSeasons?.factors().rot ?? 1;
     for (const w of world.wastes) {
       if (w.y >= floorY - 2) {
         settledCount++;
-        if (w.age >= 25/(window.LivingSeasons?.factors().rot??1)) rottingCount++;
+        if (w.age >= 50 / rotMul) rottingCount++;
       }
     }
-    const overload = settledCount >= 22 ? 2.35 : (settledCount >= 14 ? 1.55 : 1.0);
+    const overload = settledCount >= 32 ? 1.65 : (settledCount >= 22 ? 1.25 : 1.0);
     // Seagrass ('grass') & Sea Fan ('fan') filter bottom waste NH3 and absorb nearby waste cleanly!
     const wasteFilters = (world.kelps || []).filter(k => k.hp > 25 && (k.reefType === 'grass' || k.reefType === 'fan'));
-    const globalFilterMul = Math.max(0.45, 1 - wasteFilters.reduce((s, k) => s + (k.reefType === 'grass' ? 0.09 : 0.07) * (k.hp / 100), 0));
+    const bioMitigation = Math.max(0.45, 1 - Math.max(0, (world.biofilter || 0) - 25) * 0.007);
+    const globalFilterMul = bioMitigation * Math.max(0.40, 1 - wasteFilters.reduce((s, k) => s + (k.reefType === 'grass' ? 0.10 : 0.08) * (k.hp / 100), 0));
     for (let i = world.wastes.length - 1; i >= 0; i--) {
       const w = world.wastes[i];
       w.age += dt;
@@ -343,65 +345,66 @@
         w.y = Math.min(floorY, w.y + w.vy * dt);
         w.x = clamp(w.x + Math.sin(w.age * 2.1 + i) * 6 * dt, 36, world.w - 36);
       } else {
-        const rot=window.LivingSeasons?.factors().rot??1;
-        const nearFilter = wasteFilters.find(k => Math.abs(k.x - w.x) < (k.reefType === 'grass' ? 145 : 160));
-        const localMul = nearFilter ? (nearFilter.reefType === 'grass' ? 0.40 : 0.55) : globalFilterMul;
-        if (nearFilter && w.age >= 20) {
+        const rot = rotMul;
+        const nearFilter = wasteFilters.find(k => Math.abs(k.x - w.x) < (k.reefType === 'grass' ? 165 : 175));
+        const localMul = nearFilter ? (nearFilter.reefType === 'grass' ? 0.30 : 0.45) : globalFilterMul;
+        if (nearFilter && w.age >= 18) {
           // Roots absorb bottom waste cleanly as fertilizer (no toxic NH3 burst!)
           nearFilter.hp = Math.min(100, nearFilter.hp + 0.65);
           fxPuffs.push({ x: w.x, y: w.y - 4, col: 'rgba(52, 211, 153, 0.85)', r: 4.5, life: 0.7, max: 0.7 });
           world.wastes.splice(i, 1);
           continue;
         }
-        w.rotting = w.age >= 25/rot;
-        if (w.age > 140/rot) {
-          // Burst of toxic decay gas when left uncleaned until full decomposition!
-          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 1.8 : 1.1) * localMul);
-          world.o2 = Math.max(8, world.o2 - (w.kind === 'large' ? 1.2 : 0.7) * localMul);
-          fxPuffs.push({ x: w.x, y: w.y - 4, col: '#84cc16', r: 7.5, life: 0.9, max: 0.9 });
+        w.rotting = w.age >= 50 / rot;
+        if (w.age > 165 / rot) {
+          // Natural decomposition (healthy biofilter keeps burst tiny!)
+          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.55 : 0.30) * localMul);
+          world.o2 = Math.max(12, world.o2 - (w.kind === 'large' ? 0.40 : 0.22) * localMul);
+          fxPuffs.push({ x: w.x, y: w.y - 4, col: '#84cc16', r: 5.5, life: 0.75, max: 0.75 });
           world.wastes.splice(i, 1);
           continue;
         }
         if (w.rotting) {
-          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.036 : 0.020) * overload * localMul * dt * rot);
-          world.o2 = Math.max(8, world.o2 - (w.kind === 'large' ? 0.028 : 0.016) * overload * localMul * dt * rot);
-          if (Math.random() < 0.018 * dt * 60) {
-            fxPuffs.push({ x: w.x + (Math.random() - 0.5) * 8, y: w.y - 4, col: 'rgba(132, 204, 22, 0.85)', r: 3.2, life: 0.75, max: 0.75 });
+          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.014 : 0.008) * overload * localMul * dt * rot);
+          world.o2 = Math.max(12, world.o2 - (w.kind === 'large' ? 0.011 : 0.006) * overload * localMul * dt * rot);
+          if (Math.random() < 0.012 * dt * 60) {
+            fxPuffs.push({ x: w.x + (Math.random() - 0.5) * 8, y: w.y - 4, col: 'rgba(132, 204, 22, 0.75)', r: 2.8, life: 0.65, max: 0.65 });
           }
         } else {
-          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.010 : 0.005) * localMul * dt);
+          world.nh3 = Math.min(100, world.nh3 + (w.kind === 'large' ? 0.003 : 0.0015) * localMul * dt);
         }
       }
     }
 
-    // Ecological punishment when seabed is overwhelmed with rotting waste (lacking cleanup crew!)
-    if (rottingCount >= 10 || settledCount >= 20) {
+    // Ecological punishment only when seabed is truly neglected (lacking cleanup crew!)
+    if (rottingCount >= 18 || settledCount >= 30) {
       const nowSec = world.timeSec || 0;
-      if (nowSec - lastWasteWarnAt > 45) {
+      if (nowSec - lastWasteWarnAt > 55) {
         lastWasteWarnAt = nowSec;
-        addLog(`☣️ <b>Đáy bể ngập chất thải (${settledCount} cục, ${rottingCount} thối rữa)!</b> NH₃ tăng mạnh, O₂ tụt & cá đáy dễ dính Nấm Trắng — hãy thả thêm Tép Xanh, Cua Nâu, Cá Trê Hồng hoặc Sao Biển!`, 'env');
+        addLog(`☣️ <b>Đáy bể tích tụ nhiều chất thải (${settledCount} cục, ${rottingCount} thối rữa)!</b> Thay nước bớt hoặc thả thêm Cua Nâu / Tép Xanh / Cỏ Biển để xử lý sạch.`, 'env');
       }
-      // Rotting piles suffocate nearby Living Reefs
       for (const k of (world.kelps || [])) {
-        if ((k.hp ?? 0) <= 5) continue;
+        if ((k.hp ?? 0) <= 5 || k.reefType === 'grass' || k.reefType === 'fan') continue;
         let nearRot = 0;
         for (const w of world.wastes) {
           if (w.rotting && Math.abs(w.x - k.x) < 110) nearRot++;
         }
-        if (nearRot >= 2) {
-          k.hp = Math.max(4, k.hp - Math.min(1.6, nearRot * 0.28) * dt);
+        if (nearRot >= 4) {
+          k.hp = Math.max(10, k.hp - Math.min(0.65, nearRot * 0.12) * dt);
         }
       }
-      // Non-cleaner bottom swimmers near rotting waste risk Ich disease & stamina drain
-      const CLEANER_IDS = new Set([1013895, 1014540, 1013498, 1013409, 1014112, 1013064]);
-      const ichProb = clamp((rottingCount - 8) * 0.0045, 0.004, 0.045) * dt;
-      for (const f of world.fishes) {
-        if (f.isBoss || f.isKeeper || f.hiddenInCave || f.onDryRock || CLEANER_IDS.has(f.id)) continue;
-        if (f.y > floorY - 165) {
-          f.stamina = Math.max(0, (f.stamina ?? 100) - 3.5 * dt);
-          if ((f.ichTimer || 0) <= 0 && Math.random() < ichProb) {
-            f.ichTimer = 14 + Math.random() * 8;
-            addPopup(f.x, f.y - 24, '☣️ Nhiễm Nấm từ đáy bẩn!', '#a3e635');
+      // Mild bottom Ich risk only when heavily polluted (skipped if water is relatively clean)
+      if ((world.nh3 || 0) >= 35 || rottingCount >= 22) {
+        const CLEANER_IDS = new Set([1013895, 1014540, 1013498, 1013409, 1014112, 1013064, 1014343, 1014184, 1014185]);
+        const ichProb = clamp((rottingCount - 16) * 0.0022, 0.002, 0.020) * dt;
+        for (const f of world.fishes) {
+          if (f.isBoss || f.isKeeper || f.hiddenInCave || f.onDryRock || CLEANER_IDS.has(f.id)) continue;
+          if (f.y > floorY - 140) {
+            f.stamina = Math.max(0, (f.stamina ?? 100) - 1.8 * dt);
+            if ((f.ichTimer || 0) <= 0 && Math.random() < ichProb) {
+              f.ichTimer = 14 + Math.random() * 8;
+              addPopup(f.x, f.y - 24, '☣️ Nhiễm Nấm từ đáy bẩn!', '#a3e635');
+            }
           }
         }
       }
@@ -422,23 +425,23 @@
     for (const f of world.fishes) {
       if (f.isBoss || f.isKeeper || f.hiddenInCave || f.onDryRock) continue;
 
-      // Role A: Tép Xanh Dọn Đáy (1013895) — eats small waste pellets
+      // Role A: Tép Xanh Dọn Đáy (1013895) — eats any nearby waste specks efficiently
       if (f.id === 1013895 && world.wastes.length) {
-        let bestIdx = -1, bestD = 280;
+        let bestIdx = -1, bestD = 420;
         for (let i = 0; i < world.wastes.length; i++) {
           const w = world.wastes[i];
-          if (w.kind !== 'small') continue;
-          const d = Math.hypot(w.x - f.x, w.y - f.y);
+          const d = Math.hypot(w.x - f.x, w.y - f.y) + (w.kind === 'small' ? 0 : 60);
           if (d < bestD) { bestD = d; bestIdx = i; }
         }
         if (bestIdx >= 0) {
           const w = world.wastes[bestIdx];
-          if (bestD < 44) {
-            consumeWaste(bestIdx, 0.75, 0.45, '#a7f3d0', false);
+          const realD = Math.hypot(w.x - f.x, w.y - f.y);
+          if (realD < 48) {
+            consumeWaste(bestIdx, 0.95, 0.55, '#a7f3d0', false);
             f.hunger = Math.min(100, f.hunger + 11);
           } else {
-            f.vx += ((w.x - f.x) / bestD) * 62 * dt;
-            f.vy += ((w.y - f.y) / bestD) * 58 * dt;
+            f.vx += ((w.x - f.x) / (realD || 1)) * 76 * dt;
+            f.vy += ((w.y - f.y) / (realD || 1)) * 68 * dt;
           }
         }
       }

@@ -171,23 +171,24 @@
       st.sumo = { cx, cy, ringR: 168, fighters, pearls: [], pearlCd: 1.2, koCount: 0, ringOuts: 0 };
     } else if (mode === 'swarm') {
       const eggs = [];
-      for (let i = 0; i < 4; i++) {
-        eggs.push({ x: 110 + Math.random() * (W - 220), y: 80 + Math.random() * (H - 170), gold: i === 0, p: Math.random() * 6.28 });
+      for (let i = 0; i < 6; i++) {
+        eggs.push({ x: 90 + Math.random() * (W - 180), y: 74 + Math.random() * (H - 160), gold: i < 2, p: Math.random() * 6.28 });
       }
-      const hazards = [0, 1, 2].map(i => {
-        const ang = i * 2.1 + 0.4;
-        return {
-          x: i === 0 ? 120 : (i === 1 ? W - 120 : W * 0.5),
-          y: i === 2 ? 90 : H * 0.5,
-          vx: Math.cos(ang) * 115,
-          vy: Math.sin(ang) * 105,
-          r: 20,
-          p: i * 1.4,
-        };
-      });
+      const swarmRivals = rivals.slice(0, 3).map((r, i) => ({
+        c: r,
+        x: i === 0 ? 110 : (i === 1 ? W - 110 : W * 0.5),
+        y: i === 2 ? 95 : H * 0.52,
+        vx: (i === 0 ? 1 : -1) * 140,
+        vy: 0,
+        facing: i === 0 ? 1 : -1,
+        babies: 3,
+        trail: [],
+        invulnT: 0.6,
+      }));
+      const hazards = [{ x: W * 0.25, y: 120, vx: 95, vy: 82, r: 19, p: 0.5 }];
       st.swarm = {
-        x: W * 0.5, y: H * 0.52, vx: 0, vy: 0, facing: 1, invulnT: 0.6,
-        trail: [], babies: 0, maxBabies: 0, eggs, hazards, collected: 0,
+        x: W * 0.5, y: H * 0.62, vx: 0, vy: 0, facing: 1, invulnT: 0.8,
+        trail: [], babies: 2, maxBabies: 2, cuts: 0, eggs, rivals: swarmRivals, hazards, collected: 0,
       };
     } else if (mode === 'race') {
       const laneY = [108, 174, 240, 306];
@@ -204,12 +205,19 @@
         laneY, racers, finishDist: 2700, obstacles: [], spawnCd: 0.45, finishedRank: 0,
       };
     } else {
-      // spotlight
+      // spotlight: competitive Spotlight Showdown against 3 rival NPCs!
+      const spotRivals = rivals.slice(0, 3).map((r, i) => ({
+        c: r,
+        x: 140 + i * 220,
+        y: 120 + (i % 2) * 130,
+        vx: 0, vy: 0, facing: 1, stunT: 0,
+      }));
       st.spot = {
-        x: W * 0.5, y: H * 0.52, vx: 0, vy: 0, facing: 1,
-        sx: W * 0.5, sy: H * 0.48, sr: 74,
+        x: W * 0.5, y: H * 0.52, vx: 0, vy: 0, facing: 1, shoveCd: 0,
+        sx: W * 0.5, sy: H * 0.48, sr: 76,
         combo: 0, inLightSec: 0, hearts: [], heartCd: 0.2,
-        poseOpen: false, poseT: 0, poseNext: 2.2, poseHits: 0,
+        poseOpen: false, poseT: 0, poseNext: 2.0, poseHits: 0, shoves: 0,
+        rivals: spotRivals,
       };
     }
   }
@@ -226,15 +234,15 @@
 
     const names = {
       sumo: '🤼 ĐẤU TRƯỜNG SUMO VÒNG TRÒN',
-      swarm: '🐣 GOM TRỨNG VÀNG & HỘ TỐNG ĐÀN CON',
+      swarm: '🐍 TRANH TRỨNG & CẮN ĐUÔI ĐỐI THỦ',
       race: '🏁 ĐUA 4 LÀN NÉ ĐÁ NGẦM',
-      spotlight: '👑 CATWALK BÁM ĐÈN SPOTLIGHT',
+      spotlight: '👑 TRANH ĐÈN SPOTLIGHT SHOW DIỄN',
     };
     const hints = {
       sumo: 'Rê chuột / chạm lái cá · Click / Space để LAO HÚC đẩy đối thủ văng khỏi vòng!',
-      swarm: 'Rê chuột / chạm lái cá ăn Trứng Vàng kéo đàn con nối đuôi · Né Sứa Độc!',
+      swarm: 'Lái cá tranh Trứng Vàng kéo đàn con dài · Đâm cắt ngang ĐUÔI đối thủ để cướp trứng!',
       race: 'Chạm làn hoặc nhấn ↑ / ↓ (W / S) để đổi làn ăn Dòng Chảy Xanh & né Đá Ngầm!',
-      spotlight: 'Rê chuột / chạm giữ cá bơi trong vùng đèn vàng · Chạm tâm vòng Pose để chụp Flash!',
+      spotlight: 'Lái cá tranh vùng đèn vàng với đối thủ NPC · Click / Space hất văng đối thủ chiếm trọn Show!',
     };
 
     if (titleEl) titleEl.textContent = `${st.contest.icon} ${st.contest.name} — ${names[st.gameMode]}`;
@@ -300,6 +308,19 @@
     else if (st.gameMode === 'race') {
       const p = st.race.racers.find(r => r.player);
       if (p) p.lane = (p.lane + 1) % 4;
+    } else if (st.gameMode === 'spotlight' && st.spot && st.spot.shoveCd <= 0) {
+      const sp = st.spot;
+      sp.shoveCd = 1.0;
+      let hitAny = false;
+      for (const r of sp.rivals) {
+        const dx = r.x - sp.x, dy = r.y - sp.y, d = Math.hypot(dx, dy) || 1;
+        if (d < 135) {
+          r.vx = (dx / d) * 360; r.vy = (dy / d) * 320; r.stunT = 0.75;
+          hitAny = true; sp.shoves++; st.bonus += 2.0;
+          addPop(r.x, r.y - 24, `💥 HẤT VĂNG ${r.c.name}! (+2đ)`, '#fde047');
+        }
+      }
+      if (hitAny) { st.shake = 5; if (typeof soundEffect === 'function') soundEffect('splash'); }
     }
   }
 
@@ -326,6 +347,8 @@
       st.ptrY = clamp(pt.y, 12, H - 12);
       if (st.gameMode === 'sumo') {
         triggerSumoDash();
+      } else if (st.gameMode === 'spotlight') {
+        handleAction();
       } else if (st.gameMode === 'race') {
         // Click/tap directly picks the closest lane
         let bestL = 0, bestD = 9999;
@@ -545,9 +568,9 @@
     const dx = st.ptrX - sw.x, dy = st.ptrY - sw.y;
     const d = Math.hypot(dx, dy);
     if (d > 6) {
-      const spd = Math.min(265, d * 4.0);
-      sw.vx += ((dx / d) * spd - sw.vx) * Math.min(1, 9 * dt);
-      sw.vy += ((dy / d) * spd - sw.vy) * Math.min(1, 9 * dt);
+      const spd = Math.min(275, d * 4.2);
+      sw.vx += ((dx / d) * spd - sw.vx) * Math.min(1, 9.5 * dt);
+      sw.vy += ((dy / d) * spd - sw.vy) * Math.min(1, 9.5 * dt);
     } else {
       sw.vx *= 0.86; sw.vy *= 0.86;
     }
@@ -555,50 +578,116 @@
     sw.y = clamp(sw.y + sw.vy * dt, 58, H - 84);
     if (Math.abs(sw.vx) > 10) sw.facing = sw.vx >= 0 ? 1 : -1;
 
-    // Record breadcrumb trail for baby fish chain
     sw.trail.unshift({ x: sw.x, y: sw.y, facing: sw.facing });
-    const maxTrail = Math.max(16, (sw.babies + 2) * 10);
+    const maxTrail = Math.max(20, (sw.babies + 2) * 10);
     if (sw.trail.length > maxTrail) sw.trail.length = maxTrail;
 
-    // Collect Golden Eggs / Gene Orbs
-    for (let i = sw.eggs.length - 1; i >= 0; i--) {
-      const e = sw.eggs[i];
-      e.p += dt * 4;
-      if (Math.hypot(sw.x - e.x, sw.y - e.y) < 34) {
-        sw.eggs.splice(i, 1);
-        sw.collected++;
-        sw.babies = Math.min(16, sw.babies + (e.gold ? 2 : 1));
-        sw.maxBabies = Math.max(sw.maxBabies, sw.babies);
-        const pts = e.gold ? 3.2 : 1.8;
-        st.bonus += pts;
-        addPop(e.x, e.y - 20, e.gold ? `🌟 TRỨNG VÀNG! (+${pts}đ)` : `+1 Cá Con (+${pts}đ)`, e.gold ? '#fde047' : '#6ee7b7');
-        if (typeof soundEffect === 'function') soundEffect('coin');
-        // Respawn egg away from player
-        let nx = 80 + Math.random() * (W - 160), ny = 75 + Math.random() * (H - 165);
-        if (Math.hypot(nx - sw.x, ny - sw.y) < 120) nx = W - nx;
-        sw.eggs.push({ x: nx, y: ny, gold: Math.random() < 0.28, p: Math.random() * 6.28 });
+    // Rival NPC snakes competing for eggs & hunting tails!
+    for (const r of sw.rivals) {
+      if (r.invulnT > 0) r.invulnT = Math.max(0, r.invulnT - dt);
+      // Pick closest egg or player's tail if long
+      let tx = W * 0.5, ty = H * 0.5, bestD = 9999;
+      for (const e of sw.eggs) {
+        const de = Math.hypot(e.x - r.x, e.y - r.y);
+        if (de < bestD) { bestD = de; tx = e.x; ty = e.y; }
+      }
+      if (sw.babies >= 3 && sw.trail.length > 24 && Math.random() < 0.35) {
+        const tp = sw.trail[Math.min(sw.trail.length - 1, sw.babies * 7)];
+        if (tp && Math.hypot(tp.x - r.x, tp.y - r.y) < bestD * 1.15) { tx = tp.x; ty = tp.y; }
+      }
+      const rdx = tx - r.x, rdy = ty - r.y, rd = Math.hypot(rdx, rdy) || 1;
+      r.vx += ((rdx / rd) * 165 - r.vx) * Math.min(1, 3.8 * dt);
+      r.vy += ((rdy / rd) * 165 - r.vy) * Math.min(1, 3.8 * dt);
+      r.x = clamp(r.x + r.vx * dt, 38, W - 38);
+      r.y = clamp(r.y + r.vy * dt, 58, H - 84);
+      if (Math.abs(r.vx) > 10) r.facing = r.vx >= 0 ? 1 : -1;
+
+      r.trail.unshift({ x: r.x, y: r.y, facing: r.facing });
+      const rMaxT = Math.max(16, (r.babies + 2) * 10);
+      if (r.trail.length > rMaxT) r.trail.length = rMaxT;
+
+      // Player head cuts Rival's baby tail -> turns their babies into Golden Eggs!
+      if (r.invulnT <= 0 && r.babies > 0) {
+        for (let b = 1; b <= r.babies; b++) {
+          const pt = r.trail[Math.min(r.trail.length - 1, b * 8)];
+          if (pt && Math.hypot(sw.x - pt.x, sw.y - pt.y) < 30) {
+            const cut = Math.min(r.babies, 3);
+            r.babies -= cut;
+            r.invulnT = 1.4;
+            sw.cuts++;
+            st.bonus += 4.5;
+            st.shake = 6;
+            for (let k = 0; k < cut; k++) {
+              sw.eggs.push({ x: clamp(pt.x + (Math.random() - 0.5) * 48, 60, W - 60), y: clamp(pt.y + (Math.random() - 0.5) * 42, 70, H - 90), gold: true, p: Math.random() * 6 });
+            }
+            addPop(pt.x, pt.y - 24, `✂️ CẮT ĐUÔI ${r.c.name}! (+4.5đ)`, '#fde047');
+            if (typeof soundEffect === 'function') soundEffect('victory');
+            break;
+          }
+        }
+      }
+
+      // Rival head bites Player's tail!
+      if (sw.invulnT <= 0 && sw.babies > 0) {
+        for (let b = 1; b <= sw.babies; b++) {
+          const pt = sw.trail[Math.min(sw.trail.length - 1, b * 8)];
+          if (pt && Math.hypot(r.x - pt.x, r.y - pt.y) < 26) {
+            const lost = Math.min(sw.babies, 2);
+            sw.babies -= lost;
+            sw.invulnT = 1.3;
+            st.bonus -= 2.5;
+            st.shake = 6;
+            addPop(pt.x, pt.y - 22, `💥 ${r.c.name} CẮN ĐUÔI! -${lost} con (-2.5đ)`, '#fb7185');
+            if (typeof soundEffect === 'function') soundEffect('alert');
+            break;
+          }
+        }
       }
     }
 
-    // Move Jellyfish hazards
+    // Collect Golden Eggs (Player & Rivals compete!)
+    for (let i = sw.eggs.length - 1; i >= 0; i--) {
+      const e = sw.eggs[i];
+      e.p += dt * 4;
+      let eaten = false;
+      if (Math.hypot(sw.x - e.x, sw.y - e.y) < 34) {
+        eaten = true;
+        sw.collected++;
+        sw.babies = Math.min(16, sw.babies + (e.gold ? 2 : 1));
+        sw.maxBabies = Math.max(sw.maxBabies, sw.babies);
+        const pts = e.gold ? 3.0 : 1.6;
+        st.bonus += pts;
+        addPop(e.x, e.y - 20, e.gold ? `🌟 TRỨNG VÀNG! (+${pts}đ)` : `+1 Cá Con (+${pts}đ)`, e.gold ? '#fde047' : '#6ee7b7');
+        if (typeof soundEffect === 'function') soundEffect('coin');
+      } else {
+        for (const r of sw.rivals) {
+          if (Math.hypot(r.x - e.x, r.y - e.y) < 30) {
+            eaten = true;
+            r.babies = Math.min(10, r.babies + 1);
+            break;
+          }
+        }
+      }
+      if (eaten) {
+        sw.eggs.splice(i, 1);
+        if (sw.eggs.length < 6) {
+          let nx = 80 + Math.random() * (W - 160), ny = 75 + Math.random() * (H - 165);
+          if (Math.hypot(nx - sw.x, ny - sw.y) < 120) nx = W - nx;
+          sw.eggs.push({ x: nx, y: ny, gold: Math.random() < 0.30, p: Math.random() * 6.28 });
+        }
+      }
+    }
+
+    // Move Jellyfish hazard
     for (const h of sw.hazards) {
       h.p += dt * 3.8;
-      h.x += h.vx * dt;
-      h.y += h.vy * dt;
+      h.x += h.vx * dt; h.y += h.vy * dt;
       if (h.x < 40 || h.x > W - 40) h.vx *= -1;
       if (h.y < 64 || h.y > H - 90) h.vy *= -1;
-      h.x = clamp(h.x, 40, W - 40);
-      h.y = clamp(h.y, 64, H - 90);
-
-      if (sw.invulnT <= 0 && Math.hypot(sw.x - h.x, sw.y - h.y) < 36) {
-        sw.invulnT = 1.15;
-        st.shake = 7;
-        const lost = Math.min(sw.babies, 2);
-        sw.babies -= lost;
-        st.bonus -= 3;
-        const ang = Math.atan2(sw.y - h.y, sw.x - h.x);
-        sw.vx = Math.cos(ang) * 260; sw.vy = Math.sin(ang) * 260;
-        addPop(sw.x, sw.y - 24, lost ? `🪼 SỨA CHÍCH! -${lost} cá con (-3đ)` : '🪼 SỨA CHÍCH! (-3đ)', '#fb7185');
+      if (sw.invulnT <= 0 && Math.hypot(sw.x - h.x, sw.y - h.y) < 34) {
+        sw.invulnT = 1.2; st.shake = 6;
+        const lost = Math.min(sw.babies, 2); sw.babies -= lost; st.bonus -= 2.5;
+        addPop(sw.x, sw.y - 24, `🪼 SỨA CHÍCH! (-2.5đ)`, '#fb7185');
         if (typeof soundEffect === 'function') soundEffect('alert');
       }
     }
@@ -664,16 +753,16 @@
 
   function updateSpotlight(dt) {
     const sp = st.spot;
-    // Smooth figure-8 spotlight sweep
+    if (sp.shoveCd > 0) sp.shoveCd = Math.max(0, sp.shoveCd - dt);
     const t = st.playT;
     sp.sx = W * 0.5 + Math.sin(t * 0.85) * 235 + Math.cos(t * 1.45) * 45;
     sp.sy = H * 0.45 + Math.sin(t * 1.7) * 86;
 
-    // Steer fish toward pointer
+    // Steer player fish toward pointer
     const dx = st.ptrX - sp.x, dy = st.ptrY - sp.y;
     const d = Math.hypot(dx, dy);
     if (d > 5) {
-      const spd = Math.min(275, d * 4.2);
+      const spd = Math.min(285, d * 4.3);
       sp.vx += ((dx / d) * spd - sp.vx) * Math.min(1, 9.5 * dt);
       sp.vy += ((dy / d) * spd - sp.vy) * Math.min(1, 9.5 * dt);
     } else {
@@ -683,11 +772,38 @@
     sp.y = clamp(sp.y + sp.vy * dt, 62, H - 84);
     if (Math.abs(sp.vx) > 10) sp.facing = sp.vx >= 0 ? 1 : -1;
 
+    // 3 Rival NPCs actively competing for the Spotlight & bumping player!
+    let rivalInLight = 0;
+    for (const r of sp.rivals) {
+      if (r.stunT > 0) {
+        r.stunT = Math.max(0, r.stunT - dt);
+        r.vx *= Math.pow(0.92, dt * 60); r.vy *= Math.pow(0.92, dt * 60);
+      } else {
+        const rdx = sp.sx - r.x, rdy = sp.sy - r.y, rd = Math.hypot(rdx, rdy) || 1;
+        r.vx += ((rdx / rd) * 168 - r.vx) * Math.min(1, 3.4 * dt);
+        r.vy += ((rdy / rd) * 168 - r.vy) * Math.min(1, 3.4 * dt);
+      }
+      r.x = clamp(r.x + r.vx * dt, 40, W - 40);
+      r.y = clamp(r.y + r.vy * dt, 62, H - 84);
+      if (Math.abs(r.vx) > 10) r.facing = r.vx >= 0 ? 1 : -1;
+
+      // Body bump between player & rival
+      const bdx = r.x - sp.x, bdy = r.y - sp.y, bd = Math.hypot(bdx, bdy) || 1;
+      if (bd < 46) {
+        const nx = bdx / bd, ny = bdy / bd;
+        r.vx += nx * 165; r.vy += ny * 165;
+        sp.vx -= nx * 70; sp.vy -= ny * 70;
+      }
+      if (Math.hypot(r.x - sp.sx, r.y - sp.sy) <= sp.sr) rivalInLight++;
+    }
+
     const inLight = Math.hypot(sp.x - sp.sx, sp.y - sp.sy) <= sp.sr;
     if (inLight) {
+      // Solo Spotlight gives full 1.35x glory; sharing with rivals splits attention!
+      const shareMul = rivalInLight === 0 ? 1.35 : (1 / (1 + rivalInLight * 0.45));
       sp.inLightSec += dt;
-      sp.combo = Math.min(100, sp.combo + 22 * dt);
-      st.bonus += 1.05 * dt;
+      sp.combo = Math.min(100, sp.combo + 24 * shareMul * dt);
+      st.bonus += 1.15 * shareMul * dt;
       sp.heartCd -= dt;
       if (sp.heartCd <= 0) {
         sp.heartCd = 0.24;
@@ -695,34 +811,42 @@
           x: sp.x + (Math.random() - 0.5) * 34,
           y: sp.y - 14,
           vy: -45 - Math.random() * 35,
-          glyph: Math.random() < 0.5 ? '❤️' : (Math.random() < 0.5 ? '⭐' : '🌸'),
+          glyph: rivalInLight === 0 ? '👑' : (Math.random() < 0.5 ? '❤️' : '⭐'),
           life: 1.0,
         });
       }
     } else {
-      sp.combo = Math.max(0, sp.combo - 32 * dt);
+      sp.combo = Math.max(0, sp.combo - 30 * dt);
     }
 
-    // Pose Flash window inside Spotlight center!
+    // Pose Flash window inside Spotlight center — rivals can steal it if closer!
     sp.poseNext -= dt;
     if (!sp.poseOpen && sp.poseNext <= 0) {
       sp.poseOpen = true;
-      sp.poseT = 1.25;
+      sp.poseT = 1.35;
     }
     if (sp.poseOpen) {
       sp.poseT -= dt;
-      if (Math.hypot(sp.x - sp.sx, sp.y - sp.sy) < 34) {
+      if (Math.hypot(sp.x - sp.sx, sp.y - sp.sy) < 36) {
         sp.poseOpen = false;
-        sp.poseNext = 2.6 + Math.random() * 1.1;
+        sp.poseNext = 2.4 + Math.random() * 0.9;
         sp.poseHits++;
-        st.bonus += 4.0;
+        st.bonus += 4.5;
         st.flashAlpha = 0.55;
-        spawnFireworks(18, sp.x, sp.y);
-        addPop(sp.x, sp.y - 30, '📸 PERFECT POSE! (+4đ)', '#fde047');
+        spawnFireworks(20, sp.x, sp.y);
+        addPop(sp.x, sp.y - 30, '📸 CHIẾM SPOTLIGHT! (+4.5đ)', '#fde047');
         if (typeof soundEffect === 'function') soundEffect('victory');
-      } else if (sp.poseT <= 0) {
-        sp.poseOpen = false;
-        sp.poseNext = 2.2 + Math.random() * 0.9;
+      } else {
+        const thief = sp.rivals.find(r => r.stunT <= 0 && Math.hypot(r.x - sp.sx, r.y - sp.sy) < 24);
+        if (thief) {
+          sp.poseOpen = false;
+          sp.poseNext = 2.2 + Math.random() * 0.8;
+          st.flashAlpha = 0.25;
+          addPop(thief.x, thief.y - 28, `📸 ${thief.c.name} CƯỚP POSE!`, '#fb7185');
+        } else if (sp.poseT <= 0) {
+          sp.poseOpen = false;
+          sp.poseNext = 2.0 + Math.random() * 0.8;
+        }
       }
     }
 
@@ -861,6 +985,17 @@
         ctx.fillText(st.contest.id === 'gene' ? '🧬' : '🥚', e.x, e.y + bob + 6);
       }
 
+      // Rival NPC snakes & their baby tails
+      for (const r of sw.rivals) {
+        for (let b = r.babies; b >= 1; b--) {
+          const pt = r.trail[Math.min(r.trail.length - 1, b * 8)];
+          if (pt) drawFishSprite(ctx, r.c.speciesId, pt.x, pt.y, 24, pt.facing, 0, 'rgba(248,113,113,0.22)');
+        }
+        drawFishSprite(ctx, r.c.speciesId, r.x, r.y, 46, r.facing, 0, 'rgba(244,63,94,0.28)');
+        ctx.fillStyle = '#fda4af'; ctx.font = 'bold 10px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(r.c.name, r.x, r.y - 24);
+      }
+
       // Baby fish chain following trail
       for (let b = sw.babies; b >= 1; b--) {
         const idx = Math.min(sw.trail.length - 1, b * 8);
@@ -882,7 +1017,7 @@
       }
 
       ctx.fillStyle = '#fef08a'; ctx.font = 'bold 13px system-ui,sans-serif'; ctx.textAlign = 'left';
-      ctx.fillText(`🐣 Đàn con đang hộ tống: ${sw.babies} (Kỷ lục: ${sw.maxBabies})`, 18, 30);
+      ctx.fillText(`🐍 Đàn con: ${sw.babies} · ✂️ Cắt đuôi NPC: ${sw.cuts}`, 18, 30);
     } else if (st.gameMode === 'race') {
       const rc = st.race;
       const p = rc.racers.find(r => r.player);
@@ -977,6 +1112,13 @@
         ctx.fillText('📸 VÀO TÂM POSE!', sp.sx, sp.sy - ringR - 8);
       }
       ctx.restore();
+
+      // Rival NPC show-stealers
+      for (const r of sp.rivals) {
+        drawFishSprite(ctx, r.c.speciesId, r.x, r.y, 52, r.facing, r.stunT > 0 ? Math.sin(st.t * 32) * 0.3 : 0, 'rgba(248,113,113,0.26)');
+        ctx.fillStyle = '#fda4af'; ctx.font = 'bold 10px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(r.c.name, r.x, r.y - 26);
+      }
 
       // Player fish
       drawFishSprite(ctx, pC.speciesId, sp.x, sp.y, 64, sp.facing, Math.sin(st.t * 4) * 0.06, sp.combo > 30 ? 'rgba(250,204,21,0.34)' : null);

@@ -141,16 +141,98 @@
   settleContest(c,f,key,ranking);
   return true;
  }
- function auctionBid(f){const base=FishEconomy.sellPrice(f);return Math.floor(base*(1.05+hash('bid',day(),f.uid)*.55));}
+ function auctionBid(f){const base=FishEconomy.sellPrice(f);return Math.floor(base*(1.35+hash('bid',day(),f.uid)*.65));}
+ function isVipAuctionFish(f){
+  if(!f||!mature(f))return false;
+  return (f.level||1)>=3||titleFor(f).length>0||(f.kills||0)>=2||(!!gene(f).colorLabel&&quality(f)>=72);
+ }
  function auctionSell(uid){if(!safe())return fail('Đấu giá tạm đóng trong Raid.');const s=state(),key=`${day()}:sell`,f=fish().find(f=>f.uid===Number(uid));if(s.auction[key]||!f||!mature(f)||!surplus(reservePairs()).has(f.uid)||(!gene(f).colorLabel&&quality(f)<63&&f.generation<3))return fail('Cần cá dư quý, trưởng thành. Mỗi ngày một phiên bán.');
   const bid=auctionBid(f);if(!confirm(`Chốt giá ${fmt(bid)} cho ${f.name}?`))return false;s.auction[key]=true;
   if(!FishEconomy.tradeBatch([f.uid],bid,'Đấu giá Orion')){delete s.auction[key];return false;}rep('orion',2);record('auction',`Orion mua ${f.name} · ${fmt(bid)}`);done();return true;
  }
- function lot(){const all=ids();if(!all.length)return null;const id=all[Math.floor(hash('lot',day())*all.length)],tint=RARE_TINTS[Math.floor(hash('tint',day())*RARE_TINTS.length)];return {id,tint,price:Math.round(FishEconomy.market(id)*2.1/5)*5,reserve:Math.round(FishEconomy.market(id)*2.6/5)*5};}
- function auctionBuy(){if(!safe())return fail('Đấu giá tạm đóng trong Raid.');const s=state(),key=`${day()}:buy`,o=lot();if(!o||s.auction[key])return fail('Lô hôm nay đã bán.');if(raw().cash<o.reserve||!FishEconomy.canAdd(o.id))return fail('Thiếu tiền hoặc bể đầy.');
-  if(!confirm(`Trả giá thắng ${fmt(o.reserve)} cho ${SPECIES[o.id].profile.vi} màu ${o.tint.label}?`))return false;
+ function lot(){const all=ids();if(!all.length)return null;const id=all[Math.floor(hash('lot',day())*all.length)],tint=RARE_TINTS[Math.floor(hash('tint',day())*RARE_TINTS.length)];return {id,tint,price:Math.round(FishEconomy.market(id)*1.85/5)*5,reserve:Math.round(FishEconomy.market(id)*2.65/5)*5};}
+ function auctionBuy(customPrice=null){if(!safe())return fail('Đấu giá tạm đóng trong Raid.');const s=state(),key=`${day()}:buy`,o=lot();if(!o||s.auction[key])return fail('Lô hôm nay đã bán.');const pay=customPrice!=null?Math.max(50,Math.round(customPrice)):o.reserve;if(raw().cash<pay||!FishEconomy.canAdd(o.id))return fail('Thiếu tiền hoặc bể đầy.');
+  if(customPrice==null&&!confirm(`Trả giá thắng ${fmt(pay)} cho ${SPECIES[o.id].profile.vi} màu ${o.tint.label}?`))return false;
   const f=spawnFish(o.id,undefined,undefined,1,false,null,null,true);if(!f)return false;
-  FishMarket.apply(f,{tint:o.tint,day:day()});s.auction[key]=true;raw().bought++;FishMarket.record(raw(),o.id,-1);FishEconomy.spend(o.reserve,'Đấu giá cá giống');window.dexEncounter?.(f);rep('orion',1);record('auction',`Mua ${f.p.vi} màu ${o.tint.label} · ${fmt(o.reserve)}`);updateSidebarUI();done();return true;
+  FishMarket.apply(f,{tint:o.tint,day:day()});
+  f.genes.sizeGene=Math.max(f.genes.sizeGene||1,1.22);
+  window.grantFishExp?.(f,170,true); // VIP Lv.3 auction champion!
+  s.auction[key]=true;raw().bought++;FishMarket.record(raw(),o.id,-1);FishEconomy.spend(pay,'Thắng đấu giá cá VIP');
+  FishEconomy.addTreasure?.('chest',1);
+  window.dexEncounter?.(f);rep('orion',2);record('auction',`Thắng đấu giá ${f.p.vi} VIP (${o.tint.label} · Lv.${f.level}) + 1 Rương · ${fmt(pay)}`);notify(`🔨 Thắng đấu giá ${f.p.vi} VIP + 1 Rương Kho Báu!`);updateSidebarUI();done();return true;
+ }
+ // Live multi-round NPC Bidding War state (buy & sell)
+ let buyWar=null, sellWar=null;
+ const TYCOONS=['👑 Lady Pearl','⚓ Captain Finn','💎 Iris','🌙 Nyx','⚖️ Orion'];
+ function startBuyWar(){
+  if(!safe())return fail('Đấu giá tạm đóng trong Raid.');
+  const s=state(),o=lot();if(!o||s.auction[`${day()}:buy`])return fail('Lô hôm nay đã bán.');
+  if(!FishEconomy.canAdd(o.id))return fail('Bể đã đầy sức chứa.');
+  buyWar={day:day(),o,round:0,curBid:o.price,myTurn:true,log:[`🔨 Orion khai mạc lô VIP ${SPECIES[o.id].profile.vi} (${o.tint.label} · Lv.3 + 1 Rương) ở mức ${fmt(o.price)}!`]};
+  render(true);return true;
+ }
+ function bidBuy(pct){
+  if(!buyWar||!safe())return false;
+  const step=Math.max(25,Math.round((buyWar.curBid*pct)/5)*5);
+  const myBid=buyWar.round===0&&pct===0?buyWar.curBid:buyWar.curBid+step;
+  if(raw().cash<myBid)return fail('Không đủ '+fmt(myBid)+' để nâng giá!');
+  buyWar.curBid=myBid; buyWar.round++;
+  buyWar.log.unshift(`🙋 Bạn ra giá <b>${fmt(myBid)}</b> (Vòng ${buyWar.round})`);
+  // Decreasing outbid probability as price approaches / exceeds NPC valuation!
+  const ratio=myBid/Math.max(1,buyWar.o.reserve);
+  const outbidProb=clamp(.82 - (buyWar.round-1)*.18 - Math.max(0,ratio-.85)*.65, .08, .85);
+  if(Math.random()<outbidProb && buyWar.round<6){
+   const rival=TYCOONS[(day()+buyWar.round)%TYCOONS.length];
+   const bump=Math.max(30,Math.round(myBid*(.06+Math.random()*.08)/5)*5);
+   buyWar.curBid=myBid+bump;
+   buyWar.log.unshift(`${rival} ép giá lên <b>${fmt(buyWar.curBid)}</b>! (Tỉ lệ bị đè tiếp: ~${Math.round(clamp(outbidProb-.18,.08,.85)*100)}%)`);
+   soundEffect?.('ui');
+   render(true);return true;
+  }
+  // Hammer drops — Player wins!
+  const winPrice=buyWar.curBid;
+  buyWar=null;
+  soundEffect?.('birth');
+  return auctionBuy(winPrice);
+ }
+ function foldBuy(){buyWar=null;FishEconomy.notice('Bạn đã rút khỏi phiên đấu giá mua.');render(true);}
+ function startSellWar(uid){
+  if(!safe())return fail('Đấu giá tạm đóng trong Raid.');
+  const s=state(),f=fish().find(x=>x.uid===Number(uid));
+  if(s.auction[`${day()}:sell`]||!f||!isVipAuctionFish(f))return fail('Chỉ cá VIP (Lv.3+, Danh hiệu, Vua bể, hoặc Đột biến Gene VIP) mới được lên sàn!');
+  const start=Math.max(120,auctionBid(f));
+  sellWar={day:day(),uid:f.uid,name:f.name,species:f.p.vi,id:f.id,round:1,curBid:start,prevBid:start,done:false,log:[`🔨 Orion mở sàn bán <b>${esc(f.name)}</b> — ${TYCOONS[day()%TYCOONS.length]} trả mở màn <b>${fmt(start)}</b>!`]};
+  soundEffect?.('ui');
+  render(true);return true;
+ }
+ function pushSell(){
+  if(!sellWar||sellWar.done||!safe())return false;
+  const prob=clamp(.82-(sellWar.round-1)*.22,.15,.85);
+  if(Math.random()<prob && sellWar.round<5){
+   sellWar.prevBid=sellWar.curBid;
+   const jump=Math.max(35,Math.round(sellWar.curBid*(.16+Math.random()*.18)/5)*5);
+   sellWar.curBid+=jump; sellWar.round++;
+   const rival=TYCOONS[(day()+sellWar.round*2)%TYCOONS.length];
+   sellWar.log.unshift(`🔥 ${rival} tranh mua nâng lên <b>${fmt(sellWar.curBid)}</b>! (Vòng ${sellWar.round})`);
+   soundEffect?.('birth');
+  }else{
+   const dropBid=Math.max(80,Math.round(sellWar.prevBid*.88/5)*5);
+   sellWar.curBid=dropBid; sellWar.done=true;
+   sellWar.log.unshift(`😬 Đại gia chê đắt bỏ lượt! Phiên chốt ở mức dự phòng <b>${fmt(dropBid)}</b>.`);
+   soundEffect?.('hit');
+  }
+  render(true);return true;
+ }
+ function acceptSell(){
+  if(!sellWar||!safe())return false;
+  const s=state(),key=`${day()}:sell`,f=fish().find(x=>x.uid===sellWar.uid);
+  if(s.auction[key]||!f){sellWar=null;return fail('Cá không còn trong bể hoặc phiên đã xong.');}
+  const finalBid=sellWar.curBid;
+  s.auction[key]=true;
+  if(!FishEconomy.tradeBatch([f.uid],finalBid,'Đấu giá VIP Orion')){delete s.auction[key];return false;}
+  rep('orion',3);record('auction',`Đấu giá VIP bán ${f.name} · ${fmt(finalBid)}`);
+  notify(`🔨 Gõ búa bán ${f.name} với giá ${fmt(finalBid)}!`);
+  sellWar=null;done();return true;
  }
  let tab='market',selectedLine='',qty=1,chosenFish={},lastRender='',lastDay=0;
  const reservePairs=()=>clamp(Math.floor(Number(state().reservePairs)||1),1,3);
@@ -169,11 +251,39 @@
   if(tab==='lines'){const ls=lines();if(!ls.some(l=>l.key===selectedLine))selectedLine=ls[0]?.key||'';const l=ls.find(x=>x.key===selectedLine),available=(l?.fs||[]).filter(f=>extra.has(f.uid)).sort((a,b)=>FishEconomy.sellPrice(a)-FishEconomy.sellPrice(b));qty=clamp(qty,1,Math.max(1,available.length));html=`<p>Quản lý cá giống theo từng <b>phả hệ</b>. Cá ⭐ ưa thích, có danh hiệu, Lv.3+ và Vua bể luôn được bảo vệ.</p><label style="font-weight:700">Giữ <select onchange="Civilization.setPairs(this.value)">${[1,2,3].map(n=>`<option ${reservePairs()===n?'selected':''}>${n}</option>`).join('')}</select> cặp ♂♀ mỗi dòng</label><div class="civ-grid">${ls.map(l=>`<button class="civ-card civ-line ${l.key===selectedLine?'selected':''}" onclick="Civilization.selectLine('${l.key}')"><div class="civ-card-top"><img src="${SPECIES[l.fs[0].id]?.iconUrl||''}" alt=""><div><b>${esc(l.species)} · #${l.fs[0].lineage}</b><small>${esc(l.name)} · F${Math.max(...l.fs.map(f=>f.generation||0))} · ${l.fs.length} cá (${l.fs.filter(f=>extra.has(f.uid)).length} dư)</small>${lineTitleFor(l.fs[0]).length?`<small class="civ-positive">🏆 ${esc(lineTitleFor(l.fs[0]).join(' · '))}</small>`:''}</div></div></button>`).join('')||'<p>Chưa có dòng cá.</p>'}</div>${l?`<section class="civ-card"><h3>${esc(l.name)} · ${esc(l.species)}</h3><small>${available.length} cá dư có thể bán · ${l.fs.length-available.length} cá giống được bảo tồn</small>${available.length?`<div><div class="civ-row" style="border:none"><span>Chọn số cá bán: <b>${qty}/${available.length} con</b></span><b>Thực nhận: ${fmt(FishEconomy.quoteBatch(available.slice(0,qty)))}</b></div><input class="civ-range" type="range" min="1" max="${available.length}" value="${qty}" oninput="Civilization.setQty(this.value)"><button ${disabled} class="hf-btn hf-btn-green" onclick="Civilization.lineSell()">💰 Bán ${qty} cá · ${fmt(FishEconomy.quoteBatch(available.slice(0,qty)))}</button></div>`:'<small>Không có cá dư trong dòng này.</small>'}<div>${l.fs.map(f=>`<div class="civ-row"><span>${esc(f.name)} · F${f.generation} · ${f.gender==='F'?'♀':'♂'} ${extra.has(f.uid)?'':'🔒'}</span><b>${fmt(FishEconomy.sellPrice(f))}</b></div>`).join('')}</div></section>`:''}`;}
   if(tab==='npc')html=`<p>Đơn hàng NPC đổi mỗi 3 ngày. Giao từ cá dư đủ chuẩn (không chạm cá giống cuối).</p><div class="civ-grid">${contracts().map(c=>{const n=npc(c.npc),count=candidates(c).length,gate=(s.rep[n.id]||0)<c.gate,readyOrder=!c.paid&&!gate&&count>=c.qty&&available(n);return `<article class="civ-card"><div class="civ-card-top"><img src="${SPECIES[c.species]?.iconUrl||''}" alt=""><div><b>${n.icon} ${n.name}</b><small>${n.role} · Hạn ngày ${c.end}</small></div></div><p style="margin:2px 0;font-weight:700">${c.qty} × ${esc(requirements(c))}</p><div class="civ-row"><span class="civ-pill ${readyOrder?'civ-positive':''}">Đủ chuẩn ${count}/${c.qty}</span><strong class="civ-positive">${fmt(c.reward)}</strong></div><button class="hf-btn hf-btn-green hf-btn-sm" ${disabled||!readyOrder?'disabled':''} onclick="Civilization.fulfill('${c.key}')">${c.paid?'✅ Đã giao':gate?'🔒 Cần 3 danh tiếng':!available(n)?'🌙 Gặp ban đêm':'📦 Giao đơn'}</button></article>`;}).join('')}</div><h3>Hội cư dân đại dương (14 NPC)</h3><div class="civ-grid">${NPCS.map(n=>`<article class="civ-card"><b>${n.icon} ${n.name}</b><small>${n.role} · Danh tiếng <b>${s.rep[n.id]||0}/100</b> ${available(n)?'':'· 🌙 Đang vắng'}</small></article>`).join('')}</div>`;
   if(tab==='festival')html=`<p>Mỗi ngày mở 2 hạng mục thi (8 hạng mục xoay vòng 4 ngày). Phí 65 xu, cá thi vẫn giữ nguyên trong bể.</p><div class="civ-grid">${schedule().map(c=>{const list=fs.filter(mature),team=teamContest(c);if(!list.some(f=>f.uid===chosenFish[c.id]))chosenFish[c.id]=list[0]?.uid;const f=fs.find(f=>f.uid===chosenFish[c.id]);const used=s.claimed[`${day()}:contest:${c.id}`];return `<article class="civ-card"><h3>${c.icon} ${c.name}</h3><small>${c.desc}</small>${team?'':`<select onchange="Civilization.setFish('${c.id}',this.value)">${list.map(f=>`<option value="${f.uid}" ${f.uid===chosenFish[c.id]?'selected':''}>${esc(f.name)} · F${f.generation}</option>`).join('')}</select>`}<p>Điểm dự kiến: <b class="civ-positive">${Math.round(score(c,team?null:f))}/100</b></p><button ${disabled||used||(!team&&!f)||!fs.length?'disabled':''} class="hf-btn hf-btn-green" onclick="Civilization.enter('${c.id}',${team?0:f?.uid||0})">${used?'✅ Đã thi hôm nay':'🏆 Dự thi · 65 xu'}</button></article>`;}).join('')}</div>${s.lastResult?`<section class="civ-card"><h3>🏅 Kết quả gần nhất: ${esc(s.lastResult.name)} · Hạng ${s.lastResult.rank}/6</h3><small>Ngày ${s.lastResult.day} · Thưởng ${fmt(s.lastResult.prize)}</small>${(s.lastResult.ranking||[]).map((r,i)=>`<div class="civ-row"><span>${i+1}. ${esc(r.name)}</span><b>${r.score}</b></div>`).join('')}</section>`:''}<h3>Lịch lễ hội sắp tới</h3><div class="civ-card">${[1,2,3].map(i=>`<div class="civ-row"><b>Ngày ${day()+i}</b><span>${schedule(day()+i).map(c=>c.icon+' '+c.name).join(' · ')}</span></div>`).join('')}</div>`;
-  if(tab==='auction'){const o=lot(),eligible=fs.filter(f=>mature(f)&&extra.has(f.uid)&&(gene(f).colorLabel||quality(f)>=63||f.generation>=3));html=`<p>Orion mở 1 phiên mua cá giống hiếm và 1 phiên đấu giá bán cá quý mỗi ngày.</p>${o?`<article class="civ-card"><div class="civ-card-top"><img src="${SPECIES[o.id]?.iconUrl||''}" alt=""><div><h3>🐠 Lô cá giống hôm nay</h3><b>${esc(SPECIES[o.id].profile.vi)} · 🎨 ${esc(o.tint.label)}</b><small>Giá mở ${fmt(o.price)} · Giá chốt thắng NPC ${fmt(o.reserve)}</small></div></div><button ${disabled||s.auction[`${day()}:buy`]?'disabled':''} class="hf-btn hf-btn-green" onclick="Civilization.auctionBuy()">${s.auction[`${day()}:buy`]?'✅ Đã bán':'🔨 Chốt mua '+fmt(o.reserve)}</button></article>`:''}<h3>Cá quý dư đủ chuẩn lên sàn</h3><div class="civ-grid">${eligible.map(f=>`<article class="civ-card"><div class="civ-card-top"><img src="${SPECIES[f.id]?.iconUrl||''}" alt=""><div><b>${esc(f.name)} · F${f.generation}</b><small>${esc(f.p.vi)} · ${esc(gene(f).colorLabel||'Gene tốt')}</small></div></div><button ${disabled||s.auction[`${day()}:sell`]?'disabled':''} class="hf-btn hf-btn-yellow" onclick="Civilization.auctionSell(${f.uid})">🔨 Chốt bán ${fmt(auctionBid(f))}</button></article>`).join('')||'<p>Chưa có cá quý dư đủ điều kiện.</p>'}</div>`;}
+  if(tab==='auction'){
+   if(buyWar&&buyWar.day!==day())buyWar=null;
+   if(sellWar&&sellWar.day!==day())sellWar=null;
+   const o=lot(),buyDone=!!s.auction[`${day()}:buy`],sellDone=!!s.auction[`${day()}:sell`];
+   const vipList=fs.filter(f=>!f.favorite&&isVipAuctionFish(f)).sort((a,b)=>auctionBid(b)-auctionBid(a));
+   const buyCard=o?`<article class="civ-card">
+    <div class="civ-card-top"><img src="${SPECIES[o.id]?.iconUrl||''}" alt=""><div><h3>🐠 Lô VIP Hôm Nay (Sẵn Lv.3 + Gene Xịn + 1 Rương Báu)</h3><b>${esc(SPECIES[o.id].profile.vi)} · 🎨 ${esc(o.tint.label)}</b><small>Giá khởi điểm <b>${fmt(o.price)}</b> · Định giá NPC ~${fmt(o.reserve)}</small></div></div>
+    ${buyDone?'<span class="civ-pill civ-positive">✅ Đã kết thúc phiên mua hôm nay</span>':buyWar?`<div class="civ-auction-live">
+      <div class="civ-row"><span>Giá hiện tại (Vòng ${buyWar.round})</span><b class="civ-positive" style="font-size:15px">${fmt(buyWar.curBid)}</b></div>
+      <div class="civ-bid-btns">
+        ${buyWar.round===0?`<button ${disabled} class="hf-btn hf-btn-green hf-btn-sm" onclick="Civilization.bidBuy(0)">🔨 Trả khởi điểm (${fmt(buyWar.curBid)})</button>`:''}
+        <button ${disabled} class="hf-btn hf-btn-blue hf-btn-sm" onclick="Civilization.bidBuy(.06)">+6% (Ép nhẹ)</button>
+        <button ${disabled} class="hf-btn hf-btn-yellow hf-btn-sm" onclick="Civilization.bidBuy(.15)">+15% (Trả mạnh)</button>
+        <button ${disabled} class="hf-btn hf-btn-red hf-btn-sm" onclick="Civilization.bidBuy(.28)">+28% (Chốt gắt)</button>
+        <button class="hf-chip" onclick="Civilization.foldBuy()">Rút lui</button>
+      </div>
+      <div class="civ-bid-log">${buyWar.log.slice(0,5).map(x=>`<div>${x}</div>`).join('')}</div>
+    </div>`:`<button ${disabled} class="hf-btn hf-btn-green" onclick="Civilization.startBuyWar()">🔨 Vào phòng đấu giá (từ ${fmt(o.price)})</button>`}
+   </article>`:'';
+   const sellLive=sellWar?`<article class="civ-card" style="border-color:#f59e0b;background:#fffbeb">
+    <div class="civ-card-top"><img src="${SPECIES[sellWar.id]?.iconUrl||''}" alt=""><div><h3>🔥 Đang Đấu Giá: ${esc(sellWar.name)} (${esc(sellWar.species)})</h3><small>Giá NPC đang trả cao nhất: <b class="civ-positive" style="font-size:14px">${fmt(sellWar.curBid)}</b> · Cơ hội kích giá tiếp: <b>${Math.round(clamp(.82-(sellWar.round-1)*.22,.15,.85)*100)}%</b></small></div></div>
+    <div class="civ-bid-btns">
+      ${!sellWar.done?`<button ${disabled} class="hf-btn hf-btn-yellow" onclick="Civilization.pushSell()">🔥 Kích giá tiếp (rủi ro bỏ phiên!)</button>`:''}
+      <button ${disabled} class="hf-btn hf-btn-green" onclick="Civilization.acceptSell()">🔨 Gõ búa chốt bán ${fmt(sellWar.curBid)}</button>
+    </div>
+    <div class="civ-bid-log">${sellWar.log.slice(0,5).map(x=>`<div>${x}</div>`).join('')}</div>
+   </article>`:'';
+   html=`<p>Phòng Đấu Giá VIP Orion: <b>tranh giá từng vòng với 5 đại gia NPC</b> (tỉ lệ bị ép giảm dần theo giá). Chỉ cá <b>thật sự VIP</b> (Lv.3+, có 🏆 Danh hiệu, 👑 Vua bể, hoặc Đột biến màu + Gene ≥ 72%) mới đủ chuẩn lên sàn bán!</p>${buyCard}${sellLive}<h3>🏆 Cá VIP Của Bạn Đủ Chuẩn Lên Sàn (${vipList.length})</h3>${sellDone?'<p class="civ-pill civ-positive">✅ Đã hoàn thành phiên bán VIP hôm nay.</p>':`<div class="civ-grid">${vipList.map(f=>`<article class="civ-card"><div class="civ-card-top"><img src="${SPECIES[f.id]?.iconUrl||''}" alt=""><div><b>${esc(f.name)} · Lv.${f.level||1} · F${f.generation}</b><small>${esc(f.p.vi)} · ${titleFor(f).length?'🏆 Danh hiệu':f.kills>=2?'👑 Vua bể':gene(f).colorLabel?'🎨 '+esc(gene(f).colorLabel):'Gene VIP'}</small></div></div><button ${disabled||!!sellWar?'disabled':''} class="hf-btn hf-btn-yellow" onclick="Civilization.startSellWar(${f.uid})">🔨 Mở sàn từ ~${fmt(Math.max(120,auctionBid(f)))}</button></article>`).join('')||'<p>Chưa có cá VIP đủ chuẩn (cần Lv.3+, Danh hiệu Lễ hội, Vua bể ≥2 kills, hoặc Đột biến màu + Gene ≥72% — và không khóa ⭐).</p>'}</div>`}`;
+  }
   if(tab==='history')html=`<h3>🏆 Tủ cúp (${s.trophies.length})</h3><div class="civ-grid">${s.trophies.map(t=>`<article class="civ-card"><b>${t.rank===1?'🥇':t.rank===2?'🥈':'🥉'} ${esc(t.contest)}</b><small>${esc(t.fish)} · ${t.score} điểm · Ngày ${t.day}</small></article>`).join('')||'<p>Chưa có huy chương.</p>'}</div><h3>Nhật ký giao dịch & lễ hội</h3>${s.history.map(h=>`<article class="civ-card"><small>Ngày ${h.day}</small>${esc(h.text)}</article>`).join('')||'<p>Chưa có hoạt động.</p>'}`;
   body.innerHTML=header+html;
  }
  function titleHTML(f){const t=titleFor(f),l=lineTitleFor(f);return t.length||l.length?`<div class="civ-card"><b>🏆 Danh hiệu</b><small>${esc(t.join(' · '))}${l.length?' · Dòng vô địch: '+esc(l.join(' · ')):''}</small></div>`:'';}
  function saleBonus(f){return 1+Math.min(.30,titleFor(f).length*.09+lineTitleFor(f).length*.04);}
- window.Civilization={NPCS,CONTESTS,state,syncMarket,scarcity,multiplier,marketLabel,contracts,requirements,candidates,fulfill,schedule,score,enter,rivals,lines,surplus,lineKey,titleFor,lineTitleFor,saleBonus,activePerk,reservePairs,auctionSell,auctionBuy,lot,open,setTab,setPairs,selectLine,setQty,setFish,lineSell,render,titleHTML,reset:()=>{lastDay=0;selectedLine='';chosenFish={};contractCache=null;}};
+ window.Civilization={NPCS,CONTESTS,state,syncMarket,scarcity,multiplier,marketLabel,contracts,requirements,candidates,fulfill,schedule,score,enter,rivals,lines,surplus,lineKey,titleFor,lineTitleFor,saleBonus,activePerk,reservePairs,auctionSell,auctionBuy,startBuyWar,bidBuy,foldBuy,startSellWar,pushSell,acceptSell,lot,open,setTab,setPairs,selectLine,setQty,setFish,lineSell,render,titleHTML,reset:()=>{lastDay=0;selectedLine='';chosenFish={};contractCache=null;buyWar=null;sellWar=null;}};
 })();

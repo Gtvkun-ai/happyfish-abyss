@@ -92,10 +92,8 @@
  function fulfill(key){if(!safe())return fail('Không giao cá trong Raid hoặc ngoài Sinh Tồn.');const c=contracts().find(x=>x.key===key),s=state();if(!c||c.paid||(s.rep[c.npc]||0)<c.gate)return fail('Đơn đã hết hạn, hoàn thành hoặc chưa mở khóa.');
   if(c.npc==='nyx'&&!available(npc(c.npc)))return fail('Nyx chỉ giao dịch ban đêm.');
   const list=candidates(c).slice(0,c.qty);if(list.length<c.qty)return fail('Thiếu cá dư phù hợp. Cá giống và cá quý được giữ lại.');
-  if(!confirm(`Giao ${list.length} cá cho ${npc(c.npc).name}, nhận ${fmt(c.reward)}?`))return false;
-  s.claimed[key]=true;
-  if(!FishEconomy.tradeBatch(list.map(f=>f.uid),c.reward,'Hợp đồng '+npc(c.npc).name)){delete s.claimed[key];return false;}
-  rep(c.npc,2);record('order',`Hoàn thành đơn ${npc(c.npc).name}: ${c.qty} ${requirements(c)} · ${fmt(c.reward)}`);notify('Đã hoàn thành hợp đồng của '+npc(c.npc).name);done();return true;
+  const doFulfill=()=>{s.claimed[key]=true;if(!FishEconomy.tradeBatch(list.map(f=>f.uid),c.reward,'Hợp đồng '+npc(c.npc).name)){delete s.claimed[key];return false;}rep(c.npc,2);record('order',`Hoàn thành đơn ${npc(c.npc).name}: ${c.qty} ${requirements(c)} · ${fmt(c.reward)}`);notify('Đã hoàn thành hợp đồng của '+npc(c.npc).name);done();return true;};
+  return window.hfConfirm?hfConfirm(`Giao ${list.length} cá cho ${npc(c.npc).name}\nPhần thưởng: ${fmt(c.reward)}`,doFulfill,{title:'📦 Giao đơn NPC',okText:'Giao ngay'}):(confirm(`Giao ${list.length} cá cho ${npc(c.npc).name}, nhận ${fmt(c.reward)}?`)?doFulfill():false);
  }
  function available(n){return n.id!=='nyx'||world.dayFloat<.25||world.dayFloat>=.75;}
  const schedule=(d=day())=>[CONTESTS[(d-1)%8],CONTESTS[(d+3)%8]];
@@ -129,17 +127,20 @@
  }
  function enter(id,uid){if(!safe())return fail('Cuộc thi tạm đóng trong Raid.');const c=schedule().find(x=>x.id===id),s=state(),key=`${day()}:contest:${id}`;if(!c||s.claimed[key])return fail('Hạng mục không mở hoặc đã tham gia hôm nay.');
   const f=fish().find(x=>x.uid===Number(uid));if(teamContest(c)?!fish().length:!f||!mature(f))return fail('Cần cá trưởng thành, khỏe mạnh hoặc bể đang có cá.');
-  const fee=65;if(!confirm(`Tham gia ${c.name} với phí ${fmt(fee)}?`))return false;
-  if(!FishEconomy.spend(fee,'Phí dự thi '+c.name))return false;
-  const value=Math.round(score(c,f)),rv=rivals(c);
-  if(window.FestivalStage?.playInteractive){
-   s.claimed[key]=true;
-   FestivalStage.playInteractive(c,teamContest(c)?null:f,value,rv,(finalRanking)=>settleContest(c,f,key,finalRanking));
+  const fee=65;
+  const doEnter=()=>{
+   if(!FishEconomy.spend(fee,'Phí dự thi '+c.name))return false;
+   const value=Math.round(score(c,f)),rv=rivals(c);
+   if(window.FestivalStage?.playInteractive){
+    s.claimed[key]=true;
+    FestivalStage.playInteractive(c,teamContest(c)?null:f,value,rv,(finalRanking)=>settleContest(c,f,key,finalRanking));
+    return true;
+   }
+   const ranking=[...rv,{name:'Bạn',score:value,player:true}].sort((a,b)=>b.score-a.score||Number(!!a.player)-Number(!!b.player));
+   settleContest(c,f,key,ranking);
    return true;
-  }
-  const ranking=[...rv,{name:'Bạn',score:value,player:true}].sort((a,b)=>b.score-a.score||Number(!!a.player)-Number(!!b.player));
-  settleContest(c,f,key,ranking);
-  return true;
+  };
+  return window.hfConfirm?hfConfirm(`Tham gia ${c.icon} ${c.name}\nPhí đăng ký: ${fmt(fee)}\nCá dự thi vẫn được giữ nguyên trong bể.`,doEnter,{title:'🎪 Đăng ký Lễ Hội',okText:'Lên sân khấu!'}):(confirm(`Tham gia ${c.name} với phí ${fmt(fee)}?`)?doEnter():false);
  }
  function auctionBid(f){const base=FishEconomy.sellPrice(f);return Math.floor(base*(1.35+hash('bid',day(),f.uid)*.65));}
  function isVipAuctionFish(f){
@@ -240,7 +241,7 @@
  function selectLine(k){selectedLine=k;qty=1;render(true);}
  function setQty(n){qty=Math.max(1,Math.floor(Number(n)||1));render(true);}
  function setFish(id,v){chosenFish[id]=Number(v);render(true);}
- function lineSell(){if(!safe())return fail('Không bán trong Raid.');const line=lines().find(l=>l.key===selectedLine),extra=surplus(reservePairs());const list=(line?.fs||[]).filter(f=>extra.has(f.uid)).sort((a,b)=>FishEconomy.sellPrice(a)-FishEconomy.sellPrice(b)).slice(0,qty);if(!list.length)return fail('Dòng này không còn cá dư.');const total=FishEconomy.quoteBatch(list);if(!confirm(`Bán ${list.length} cá thuộc ${line.name}, nhận ${fmt(total)}?`))return false;if(!FishEconomy.tradeBatch(list.map(f=>f.uid),total,'Bán dư theo dòng'))return false;done();return true;}
+ function lineSell(){if(!safe())return fail('Không bán trong Raid.');const line=lines().find(l=>l.key===selectedLine),extra=surplus(reservePairs());const list=(line?.fs||[]).filter(f=>extra.has(f.uid)).sort((a,b)=>FishEconomy.sellPrice(a)-FishEconomy.sellPrice(b)).slice(0,qty);if(!list.length)return fail('Dòng này không còn cá dư.');const total=FishEconomy.quoteBatch(list);const doLine=()=>{if(!FishEconomy.tradeBatch(list.map(f=>f.uid),total,'Bán dư theo dòng'))return false;done();return true;};return window.hfConfirm?hfConfirm(`Bán ${list.length} cá thuộc dòng ${line.name}\nThực nhận: ${fmt(total)}`,doLine,{title:'💰 Bán cá theo dòng giống',okText:'Bán ngay'}):(confirm(`Bán ${list.length} cá thuộc ${line.name}, nhận ${fmt(total)}?`)?doLine():false);}
  function open(t='market'){if(!active())return;tab=t;document.getElementById('ecoSellModal')?.close?.();const dlg=document.getElementById('civilizationPanel');if(!dlg?.open)dlg?.showModal?.();render(true);}
  function setTab(t){tab=t;render(true);}
  function render(force=false){const dlg=document.getElementById('civilizationPanel'),body=document.getElementById('civilizationBody');if(!dlg?.open||!body||!active())return;

@@ -140,6 +140,11 @@
 .hf-sl-meter.good{color:#15803d}
 .hf-sl-meter.warn{color:#b45309}
 .hf-sl-meter.bad{color:#b91c1c}
+.hf-confirm-dialog{width:min(430px,92vw)!important;padding:16px!important}
+.hf-cfm-body{display:grid;gap:6px;margin:8px 0 14px;font-size:13.5px;line-height:1.45;color:#0f2d47}
+.hf-cfm-body p{margin:0}
+.hf-cfm-warn{padding:8px 10px;border-radius:9px;background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;font-weight:700;font-size:12.5px}
+.hf-cfm-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .hf-sell-top{display:flex;align-items:center;gap:9px;min-width:0}
 .hf-sell-top img{width:52px;height:44px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
 .hf-sell-top>div{min-width:0;display:grid;gap:2px}

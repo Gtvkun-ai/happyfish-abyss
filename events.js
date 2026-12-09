@@ -1003,6 +1003,7 @@ function handleBossVictory(boss, isTreasureJackpot = false) {
 
 function applyRaidHitToActor(a, dmg, credit, attackerFish = null, isReflect = false) {
   dmg=window.LivingWorld?.attack(a,dmg,attackerFish)??dmg;
+  if (window.Civilization?.activePerk?.()?.kind === 'raidAtk') dmg *= 1.18;
   a.hp = Math.max(0, a.hp - dmg);
   a.hitFlash = 0.22;
   if (attackerFish) eventState.lastAttacker = attackerFish;

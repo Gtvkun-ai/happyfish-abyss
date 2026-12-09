@@ -143,18 +143,52 @@
     for(const f of list)removeFishForSale(f);
     account.sold+=list.length;credit(reward,reason);buildDock();updateSidebarUI();return true;
   }
+  function hfConfirm(msg, onOk, opts = {}) {
+    const dlg = el('hfConfirmModal');
+    const useCustom = typeof HTMLDialogElement !== 'undefined' && dlg && typeof dlg.showModal === 'function';
+    if (!useCustom) {
+      return typeof confirm === 'function' ? (confirm(msg) ? (onOk(), true) : false) : (onOk(), true);
+    }
+    const titleEl = el('hfConfirmTitle'), bodyEl = el('hfConfirmBody'), okBtn = el('hfConfirmOk'), cancelBtn = el('hfConfirmCancel');
+    if (titleEl) titleEl.textContent = opts.title || '🔔 Xác nhận thao tác';
+    if (bodyEl) {
+      const safeLines = String(msg || '').split('\n').filter(Boolean).map(line => {
+        const s = line.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        return s.startsWith('⚠') ? `<p class="hf-cfm-warn">${s}</p>` : `<p>${s}</p>`;
+      }).join('');
+      bodyEl.innerHTML = safeLines;
+    }
+    if (okBtn) {
+      okBtn.textContent = opts.okText || 'Xác nhận';
+      okBtn.className = 'hf-btn ' + (opts.danger ? 'hf-btn-red' : 'hf-btn-green');
+      okBtn.onclick = () => { dlg.close(); onOk(); };
+    }
+    if (cancelBtn) {
+      cancelBtn.textContent = opts.cancelText || 'Hủy';
+      cancelBtn.onclick = () => dlg.close();
+    }
+    if (!dlg.open) dlg.showModal();
+    return true;
+  }
+  window.hfConfirm = hfConfirm;
+
   function sell(uid, skipConfirm = false) {
     if (!active() || !ready) return false;
     if (world.eventState?.active && isRaidEvent()) return reject('Không thể bán cá khi đang Raid!');
     const f = world.fishes.find(a => a.uid === uid); if (!f || f.isBoss || f.isKeeper) return false;
     if (f.favorite) return reject('Cá ưa thích đang khóa bán — bỏ ⭐ trước nếu muốn bán!');
     const value = sellPrice(f);
-    if (window.Civilization && !Civilization.surplus(Civilization.reservePairs()).has(f.uid) && !confirm('Cá này thuộc nhóm giữ giống hoặc có thành tích. Bán có thể mất dòng giống. Tiếp tục?')) return false;
-    if (!skipConfirm && !confirm('Bán ' + f.name + ' · ' + f.p.vi + ' với giá ' + fmt(value) + '?')) return false;
-    if (!removeFishForSale(f)) return false;
-    if (window.FishMarket) buildDock();
-    account.sold++; credit(value, 'Bán ' + f.p.vi); addLog('💰 Đã bán <b>' + f.p.vi + '</b> · ' + fmt(value), 'birth'); updateSidebarUI(); save();
-    return true;
+    const needBreedWarn = !!(window.Civilization && !Civilization.surplus(Civilization.reservePairs()).has(f.uid));
+    const doSell = () => {
+      if (!world.fishes.includes(f) || !removeFishForSale(f)) return false;
+      if (window.FishMarket) buildDock();
+      account.sold++; credit(value, 'Bán ' + f.p.vi); addLog('💰 Đã bán <b>' + f.p.vi + '</b> · ' + fmt(value), 'birth'); updateSidebarUI(); save();
+      renderSellModal(false);
+      return true;
+    };
+    if (skipConfirm && !needBreedWarn) return doSell();
+    const msg = 'Bán ' + f.name + ' · ' + f.p.vi + '\nGiá thực nhận: ' + fmt(value) + (needBreedWarn ? '\n⚠️ Cá này thuộc nhóm giữ giống hoặc có thành tích — bán có thể mất dòng giống!' : '');
+    return hfConfirm(msg, doSell, { title: '💰 Xác nhận bán cá', okText: 'Bán · +' + fmt(value), danger: needBreedWarn });
   }
   let sellFilter = 'all', sellSort = 'priceDesc', keepPairs = 1, sellBatchQty = 6, sellSpeciesId = 'all', lastSellKey = '';
   function demandMatch(f) {
@@ -264,19 +298,26 @@
     const warnLine = sim.lossPct >= 15
       ? `\n⚠️ Lưu ý: Xả ${list.length} con lúc này bị tụt ~${sim.lossPct}% do ngập chợ!`
       : '';
-    if (!confirm('Bán ' + list.length + '/' + fullList.length + ' ' + spLabel + ' (giữ lại ' + keepPairs + ' cặp ♂+♀)\nThực nhận: ' + fmt(sim.realTotal) + warnLine)) return false;
-    let soldN = 0, earned = 0;
-    for (const f of list) {
-      const v = sellPrice(f);
-      if (removeFishForSale(f)) { soldN++; earned += v; }
-    }
-    if (soldN > 0) {
-      if (window.FishMarket) buildDock();
-      account.sold += soldN; credit(earned, 'Bán ' + soldN + ' ' + spLabel);
-      addLog('💰 Đã bán <b>' + soldN + ' ' + spLabel + '</b> · Thực nhận <b>' + fmt(earned) + '</b>', 'birth');
-      updateSidebarUI(); save(); renderSellModal(true);
-    }
-    return soldN > 0;
+    const doBatch = () => {
+      let soldN = 0, earned = 0;
+      for (const f of list) {
+        if (!world.fishes.includes(f)) continue;
+        const v = sellPrice(f);
+        if (removeFishForSale(f)) { soldN++; earned += v; }
+      }
+      if (soldN > 0) {
+        if (window.FishMarket) buildDock();
+        account.sold += soldN; credit(earned, 'Bán ' + soldN + ' ' + spLabel);
+        addLog('💰 Đã bán <b>' + soldN + ' ' + spLabel + '</b> · Thực nhận <b>' + fmt(earned) + '</b>', 'birth');
+        updateSidebarUI(); save(); renderSellModal(true);
+      }
+      return soldN > 0;
+    };
+    return hfConfirm(
+      'Bán ' + list.length + '/' + fullList.length + ' ' + spLabel + ' (giữ lại ' + keepPairs + ' cặp ♂+♀)\nThực nhận: ' + fmt(sim.realTotal) + warnLine,
+      doBatch,
+      { title: '💰 Xác nhận xả kho cá', okText: 'Bán ' + list.length + ' con · +' + fmt(sim.realTotal), danger: sim.lossPct >= 22 }
+    );
   }
   function renderSellModal(force = false) {
     const dlg = el('ecoSellModal'), body = el('ecoSellBody');
@@ -733,16 +774,19 @@
   function manualSave(){if(saveBlocked&&confirm('Save cũ không đọc được. Ghi đè bằng bể hiện tại? Hành động này không hoàn tác.'))saveBlocked=false;if(save())notice('Đã lưu bể');else reject('Không thể lưu. Hãy xuất JSON.');}
   function resetGame(skipConfirm=false){
     if(!active()||!ready)return false;
-    if(!skipConfirm&&typeof confirm==='function'&&!confirm('Xóa toàn bộ bể sinh tồn hiện tại (xu, cá, nâng cấp, nợ, Đền Hồi Sinh) và bắt đầu lại Ngày 1 với 1.500 xu?'))return false;
-    saveBlocked=false;
-    try{localStorage.removeItem(KEY);}catch{}
-    startNew();
-    el('ecoPanel')?.close?.();
-    const m=el('moreTools');if(m)m.open=false;
-    statusUntil=Math.max(statusUntil,performance.now()+5000);
-    buildDock();updateSidebarUI();refresh();save();
-    notice('🔄 Đã tạo lại bể sinh tồn mới!');
-    return true;
+    const doReset=()=>{
+      saveBlocked=false;
+      try{localStorage.removeItem(KEY);}catch{}
+      startNew();
+      el('ecoPanel')?.close?.();
+      const m=el('moreTools');if(m)m.open=false;
+      statusUntil=Math.max(statusUntil,performance.now()+5000);
+      buildDock();updateSidebarUI();refresh();save();
+      notice('🔄 Đã tạo lại bể sinh tồn mới!');
+      return true;
+    };
+    if(skipConfirm)return doReset();
+    return hfConfirm('Xóa toàn bộ bể sinh tồn hiện tại (xu, cá, nâng cấp, nợ, Đền Hồi Sinh) và bắt đầu lại Ngày 1 với 1.500 xu?',doReset,{title:'🔄 Reset Sinh Tồn',okText:'Xóa & Chơi lại',danger:true});
   }
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>5000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});

@@ -47,6 +47,12 @@ function updateNursery(dt){
     const baby=spawnFish(e.id,e.x,e.y-12,e.growth,false,e.parent,e.mate,false,true);
     if(!baby)continue;
     if(nestLv>0){baby.hunger=Math.min(100,baby.hunger+nestLv*5);window.grantFishExp?.(baby,nestLv*12,true);}
+    if(window.FishEconomy?.active?.() && FishEconomy.load() > FishEconomy.capacity()){
+      baby.stunted=true;
+      baby.maxHp=Math.max(6,baby.maxHp*0.78);
+      baby.hp=baby.maxHp;
+      addLog(`🥀 Bể quá tải! <b>${baby.name}</b> nở bị <b>còi cọc (-65% giá bán)</b> — hãy tỉa bớt đàn.`,'env');
+    }
     window.dexHatch?.(baby);
     const mother=world.fishes.find(f=>f.uid===e.motherUid);
     // Stylized nursery behavior for schooling/fighter fish, not for predators, crawlers or salmon.

@@ -119,6 +119,11 @@
 .hf-sell-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:10px;padding-bottom:6px}
 .hf-sell-card{position:relative;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:url(ui/hf/shop_card.png) center/100% 100% no-repeat;box-shadow:0 4px 10px rgba(10,45,70,.16);color:#12364d}
 .hf-card-badge{position:absolute;right:8px;top:7px;padding:1px 7px;border-radius:999px;background:linear-gradient(180deg,#ff6a42,#d6281c);color:#fff;font-size:10px;font-weight:800;box-shadow:0 2px 4px rgba(0,0,0,.22)}
+.hf-card-badge.is-bad{background:linear-gradient(180deg,#64748b,#334155);color:#fef08a}
+.hf-mkt-alert{margin:0 0 8px;padding:8px 11px;border-radius:10px;font-size:12px;line-height:1.4;background:#e0f2fe;border:1.5px solid #7dd3fc;color:#0c4a6e}
+.hf-mkt-alert.is-good{background:#dcfce7;border-color:#4ade80;color:#14532d}
+.hf-mkt-alert.is-warn{background:#fef3c7;border-color:#f59e0b;color:#78350f}
+.hf-mkt-alert.is-danger{background:#fee2e2;border-color:#f87171;color:#7f1d1d}
 .hf-sell-top{display:flex;align-items:center;gap:9px;min-width:0}
 .hf-sell-top img{width:52px;height:44px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
 .hf-sell-top>div{min-width:0;display:grid;gap:2px}

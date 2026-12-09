@@ -36,4 +36,12 @@
 .civ-auction-live{display:grid;gap:8px;padding-top:6px;border-top:1px dashed #cbd5e1}
 .civ-bid-btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .civ-bid-log{display:grid;gap:4px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12px;color:#1e3a5f}
+.civ-pick-grid{display:grid;gap:6px;max-height:220px;overflow-y:auto;padding-right:2px}
+.civ-pick-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;border:1.5px solid #cbd5e1;background:#f8fafc;color:#0f2d47;cursor:pointer;text-align:left;font:inherit;transition:border-color .14s,background .14s}
+.civ-pick-item:hover{border-color:#0284c7;background:#f0f9ff}
+.civ-pick-item.selected{border-color:#0284c7;background:#e0f2fe;box-shadow:0 0 0 2px rgba(2,132,199,.22)}
+.civ-pick-item img{width:38px;height:32px;object-fit:contain;flex-shrink:0}
+.civ-pick-item>div{flex:1;min-width:0;display:grid;gap:1px}
+.civ-pick-item b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.civ-pick-item small{font-size:10.5px;color:#476a88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:520px){.civ-grid{grid-template-columns:1fr}#civilizationPanel{max-height:90dvh}}

@@ -363,41 +363,125 @@
       }
     } else {
       const visible = st.contestants.filter(c => !c.eliminated || (st.stage === 'reveal' && c.eliminatedRound === st.round));
-      const cols = visible.length > 4 ? 3 : 2;
-      visible.forEach((c, i) => {
-        const col = i % cols, row = Math.floor(i / cols);
-        const spacingX = cols === 3 ? 225 : 280;
-        const startX = W * 0.5 - ((cols - 1) * spacingX) * 0.5;
-        const baseY = visible.length === 2 ? 158 : (108 + row * 96);
-        const cx = startX + col * spacingX + Math.sin(st.t * 2.4 + c.phase) * 14;
-        const cy = baseY + Math.sin(st.t * 3.1 + c.phase) * 6;
-        const isOut = st.stage === 'reveal' && c.eliminated;
-        const sz = visible.length === 2 ? 1.2 : 1.0;
+      const isRace = st.contest.id === 'speed';
+      const isBeauty = st.contest.id === 'beauty' || st.contest.id === 'rare';
+      const isFlex = !isRace && !isBeauty;
 
+      if (isRace) {
+        // 🏁 ABYSS RACING: Horizontal swim lanes + checkered finish line + turbo speed burst!
+        const laneTop = 54, laneH = Math.min(44, Math.floor(210 / Math.max(2, visible.length)));
+        const startX = 92, finishX = W - 82;
         ctx.save();
-        if (isOut) ctx.globalAlpha = 0.42;
-        if (c.player) {
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
-          ctx.beginPath(); ctx.arc(cx, cy, 46 + beat * 5, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(cx, cy, 44, 0, Math.PI * 2); ctx.stroke();
+        // Checkered finish strip
+        for (let sq = 0; sq < Math.ceil((visible.length * laneH) / 10); sq++) {
+          ctx.fillStyle = sq % 2 === 0 ? '#f8fafc' : '#0f172a';
+          ctx.fillRect(finishX, laneTop + sq * 10, 10, 10);
+          ctx.fillStyle = sq % 2 === 0 ? '#0f172a' : '#f8fafc';
+          ctx.fillRect(finishX + 10, laneTop + sq * 10, 10, 10);
         }
-        const im = getFishImg(c.speciesId);
-        if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, cx - 40 * sz, cy - 30 * sz, 80 * sz, 60 * sz);
-        else { ctx.fillStyle = c.player ? '#fde047' : '#38bdf8'; ctx.beginPath(); ctx.arc(cx, cy, 24, 0, Math.PI * 2); ctx.fill(); }
-        ctx.font = 'bold 11.5px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillStyle = c.player ? '#fde047' : '#e2e8f0';
-        ctx.fillText(c.player ? `⭐ BẠN · ${c.fishLabel}` : `${c.name} (${c.fishLabel})`, cx, cy + 42 * sz);
+        visible.forEach((c, i) => {
+          const ly = laneTop + i * laneH;
+          ctx.fillStyle = c.player ? 'rgba(253, 224, 71, 0.14)' : (i % 2 ? 'rgba(15, 35, 62, 0.55)' : 'rgba(22, 48, 82, 0.45)');
+          ctx.fillRect(46, ly, W - 92, laneH - 4);
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
+          ctx.strokeRect(46, ly, W - 92, laneH - 4);
 
-        if (st.stage === 'reveal') {
-          ctx.fillStyle = isOut ? '#991b1b' : (c.player ? '#15803d' : '#1e3a8a');
-          ctx.strokeStyle = isOut ? '#fca5a5' : '#fde047'; ctx.lineWidth = 1.5;
-          ctx.fillRect(cx - 38, cy - 50 * sz, 76, 22); ctx.strokeRect(cx - 38, cy - 50 * sz, 76, 22);
-          ctx.fillStyle = '#ffffff'; ctx.font = 'bold 12px system-ui,sans-serif';
-          ctx.fillText(isOut ? `❌ ${c.roundScore}đ` : `✨ ${c.roundScore}đ`, cx, cy - 35 * sz);
-        }
+          const scoreNorm = clamp((c.roundScore || c.baseScore) / 100, 0.25, 1.0);
+          const sprint = st.stage === 'reveal'
+            ? clamp(st.revealT / 1.4, 0, 1) * scoreNorm
+            : (0.18 + ((st.t * (0.28 + scoreNorm * 0.25) + c.phase * 0.17) % 0.65));
+          const cx = startX + sprint * (finishX - startX - 24);
+          const cy = ly + (laneH - 4) * 0.5;
+          const isOut = st.stage === 'reveal' && c.eliminated;
+
+          ctx.save();
+          if (isOut) ctx.globalAlpha = 0.4;
+          // Turbo speed lines behind racing fish!
+          ctx.strokeStyle = c.player ? '#fde047' : '#38bdf8';
+          ctx.lineWidth = c.player ? 2.5 : 1.6;
+          for (let s = 0; s < 3; s++) {
+            const sy = cy + (s - 1) * 7;
+            ctx.beginPath(); ctx.moveTo(cx - 30, sy); ctx.lineTo(cx - 56 - s * 8, sy); ctx.stroke();
+          }
+          const im = getFishImg(c.speciesId);
+          if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, cx - 28, cy - 20, 56, 40);
+          ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'left';
+          ctx.fillStyle = c.player ? '#fde047' : '#e2e8f0';
+          ctx.fillText(c.player ? `⭐ BẠN` : c.name, 54, cy + 4);
+          if (st.stage === 'reveal') {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = isOut ? '#fca5a5' : '#6ee7b7';
+            ctx.fillText(isOut ? `❌ ${c.roundScore}đ` : `🏁 ${c.roundScore}đ`, finishX - 8, cy + 4);
+          }
+          ctx.restore();
+        });
         ctx.restore();
-      });
+      } else {
+        // 👑 BEAUTY CATWALK (gliding back-and-forth runway + sparkles/flashes) OR 🐋 TITAN/BLOODLINE AURA FLEX!
+        if (isBeauty) {
+          ctx.save();
+          const rGrad = ctx.createLinearGradient(80, 0, W - 80, 0);
+          rGrad.addColorStop(0, 'rgba(244, 114, 182, 0.05)');
+          rGrad.addColorStop(0.5, 'rgba(244, 114, 182, 0.28)');
+          rGrad.addColorStop(1, 'rgba(244, 114, 182, 0.05)');
+          ctx.fillStyle = rGrad;
+          ctx.fillRect(60, 74, W - 120, 190);
+          ctx.restore();
+        }
+        const cols = visible.length > 4 ? 3 : 2;
+        visible.forEach((c, i) => {
+          const col = i % cols, row = Math.floor(i / cols);
+          const spacingX = cols === 3 ? 225 : 280;
+          const startX = W * 0.5 - ((cols - 1) * spacingX) * 0.5;
+          const baseY = visible.length === 2 ? 158 : (108 + row * 96);
+          // Beauty fish glide gracefully back & forth flipping direction; Flex fish pulse size & golden aura!
+          const glide = isBeauty ? Math.sin(st.t * 1.9 + c.phase) * 58 : Math.sin(st.t * 2.2 + c.phase) * 12;
+          const glideDir = isBeauty ? (Math.cos(st.t * 1.9 + c.phase) >= 0 ? 1 : -1) : 1;
+          const cx = startX + col * spacingX + glide;
+          const cy = baseY + Math.sin(st.t * 3.1 + c.phase) * (isBeauty ? 10 : 5);
+          const isOut = st.stage === 'reveal' && c.eliminated;
+          const sz = (visible.length === 2 ? 1.2 : 1.0) * (isFlex ? (1 + beat * 0.08) : 1);
+
+          ctx.save();
+          if (isOut) ctx.globalAlpha = 0.42;
+          if (c.player) {
+            ctx.fillStyle = isBeauty ? 'rgba(244, 114, 182, 0.24)' : 'rgba(253, 224, 71, 0.22)';
+            ctx.beginPath(); ctx.arc(cx, cy, 46 + beat * 6, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = isBeauty ? '#f472b6' : '#fde047'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(cx, cy, 44, 0, Math.PI * 2); ctx.stroke();
+          }
+          // Beauty sparkles or Flex royal aura ring
+          if (isBeauty && Math.sin(st.t * 5 + c.phase) > 0.5) {
+            ctx.fillStyle = '#fef08a';
+            ctx.font = '14px system-ui'; ctx.textAlign = 'center';
+            ctx.fillText('✨', cx + Math.cos(st.t * 3 + i) * 34, cy - 22);
+          } else if (isFlex) {
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.arc(cx, cy, 36 + beat * 12, 0, Math.PI * 2); ctx.stroke();
+          }
+          const im = getFishImg(c.speciesId);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(glideDir, 1);
+          if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -40 * sz, -30 * sz, 80 * sz, 60 * sz);
+          else { ctx.fillStyle = c.player ? '#fde047' : '#38bdf8'; ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill(); }
+          ctx.restore();
+
+          ctx.font = 'bold 11.5px system-ui,sans-serif'; ctx.textAlign = 'center';
+          ctx.fillStyle = c.player ? '#fde047' : '#e2e8f0';
+          ctx.fillText(c.player ? `⭐ BẠN · ${c.fishLabel}` : `${c.name} (${c.fishLabel})`, cx, cy + 42 * sz);
+
+          if (st.stage === 'reveal') {
+            ctx.fillStyle = isOut ? '#991b1b' : (c.player ? '#15803d' : '#1e3a8a');
+            ctx.strokeStyle = isOut ? '#fca5a5' : '#fde047'; ctx.lineWidth = 1.5;
+            ctx.fillRect(cx - 38, cy - 50 * sz, 76, 22); ctx.strokeRect(cx - 38, cy - 50 * sz, 76, 22);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 12px system-ui,sans-serif';
+            ctx.fillText(isOut ? `❌ ${c.roundScore}đ` : `✨ ${c.roundScore}đ`, cx, cy - 35 * sz);
+          }
+          ctx.restore();
+        });
+      }
     }
 
     // 3. Rhythm Timing Bar (during 'rhythm' stage!)

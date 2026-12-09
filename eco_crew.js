@@ -97,8 +97,9 @@
     const y = id === 'starfish' ? floorY - 12 : (id === 'dolphin' ? clamp(WATER_TOP + 220, WATER_TOP + 120, floorY - 220) : clamp(world.h * 0.55, WATER_TOP + 140, floorY - 120));
     const actor = {
       id, x: cx + (Math.random() - 0.5) * 260, y, dir: Math.random() < 0.5 ? 1 : -1,
-      frameT: 0, cd: 0.4, atkCd: 0.8, phase: Math.random() * 6.28,
+      frameT: 0, cd: 0.4, atkCd: 0.8, grazeCd: 0, phase: Math.random() * 6.28,
       hp: def.maxHp, maxHp: def.maxHp, hunger: 85, stamina: 95, resting: false,
+      order: 'auto', sheltered: false,
       hitFlash: 0, guardDmg: 0, workCount: 0
     };
     petActors.set(id, actor);
@@ -210,6 +211,18 @@
 
   function clearSelection() { selectedPetId = null; }
 
+  function setPetOrder(id, order) {
+    const pet = petActors.get(id);
+    if (!pet || !['auto', 'shelter', 'come'].includes(order)) return false;
+    pet.order = order;
+    if (order === 'come') pet.resting = false;
+    const msg = order === 'shelter' ? '🛡️ Lệnh trú hang!' : (order === 'come' ? '📍 Đang bơi lại!' : '✨ Chế độ Tự động');
+    addPopup(pet.x, pet.y - 34, msg, '#67e8f9');
+    soundEffect('ui');
+    window.updateSidebarUI?.();
+    return true;
+  }
+
   function renderInspector(body) {
     if (!selectedPetId || !PET_DEFS[selectedPetId]) return false;
     const def = PET_DEFS[selectedPetId];
@@ -225,9 +238,14 @@
     const hpPct = Math.round(clamp((pet.hp / pet.maxHp) * 100, 0, 100));
     const hunPct = Math.round(clamp(pet.hunger, 0, 100));
     const staPct = Math.round(clamp(pet.stamina, 0, 100));
-    const statusTxt = pet.resting
-      ? (pet.hunger < 25 ? '🍽️ Đang đói (hãy rải thức ăn)' : '💤 Đang nghỉ hồi thể lực')
-      : (typeof isRaidEvent === 'function' && isRaidEvent() ? '🛡️ Đang bảo vệ tổ & chiến đấu!' : '✨ Đang tuần tra & làm việc');
+    const statusTxt = pet.sheltered || pet.order === 'shelter'
+      ? '🛡️ Đang trú ẩn an toàn theo lệnh'
+      : pet.order === 'come'
+        ? '📍 Đang bơi lại chỗ bạn / tìm thức ăn'
+        : pet.resting
+          ? (pet.hunger < 25 ? '🍽️ Đang đi tìm cỏ/thức ăn!' : '💤 Đang nghỉ hồi thể lực')
+          : (typeof isRaidEvent === 'function' && isRaidEvent() ? '⚔️ Đang bảo vệ tổ & chiến đấu!' : '✨ Đang tuần tra & làm việc');
+    const ord = pet.order || 'auto';
     body.innerHTML = `
       <div class="insp-head">
         <img src="${def.icon}" alt="" style="width:52px;height:52px;object-fit:contain">
@@ -241,6 +259,11 @@
         <div class="insp-bar"><span>HP</span><div class="bar-wrap"><div class="bar-fill" style="width:${hpPct}%;background:${hpPct > 45 ? '#10b981' : '#f43f5e'}"></div></div><b>${Math.ceil(pet.hp)}/${pet.maxHp}</b></div>
         <div class="insp-bar"><span>No</span><div class="bar-wrap"><div class="bar-fill" style="width:${hunPct}%;background:#f59e0b"></div></div><b>${hunPct}%</b></div>
         <div class="insp-bar"><span>Lực</span><div class="bar-wrap"><div class="bar-fill" style="width:${staPct}%;background:#38bdf8"></div></div><b>${staPct}%</b></div>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:5px;flex-wrap:wrap">
+        <button type="button" class="hf-chip ${ord === 'auto' ? 'active' : ''}" onclick="EcoCrew.setPetOrder('${pet.id}','auto')">✨ Tự động</button>
+        <button type="button" class="hf-chip ${ord === 'come' ? 'active' : ''}" onclick="EcoCrew.setPetOrder('${pet.id}','come')">📍 Gọi lại ăn</button>
+        <button type="button" class="hf-chip ${ord === 'shelter' ? 'active' : ''}" onclick="EcoCrew.setPetOrder('${pet.id}','shelter')">🛡️ Trú hang</button>
       </div>
       <div style="margin-top:8px;font-size:11.5px;color:#cbd5e1;display:grid;gap:3px">
         <div>⚔️ Sức hộ vệ: <b>${def.atk} ATK</b> · Đã gây <b>${Math.round(pet.guardDmg)}</b> sát thương bảo vệ bể</div>
@@ -424,8 +447,9 @@
       }
     }
 
-    // 3. Update Owned Ecosystem Helper Pets (hunger, feeding, stamina, nest/boss defense & 1-day auto-revive!)
+    // 3. Update Owned Ecosystem Helper Pets (obey commands, whole-tank foraging, reef grazing, nest/boss defense & 1-day auto-revive!)
     syncActors();
+    const shelterCmd = !!world.eventState?.shelterOrder;
     const raidActive = typeof isRaidEvent === 'function' && isRaidEvent() && Array.isArray(world.eventState?.actors) && world.eventState.actors.some(a => (a.hp || 0) > 0);
     const activeBoss = raidActive ? world.eventState.actors.find(a => (a.hp || 0) > 0) : null;
     for (const pet of [...petActors.values()]) {
@@ -438,19 +462,147 @@
       pet.frameT += dt * (pet.resting ? 2.5 : 5.5);
       pet.cd -= dt;
       pet.atkCd = Math.max(0, (pet.atkCd || 0) - dt);
+      pet.grazeCd = Math.max(0, (pet.grazeCd || 0) - dt);
       if (pet.hitFlash > 0) pet.hitFlash = Math.max(0, pet.hitFlash - dt);
+      pet.sheltered = false;
 
       // Gentle HP regen when well-fed & out of combat
-      if (!raidActive && pet.hunger >= 50 && pet.hp < pet.maxHp) {
-        pet.hp = Math.min(pet.maxHp, pet.hp + 3.2 * dt);
+      if ((!raidActive || shelterCmd || pet.order === 'shelter') && pet.hunger >= 45 && pet.hp < pet.maxHp) {
+        pet.hp = Math.min(pet.maxHp, pet.hp + 4.0 * dt);
       }
 
       // Passive metabolism
-      pet.hunger = Math.max(0, pet.hunger - (pet.resting ? 0.28 : 0.62) * dt);
+      pet.hunger = Math.max(0, pet.hunger - (pet.resting ? 0.22 : 0.52) * dt);
       if (pet.hunger < 18 || pet.stamina < 12) pet.resting = true;
-      else if (pet.resting && pet.hunger >= 32 && pet.stamina >= 48) pet.resting = false;
+      else if (pet.resting && pet.hunger >= 32 && pet.stamina >= 45) pet.resting = false;
 
-      // Nest & Tank Defense during Boss Raids! (Dolphin charges Boss; Seahorse protects eggs/boss; Starfish guards seabed!)
+      // Priority 1: OBEY TANK-WIDE SHELTER ORDER or INDIVIDUAL SHELTER ORDER!
+      if (shelterCmd || pet.order === 'shelter') {
+        let sx = null, sy = null, bestD = Infinity;
+        for (const c of (world.caves || [])) {
+          const d = Math.hypot(c.x - pet.x, c.y - pet.y);
+          if (d < bestD) { bestD = d; sx = c.x; sy = c.y; }
+        }
+        if (sx === null) {
+          for (const k of (world.kelps || [])) {
+            if ((k.hp ?? 0) > 25) {
+              const d = Math.abs(k.x - pet.x);
+              if (d < bestD) { bestD = d; sx = k.x; sy = floorY - 28; }
+            }
+          }
+        }
+        if (sx !== null) {
+          const dx = sx - pet.x, dy = sy - pet.y, len = Math.max(1, Math.hypot(dx, dy));
+          if (len > 28) {
+            pet.dir = dx >= 0 ? 1 : -1;
+            const spd = pet.id === 'starfish' ? 115 : 225;
+            pet.x = clamp(pet.x + (dx / len) * spd * dt, 50, world.w - 50);
+            pet.y = pet.id === 'starfish' ? floorY - 12 : clamp(pet.y + (dy / len) * spd * dt, WATER_TOP + 60, floorY - 14);
+          } else {
+            pet.sheltered = true;
+            pet.stamina = Math.min(100, pet.stamina + 9 * dt);
+          }
+        }
+        continue;
+      }
+
+      // Priority 2: WHOLE-TANK SMART FOOD SEEKING (cám / thịt anywhere in the 2600px tank!)
+      const wantsFood = pet.hunger < 76 || pet.order === 'come';
+      if (wantsFood && Array.isArray(world.pellets) && world.pellets.length) {
+        let bestP = null, bestPD = Infinity;
+        for (const p of world.pellets) {
+          const d = Math.hypot(p.x - pet.x, p.y - pet.y);
+          if (d < bestPD) { bestPD = d; bestP = p; }
+        }
+        if (bestP) {
+          const dx = bestP.x - pet.x, dy = bestP.y - pet.y, len = Math.max(1, Math.hypot(dx, dy));
+          pet.dir = dx >= 0 ? 1 : -1;
+          const fSpd = pet.id === 'starfish' ? 125 : 220;
+          pet.x = clamp(pet.x + (dx / len) * fSpd * dt, 45, world.w - 45);
+          pet.y = pet.id === 'starfish'
+            ? clamp(pet.y + (dy / len) * 90 * dt, WATER_TOP + 80, floorY - 12) // starfish can float/climb briefly to grab food if hungry!
+            : clamp(pet.y + (dy / len) * fSpd * dt, WATER_TOP + 55, floorY - 14);
+          if (len < 46) {
+            const idx = world.pellets.indexOf(bestP);
+            if (idx >= 0) world.pellets.splice(idx, 1);
+            pet.hunger = Math.min(100, pet.hunger + (bestP.kind === 'meat' ? 42 : 34));
+            pet.stamina = Math.min(100, pet.stamina + 28);
+            pet.resting = false;
+            if (pet.order === 'come' && pet.hunger >= 75) pet.order = 'auto';
+            fxPuffs.push({ x: pet.x, y: pet.y - 14, col: '#fde047', r: 4.5, life: 0.55, max: 0.55 });
+            soundEffect('eat', pet.x, pet.y);
+          }
+          continue;
+        }
+      }
+
+      // Priority 3: OBEY "GỌI LẠI ĂN" (come to camera center if no pellets yet)
+      if (pet.order === 'come') {
+        const tx = clamp(world.cam.x || world.w * 0.5, 100, world.w - 100);
+        const ty = pet.id === 'starfish' ? floorY - 12 : clamp(world.cam.y || world.h * 0.55, WATER_TOP + 90, floorY - 60);
+        const dx = tx - pet.x, dy = ty - pet.y, len = Math.hypot(dx, dy);
+        if (len > 45) {
+          pet.dir = dx >= 0 ? 1 : -1;
+          const spd = pet.id === 'starfish' ? 120 : 210;
+          pet.x = clamp(pet.x + (dx / len) * spd * dt, 50, world.w - 50);
+          pet.y = pet.id === 'starfish' ? floorY - 12 : clamp(pet.y + (dy / len) * spd * dt, WATER_TOP + 60, floorY - 16);
+        } else {
+          pet.order = 'auto';
+        }
+        continue;
+      }
+
+      // Priority 4: SELF-SUFFICIENT FORAGING ON LIVING REEFS / GRASS / WASTE when hungry (< 50) & no pellets dropped!
+      if (pet.hunger < 52 && pet.grazeCd <= 0) {
+        // First check bottom waste for Starfish
+        if (pet.id === 'starfish' && world.wastes.length) {
+          let bestW = world.wastes[0], bestWD = Math.hypot(bestW.x - pet.x, bestW.y - pet.y);
+          for (const w of world.wastes) {
+            const d = Math.hypot(w.x - pet.x, w.y - pet.y);
+            if (d < bestWD) { bestWD = d; bestW = w; }
+          }
+          pet.dir = bestW.x >= pet.x ? 1 : -1;
+          pet.x = clamp(pet.x + pet.dir * 105 * dt, 60, world.w - 60);
+          pet.y = floorY - 12;
+          if (Math.abs(bestW.x - pet.x) < 52) {
+            const idx = world.wastes.indexOf(bestW);
+            if (idx >= 0) world.wastes.splice(idx, 1);
+            world.nh3 = Math.max(0, world.nh3 - 0.9);
+            pet.hunger = Math.min(100, pet.hunger + 24);
+            pet.stamina = Math.min(100, pet.stamina + 18);
+            pet.workCount++;
+            fertilizeNearestReef(pet.x, 4, 0.025);
+          }
+          continue;
+        }
+        // Otherwise graze gently on any healthy Living Reef / kelp grass!
+        let bestK = null, bestKD = Infinity;
+        for (const k of (world.kelps || [])) {
+          if ((k.hp ?? 0) > 28) {
+            const d = Math.abs(k.x - pet.x);
+            if (d < bestKD) { bestKD = d; bestK = k; }
+          }
+        }
+        if (bestK) {
+          const ty = pet.id === 'starfish' ? floorY - 12 : floorY - 56;
+          const dx = bestK.x - pet.x, dy = ty - pet.y, len = Math.max(1, Math.hypot(dx, dy));
+          pet.dir = dx >= 0 ? 1 : -1;
+          const spd = pet.id === 'starfish' ? 105 : 185;
+          pet.x = clamp(pet.x + (dx / len) * spd * dt, 55, world.w - 55);
+          pet.y = pet.id === 'starfish' ? floorY - 12 : clamp(pet.y + (dy / len) * spd * dt, WATER_TOP + 70, floorY - 14);
+          if (len < 52) {
+            bestK.hp = Math.max(15, bestK.hp - 2.5);
+            pet.hunger = Math.min(100, pet.hunger + 26);
+            pet.stamina = Math.min(100, pet.stamina + 22);
+            pet.grazeCd = 2.5;
+            pet.resting = false;
+            fxPuffs.push({ x: pet.x, y: pet.y - 12, col: '#6ee7b7', r: 4.5, life: 0.6, max: 0.6 });
+          }
+          continue;
+        }
+      }
+
+      // Priority 5: Nest & Tank Defense during Boss Raids! (Only when NOT under shelter command!)
       if (activeBoss && !pet.resting) {
         const anchorEgg = pet.id === 'seahorse' && Array.isArray(world.eggs) && world.eggs.length ? world.eggs[0] : null;
         const tx = anchorEgg && Math.hypot(activeBoss.x - anchorEgg.x, activeBoss.y - anchorEgg.y) > 260 ? anchorEgg.x : activeBoss.x;
@@ -476,34 +628,6 @@
         }
         continue;
       }
-
-      // Actively eat dropped food pellets / meat when hungry (< 65)
-      let ateFood = false;
-      if (pet.hunger < 65 && Array.isArray(world.pellets) && world.pellets.length) {
-        let bestP = null, bestPD = 340;
-        for (const p of world.pellets) {
-          const d = Math.hypot(p.x - pet.x, p.y - pet.y);
-          if (d < bestPD) { bestPD = d; bestP = p; }
-        }
-        if (bestP) {
-          const dx = bestP.x - pet.x, dy = bestP.y - pet.y, len = Math.max(1, Math.hypot(dx, dy));
-          pet.dir = dx >= 0 ? 1 : -1;
-          const fSpd = pet.id === 'starfish' ? 68 : 165;
-          pet.x = clamp(pet.x + (dx / len) * fSpd * dt, 50, world.w - 50);
-          pet.y = pet.id === 'starfish' ? floorY - 12 : clamp(pet.y + (dy / len) * fSpd * dt, WATER_TOP + 60, floorY - 16);
-          if (len < 42 || (pet.id === 'starfish' && Math.abs(bestP.x - pet.x) < 42 && bestP.y > floorY - 85)) {
-            const idx = world.pellets.indexOf(bestP);
-            if (idx >= 0) world.pellets.splice(idx, 1);
-            pet.hunger = Math.min(100, pet.hunger + (bestP.kind === 'meat' ? 38 : 28));
-            pet.stamina = Math.min(100, pet.stamina + 24);
-            fxPuffs.push({ x: pet.x, y: pet.y - 14, col: '#fde047', r: 4, life: 0.55, max: 0.55 });
-            soundEffect('eat', pet.x, pet.y);
-          }
-          ateFood = true;
-        }
-      }
-
-      if (ateFood) continue;
 
       if (pet.resting) {
         // Resting & slowly recovering stamina (faster when not starving)
@@ -697,6 +821,7 @@
     isReviving,
     buyPet,
     toggleSandboxPet,
+    setPetOrder,
     damagePet,
     handleClick,
     clearSelection,

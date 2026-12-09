@@ -7,27 +7,27 @@
       name: 'Sao Biển Hồng',
       icon: 'ui/pets/starfish_2.png',
       price: 1200,
-      maxHp: 180,
-      atk: 12,
-      role: 'Bám đáy nuốt chất thải, bón phân Rạn sống & hộ vệ đáy bể (chết tự hồi sinh sau 1 ngày)'
+      maxHp: 160,
+      atk: 8,
+      role: 'Bám đáy dọn chất thải & xác cá trong tầm 650px, bón phân Rạn sống (chết tự hồi sinh sau 2 ngày)'
     },
     seahorse: {
       id: 'seahorse',
       name: 'Cá Ngựa Lam Gom Ngọc',
       icon: 'ui/pets/seahorse_0.png',
       price: 1600,
-      maxHp: 165,
-      atk: 14,
-      role: 'Gom Ngọc & Rương rơi, bảo vệ tổ trứng/cá con khi có Boss (chết tự hồi sinh sau 1 ngày)'
+      maxHp: 150,
+      atk: 9,
+      role: 'Gom Ngọc & Rương rơi, bảo vệ tổ trứng/cá con khi có Boss (chết tự hồi sinh sau 2 ngày)'
     },
     dolphin: {
       id: 'dolphin',
       name: 'Cá Heo Vàng Sục O₂',
       icon: 'ui/pets/dolphin_0.png',
       price: 2200,
-      maxHp: 240,
-      atk: 20,
-      role: 'Sục +0.65 O₂/giây & chủ động lao húc Boss Raid bảo vệ tổ (chết tự hồi sinh sau 1 ngày)'
+      maxHp: 210,
+      atk: 13,
+      role: 'Sục +0.35 O₂/giây & hỗ trợ húc Boss Raid bảo vệ tổ (chết tự hồi sinh sau 2 ngày)'
     }
   };
   const PET_IDS = Object.keys(PET_DEFS);
@@ -135,10 +135,10 @@
     if (pet.hp <= 0) {
       const def = PET_DEFS[pet.id];
       const rmap = reviveMap();
-      rmap[pet.id] = +(nowDayFloat() + 1.0).toFixed(4); // Revives automatically 1 full day later!
+      rmap[pet.id] = +(nowDayFloat() + 2.0).toFixed(4); // Revives automatically 2 full days later!
       petActors.delete(pet.id);
-      addPopup(pet.x, pet.y - 30, `💔 ${def.name} hy sinh! (Hồi sinh sau 1 ngày)`, '#fca5a5');
-      addLog(`💔 <b>${def.name}</b> đã hy sinh khi bảo vệ tổ! Sẽ tự động hồi sinh sau <b>1 ngày</b>.`, 'kill');
+      addPopup(pet.x, pet.y - 30, `💔 ${def.name} hy sinh! (Hồi sinh sau 2 ngày)`, '#fca5a5');
+      addLog(`💔 <b>${def.name}</b> đã hy sinh khi bảo vệ tổ! Sẽ tự động hồi sinh sau <b>2 ngày</b>.`, 'kill');
       if (isSurvival()) { FishEconomy.save(); window.Tides?.reset?.(); }
     }
   }
@@ -269,7 +269,7 @@
       </div>
       <div style="margin-top:8px;font-size:11.5px;color:#cbd5e1;display:grid;gap:3px">
         <div>⚔️ Sức hộ vệ: <b>${def.atk} ATK</b> · Đã gây <b>${Math.round(pet.guardDmg)}</b> sát thương bảo vệ bể</div>
-        <div>📋 Thành tích: <b>${pet.workCount}</b> lần dọn/gom · Chết tự hồi sinh sau <b>1 ngày</b></div>
+        <div>📋 Thành tích: <b>${pet.workCount}</b> lần dọn/gom · Chết tự hồi sinh sau <b>2 ngày</b></div>
         <div style="color:#94a3b8">${def.role}</div>
       </div>`;
     return true;
@@ -733,8 +733,8 @@
 
       if (pet.id === 'starfish') {
         pet.y = floorY - 12;
-        // Starfish prioritizes scavenging bottom corpses/skeletons first!
-        let targetCorpse = null, bestCD = Infinity;
+        // Starfish scavenges nearby bottom corpses within 650px (still needs Crabs/Catfish across the wide tank!)
+        let targetCorpse = null, bestCD = 650;
         for (const c of (world.corpses || [])) {
           if (c.mass <= 0) continue;
           const d = Math.abs(c.x - pet.x);
@@ -744,21 +744,21 @@
           const dx = targetCorpse.x - pet.x;
           pet.dir = dx >= 0 ? 1 : -1;
           if (Math.abs(dx) > 26) {
-            pet.x = clamp(pet.x + Math.sign(dx) * 98 * dt, 50, world.w - 50);
+            pet.x = clamp(pet.x + Math.sign(dx) * 76 * dt, 50, world.w - 50);
           } else {
-            targetCorpse.mass = Math.max(0, targetCorpse.mass - 24 * dt);
-            world.nh3 = Math.max(0, world.nh3 - 0.8 * dt);
-            pet.hunger = Math.min(100, pet.hunger + 14 * dt);
+            targetCorpse.mass = Math.max(0, targetCorpse.mass - 12 * dt);
+            world.nh3 = Math.max(0, world.nh3 - 0.55 * dt);
+            pet.hunger = Math.min(100, pet.hunger + 10 * dt);
             if (targetCorpse.mass <= 0) {
               pet.workCount++;
-              fertilizeNearestReef(targetCorpse.x, 8, 0.045);
+              fertilizeNearestReef(targetCorpse.x, 6, 0.035);
               fxPuffs.push({ x: targetCorpse.x, y: floorY - 12, col: '#f472b6', r: 6, life: 0.7, max: 0.7 });
               addPopup(pet.x, pet.y - 30, '⭐ Dọn sạch xác cá!', '#f9a8d4');
             }
           }
           continue;
         }
-        let target = null, bestD = Infinity;
+        let target = null, bestD = 650;
         for (const w of world.wastes) {
           const d = Math.abs(w.x - pet.x);
           if (d < bestD) { bestD = d; target = w; }
@@ -813,7 +813,7 @@
         if (pet.x < 150) { pet.x = 150; pet.dir = 1; }
         else if (pet.x > world.w - 150) { pet.x = world.w - 150; pet.dir = -1; }
         pet.y = clamp(WATER_TOP + 230 + Math.sin(world.timeSec * 1.6 + pet.phase) * 95, WATER_TOP + 110, floorY - 210);
-        world.o2 = Math.min(100, world.o2 + 0.65 * dt);
+        world.o2 = Math.min(100, world.o2 + 0.35 * dt);
         pet.stamina = Math.max(0, pet.stamina - 1.9 * dt);
         pet.hunger = Math.max(0, pet.hunger - 0.45 * dt);
         if (pet.cd <= 0) {

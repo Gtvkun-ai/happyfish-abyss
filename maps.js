@@ -161,8 +161,9 @@ function blocked(x, y, r = 0) {
   return false;
 }
 
-function lineClear(ax, ay, bx, by, r = 0) {
+function lineClear(ax, ay, bx, by, r = 0, ignoreLivingId = null) {
   for (const c of world.colliders) {
+    if (ignoreLivingId && c.livingId === ignoreLivingId) continue;
     if (c.maxRadius !== null && r <= c.maxRadius) continue;
     const x1 = c.x - r, x2 = c.x + c.w + r, y1 = c.y - r, y2 = c.y + c.h + r;
     if (Math.max(ax, bx) < x1 || Math.min(ax, bx) > x2 || Math.max(ay, by) < y1 || Math.min(ay, by) > y2) continue;
@@ -174,8 +175,16 @@ function lineClear(ax, ay, bx, by, r = 0) {
   return true;
 }
 
+function fishCaveColliderId(f) {
+  if (!f || !(f.hiddenInCave || f.intent === 'ambush' || (f.ambushStrikeUntil || 0) > world.timeSec)) return null;
+  const c = (f.homeCaveIdx >= 0 && world.caves[f.homeCaveIdx]) || world.caves.find(cv => Math.hypot(f.x - cv.x, f.y - cv.y) < Math.max(58, (cv.r || 42) * 1.55));
+  if (!c?.site?.id) return null;
+  return Math.hypot(f.x - c.x, f.y - c.y) < Math.max(68, (c.r || 42) * 1.75) ? c.site.id : null;
+}
+
 function canStrike(f, o) {
-  return lineClear(f.x, f.y, o.x, o.y, 0) && !world.colliders.some(c => c.maxRadius !== null && fishRadius(f) > c.maxRadius && o.x >= c.x && o.x <= c.x + c.w && o.y >= c.y && o.y <= c.y + c.h);
+  const ignoreId = fishCaveColliderId(f);
+  return lineClear(f.x, f.y, o.x, o.y, 0, ignoreId) && !world.colliders.some(c => (!ignoreId || c.livingId !== ignoreId) && c.maxRadius !== null && fishRadius(f) > c.maxRadius && o.x >= c.x && o.x <= c.x + c.w && o.y >= c.y && o.y <= c.y + c.h);
 }
 
 function clampPoint(x, y, r) { return { x: clamp(x, r + 8, world.w - r - 8), y: clamp(y, WATER_TOP + 24, world.h - SAND_H - 18) }; }

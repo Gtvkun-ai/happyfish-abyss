@@ -3,8 +3,8 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const enabled = params.get('mode') !== 'sandbox' && params.get('live') !== '1';
-  const KEY = 'happyfish_abyss_online_s1_v1';
-  const LEGACY_KEYS = ['happyfish_abyss_tank_economy_v1'];
+  const KEY = 'happyfish_abyss_online_s2_v1';
+  const LEGACY_KEYS = ['happyfish_abyss_tank_economy_v1', 'happyfish_abyss_online_s1_v1'];
   const COST = {feed: 5, meat: 12, water: 25, medicine: 35, kelp: 280, insects: 20};
   const BASE = {prey:65, support:90, bottom:145, fighter:240, predator:360};
   const WEIGHT = {prey:0.8, support:0.8, bottom:1.2, fighter:1.8, predator:2.8};
@@ -742,7 +742,7 @@
   function encode(v){return JSON.stringify(v,(k,a)=>omit.has(k)?undefined:a instanceof Map?{$map:[...a]}:a instanceof Set?{$set:[...a]}:typeof a==='number'&&!Number.isFinite(a)?{$num:String(a)}:a);}
   function decode(s){return JSON.parse(s,(k,v)=>{if(['__proto__','constructor','prototype'].includes(k))throw Error('Invalid key');if(v&&typeof v==='object'&&Array.isArray(v.$map))return new Map(v.$map);if(v&&typeof v==='object'&&Array.isArray(v.$set))return new Set(v.$set);if(v&&typeof v==='object'&&v.$num)return v.$num==='-Infinity'?-Infinity:v.$num==='Infinity'?Infinity:0;return v;});}
   const fields=['timeSec','dayFloat','dayCount','speed','o2','nh3','biofilter','temp','userTemp','bubbler','rainTimer','nextFishUid','selectedUid','totalDeaths','bgId','disaster','cam','showIntent','showAtmosphere','eggs','pellets','corpses','kelps','lineages','everyday','ecosystem'];
-  function snapshot(){const tank={};for(const k of fields)tank[k]=world[k];tank.caveOwners=world.caves.map(c=>c.ownerUid);if(window.LivingTerrain){for(const c of world.caves)if(c.site)c.site.ownerUid=c.ownerUid;tank.terrainSites=world.terrainSites||[];}tank.fishes=world.fishes.map(({p,...f})=>f);const event={...eventState,lastAttackerUid:eventState.lastAttacker?.uid??null};delete event.bundleReady;return encode({version:1,account,tank,event,dex:window.dexSnapshot?.()||null,savedAt:Date.now()});}
+  function snapshot(){const tank={};for(const k of fields)tank[k]=world[k];tank.caveOwners=world.caves.map(c=>c.ownerUid);if(window.LivingTerrain){for(const c of world.caves)if(c.site)c.site.ownerUid=c.ownerUid;tank.terrainSites=world.terrainSites||[];}tank.fishes=world.fishes.map(({p,...f})=>f);const event={...eventState,lastAttackerUid:eventState.lastAttacker?.uid??null};delete event.bundleReady;return encode({version:1,season:2,account,tank,event,dex:window.dexSnapshot?.()||null,savedAt:Date.now()});}
   function validate(s){if(!s||s.version!==1||!s.account||!s.tank||!s.event)throw Error('Sai định dạng save');const t=s.tank,a=s.account;if(window.Tides&&!Tides.valid(a.tides))throw Error('Dữ liệu nợ hoặc chợ giống không hợp lệ');
     if(a.upgrades!=null&&(typeof a.upgrades!=='object'||Array.isArray(a.upgrades)||['cave','filter','nest','net'].some(k=>k in a.upgrades&&(!Number.isSafeInteger(a.upgrades[k])||a.upgrades[k]<0||a.upgrades[k]>UPGRADE_MAX))))throw Error('Dữ liệu nâng cấp không hợp lệ');
     if(a.treasures!=null&&(typeof a.treasures!=='object'||Array.isArray(a.treasures)||Object.values(a.treasures).some(v=>!Number.isSafeInteger(v)||v<0||v>9999)))throw Error('Dữ liệu báu vật không hợp lệ');

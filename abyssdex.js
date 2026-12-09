@@ -1,7 +1,7 @@
 'use strict';
 // Research is read-only with respect to simulation. No random draws or simulation mutations.
-const DEX_KEY='happyfish.abyssdex.online_s1.v1';
-try{localStorage.removeItem?.('happyfish.abyssdex.v1');}catch{}
+const DEX_KEY='happyfish.abyssdex.online_s2.v1';
+try{localStorage.removeItem?.('happyfish.abyssdex.v1');localStorage.removeItem?.('happyfish.abyssdex.online_s1.v1');}catch{}
 const DEX_ENTRIES=[...(window.FISH_BUNDLE||[])].sort((a,b)=>a.id-b.id);
 const DEX_BY_ID=new Map(DEX_ENTRIES.map((e,i)=>[e.id,{...e,dexNo:i+1}]));
 const DEX_DIET={omnivore:'Ăn tạp',herbivore:'Ăn thực vật',carnivore:'Ăn thịt',detritivore:'Ăn mùn hữu cơ',scavenger:'Ăn xác'};

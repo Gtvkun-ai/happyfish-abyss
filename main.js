@@ -888,6 +888,7 @@
     const body = document.getElementById('inspectorBody');
     const f = world.fishes.find(x => x.uid === world.selectedUid);
     if (!f) {
+      if (window.EcoCrew?.renderInspector?.(body)) return;
       document.getElementById('inspHint').textContent = '';
       body.className = 'inspector-empty';
       body.innerHTML = 'Click trực tiếp vào bất kỳ con cá nào trong bể để xem HP, độ đói, đặc tính sinh tồn và số mạng hạ gục.';
@@ -1096,6 +1097,7 @@
     const { x, y } = screenToWorld(sx, sy);
     if(window.LivingTerrain?.click(x))return;
     if (window.handleEventClick?.(x, y, sx, sy)) return;
+    if (window.EcoCrew?.handleClick?.(x, y)) return;
     if (world.live?.active) return;
     // Tap any floating Happy Fish gem/treasure drop to collect immediately
     if (Array.isArray(world.treasures) && world.treasures.length) {
@@ -1119,6 +1121,7 @@
     }
 
     if (hit) {
+      window.EcoCrew?.clearSelection?.();
       if(world.selectedUid!==hit.uid) soundEffect('ui');
       world.selectedUid = hit.uid;
       updateSidebarUI();

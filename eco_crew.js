@@ -7,21 +7,27 @@
       name: 'Sao Biển Hồng',
       icon: 'ui/pets/starfish_2.png',
       price: 280,
-      role: 'Bám đáy nuốt chất thải & bón phân Rạn sống (cần ăn cám/thịt & nghỉ hồi thể lực)'
+      maxHp: 180,
+      atk: 12,
+      role: 'Bám đáy nuốt chất thải, bón phân Rạn sống & hộ vệ đáy bể (chết tự hồi sinh sau 1 ngày)'
     },
     seahorse: {
       id: 'seahorse',
       name: 'Cá Ngựa Lam Gom Ngọc',
       icon: 'ui/pets/seahorse_0.png',
       price: 360,
-      role: 'Chủ động bơi gom Ngọc & Rương rơi về Kho ngọc (cần ăn cám & nghỉ hồi thể lực)'
+      maxHp: 165,
+      atk: 14,
+      role: 'Gom Ngọc & Rương rơi, bảo vệ tổ trứng/cá con khi có Boss (chết tự hồi sinh sau 1 ngày)'
     },
     dolphin: {
       id: 'dolphin',
       name: 'Cá Heo Vàng Sục O₂',
       icon: 'ui/pets/dolphin_0.png',
       price: 420,
-      role: 'Bơi tạo dòng sục +0.65 O₂/giây tự nhiên (cần ăn thịt/cám & nghỉ hồi thể lực)'
+      maxHp: 240,
+      atk: 20,
+      role: 'Sục +0.65 O₂/giây & chủ động lao húc Boss Raid bảo vệ tổ (chết tự hồi sinh sau 1 ngày)'
     }
   };
   const PET_IDS = Object.keys(PET_DEFS);
@@ -39,8 +45,34 @@
   }
 
   const sandboxOwned = new Set();
-  const petActors = new Map(); // id -> { id, x, y, dir, frameT, cd, phase }
+  const sandboxRevive = {};
+  const petActors = new Map(); // id -> { id, x, y, dir, frameT, cd, atkCd, phase, hp, maxHp, hunger, stamina, resting, guardDmg, workCount }
+  let selectedPetId = null;
   let fxPuffs = [];
+
+  function nowDayFloat() { return (world.dayCount || 1) + (world.dayFloat || 0); }
+  function reviveMap() {
+    if (isSurvival()) {
+      const acc = window.FishEconomy?._rawAccount?.();
+      if (!acc) return {};
+      if (!acc.ecoPetRevive || typeof acc.ecoPetRevive !== 'object' || Array.isArray(acc.ecoPetRevive)) acc.ecoPetRevive = {};
+      return acc.ecoPetRevive;
+    }
+    return sandboxRevive;
+  }
+  function isReviving(id) {
+    const t = Number(reviveMap()[id]);
+    return Number.isFinite(t) && t > nowDayFloat();
+  }
+  function reviveLeftPct(id) {
+    const t = Number(reviveMap()[id]);
+    if (!Number.isFinite(t)) return 0;
+    return Math.max(0, Math.min(100, Math.round((t - nowDayFloat()) * 100)));
+  }
+  function validRevive(obj) {
+    if (obj == null) return true;
+    return typeof obj === 'object' && !Array.isArray(obj) && Object.entries(obj).every(([k, v]) => PET_IDS.includes(k) && Number.isFinite(v) && v >= 0);
+  }
 
   function isSurvival() { return !!window.FishEconomy?.active?.(); }
   function ownedList() {
@@ -59,21 +91,53 @@
   }
 
   function spawnPetActor(id) {
+    const def = PET_DEFS[id];
     const floorY = world.h - SAND_H - 18;
     const cx = clamp(world.cam.x || world.w * 0.5, 220, world.w - 220);
     const y = id === 'starfish' ? floorY - 12 : (id === 'dolphin' ? clamp(WATER_TOP + 220, WATER_TOP + 120, floorY - 220) : clamp(world.h * 0.55, WATER_TOP + 140, floorY - 120));
-    const actor = { id, x: cx + (Math.random() - 0.5) * 260, y, dir: Math.random() < 0.5 ? 1 : -1, frameT: 0, cd: 0.4, phase: Math.random() * 6.28, hunger: 85, stamina: 95, resting: false };
+    const actor = {
+      id, x: cx + (Math.random() - 0.5) * 260, y, dir: Math.random() < 0.5 ? 1 : -1,
+      frameT: 0, cd: 0.4, atkCd: 0.8, phase: Math.random() * 6.28,
+      hp: def.maxHp, maxHp: def.maxHp, hunger: 85, stamina: 95, resting: false,
+      hitFlash: 0, guardDmg: 0, workCount: 0
+    };
     petActors.set(id, actor);
     return actor;
   }
 
   function syncActors() {
     const owned = new Set(ownedList());
+    const rmap = reviveMap();
+    const now = nowDayFloat();
     for (const id of [...petActors.keys()]) {
-      if (!owned.has(id)) petActors.delete(id);
+      if (!owned.has(id) || isReviving(id)) petActors.delete(id);
     }
     for (const id of owned) {
-      if (!petActors.has(id)) spawnPetActor(id);
+      if (Number.isFinite(Number(rmap[id])) && Number(rmap[id]) <= now) {
+        delete rmap[id];
+        const a = spawnPetActor(id);
+        addLog(`✨ <b>${PET_DEFS[id].name}</b> đã hồi sinh trở lại bảo vệ bể!`, 'birth');
+        addPopup(a.x, a.y - 36, `✨ ${PET_DEFS[id].name} hồi sinh!`, '#6ee7b7');
+        soundEffect('birth', a.x, a.y);
+        if (isSurvival()) { FishEconomy.save(); window.Tides?.reset?.(); }
+      } else if (!isReviving(id) && !petActors.has(id)) {
+        spawnPetActor(id);
+      }
+    }
+  }
+
+  function damagePet(pet, dmg) {
+    if (!pet || dmg <= 0) return;
+    pet.hp = Math.max(0, pet.hp - dmg);
+    pet.hitFlash = 0.25;
+    if (pet.hp <= 0) {
+      const def = PET_DEFS[pet.id];
+      const rmap = reviveMap();
+      rmap[pet.id] = +(nowDayFloat() + 1.0).toFixed(4); // Revives automatically 1 full day later!
+      petActors.delete(pet.id);
+      addPopup(pet.x, pet.y - 30, `💔 ${def.name} hy sinh! (Hồi sinh sau 1 ngày)`, '#fca5a5');
+      addLog(`💔 <b>${def.name}</b> đã hy sinh khi bảo vệ tổ! Sẽ tự động hồi sinh sau <b>1 ngày</b>.`, 'kill');
+      if (isSurvival()) { FishEconomy.save(); window.Tides?.reset?.(); }
     }
   }
 
@@ -122,6 +186,68 @@
     else world.wastes.length = 0;
     fxPuffs = [];
     petActors.clear();
+    selectedPetId = null;
+    for (const k of Object.keys(sandboxRevive)) delete sandboxRevive[k];
+  }
+
+  function handleClick(wx, wy) {
+    for (const pet of petActors.values()) {
+      const hitR = pet.id === 'dolphin' ? 62 : 48;
+      if (Math.hypot(wx - pet.x, wy - pet.y) <= hitR) {
+        selectedPetId = pet.id;
+        world.selectedUid = null;
+        soundEffect('ui');
+        window.updateSidebarUI?.();
+        const app = document.querySelector?.('.app');
+        if (app && app.classList.contains('sidebar-hidden') && !app.classList.contains('zen') && !app.classList.contains('live')) {
+          window.toggleSidebar?.();
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function clearSelection() { selectedPetId = null; }
+
+  function renderInspector(body) {
+    if (!selectedPetId || !PET_DEFS[selectedPetId]) return false;
+    const def = PET_DEFS[selectedPetId];
+    const pet = petActors.get(selectedPetId);
+    const hint = document.getElementById('inspHint');
+    if (hint) hint.textContent = '🐾 Pet Hộ Vệ';
+    body.className = 'inspector-card';
+    if (!pet) {
+      const rev = isReviving(selectedPetId);
+      body.innerHTML = `<div class="insp-head"><img src="${def.icon}" alt="" style="width:48px;height:48px;object-fit:contain"><div><b>${def.name}</b><small style="color:#fca5a5">${rev ? `⏳ Đang hồi sinh (còn ~${reviveLeftPct(selectedPetId)}% ngày)` : 'Chưa có trong bể'}</small></div></div><p style="font-size:12px;color:#cbd5e1;margin:8px 0 0">${def.role}</p>`;
+      return true;
+    }
+    const hpPct = Math.round(clamp((pet.hp / pet.maxHp) * 100, 0, 100));
+    const hunPct = Math.round(clamp(pet.hunger, 0, 100));
+    const staPct = Math.round(clamp(pet.stamina, 0, 100));
+    const statusTxt = pet.resting
+      ? (pet.hunger < 25 ? '🍽️ Đang đói (hãy rải thức ăn)' : '💤 Đang nghỉ hồi thể lực')
+      : (typeof isRaidEvent === 'function' && isRaidEvent() ? '🛡️ Đang bảo vệ tổ & chiến đấu!' : '✨ Đang tuần tra & làm việc');
+    body.innerHTML = `
+      <div class="insp-head">
+        <img src="${def.icon}" alt="" style="width:52px;height:52px;object-fit:contain">
+        <div>
+          <b>${def.name}</b>
+          <span class="role-badge role-support">🐾 Pet Hộ Vệ</span>
+          <small style="display:block;color:#bae6fd;margin-top:2px">${statusTxt}</small>
+        </div>
+      </div>
+      <div class="insp-bars" style="margin-top:8px;display:grid;gap:6px">
+        <div class="insp-bar"><span>HP</span><div class="bar-wrap"><div class="bar-fill" style="width:${hpPct}%;background:${hpPct > 45 ? '#10b981' : '#f43f5e'}"></div></div><b>${Math.ceil(pet.hp)}/${pet.maxHp}</b></div>
+        <div class="insp-bar"><span>No</span><div class="bar-wrap"><div class="bar-fill" style="width:${hunPct}%;background:#f59e0b"></div></div><b>${hunPct}%</b></div>
+        <div class="insp-bar"><span>Lực</span><div class="bar-wrap"><div class="bar-fill" style="width:${staPct}%;background:#38bdf8"></div></div><b>${staPct}%</b></div>
+      </div>
+      <div style="margin-top:8px;font-size:11.5px;color:#cbd5e1;display:grid;gap:3px">
+        <div>⚔️ Sức hộ vệ: <b>${def.atk} ATK</b> · Đã gây <b>${Math.round(pet.guardDmg)}</b> sát thương bảo vệ bể</div>
+        <div>📋 Thành tích: <b>${pet.workCount}</b> lần dọn/gom · Chết tự hồi sinh sau <b>1 ngày</b></div>
+        <div style="color:#94a3b8">${def.role}</div>
+      </div>`;
+    return true;
   }
 
   function fertilizeNearestReef(x, hpGain = 4, growGain = 0.025) {
@@ -294,19 +420,58 @@
       }
     }
 
-    // 3. Update Owned Ecosystem Helper Pets (now with real hunger, food-eating & stamina like real fish!)
+    // 3. Update Owned Ecosystem Helper Pets (hunger, feeding, stamina, nest/boss defense & 1-day auto-revive!)
     syncActors();
-    for (const pet of petActors.values()) {
+    const raidActive = typeof isRaidEvent === 'function' && isRaidEvent() && Array.isArray(world.eventState?.actors) && world.eventState.actors.some(a => (a.hp || 0) > 0);
+    const activeBoss = raidActive ? world.eventState.actors.find(a => (a.hp || 0) > 0) : null;
+    for (const pet of [...petActors.values()]) {
+      if (!petActors.has(pet.id)) continue;
+      const def = PET_DEFS[pet.id];
       ensureSprites();
       if (typeof pet.hunger !== 'number') pet.hunger = 85;
       if (typeof pet.stamina !== 'number') pet.stamina = 95;
+      if (typeof pet.hp !== 'number') { pet.hp = def.maxHp; pet.maxHp = def.maxHp; }
       pet.frameT += dt * (pet.resting ? 2.5 : 5.5);
       pet.cd -= dt;
+      pet.atkCd = Math.max(0, (pet.atkCd || 0) - dt);
+      if (pet.hitFlash > 0) pet.hitFlash = Math.max(0, pet.hitFlash - dt);
+
+      // Gentle HP regen when well-fed & out of combat
+      if (!raidActive && pet.hunger >= 50 && pet.hp < pet.maxHp) {
+        pet.hp = Math.min(pet.maxHp, pet.hp + 3.2 * dt);
+      }
 
       // Passive metabolism
       pet.hunger = Math.max(0, pet.hunger - (pet.resting ? 0.28 : 0.62) * dt);
       if (pet.hunger < 18 || pet.stamina < 12) pet.resting = true;
       else if (pet.resting && pet.hunger >= 32 && pet.stamina >= 48) pet.resting = false;
+
+      // Nest & Tank Defense during Boss Raids! (Dolphin charges Boss; Seahorse protects eggs/boss; Starfish guards seabed!)
+      if (activeBoss && !pet.resting) {
+        const anchorEgg = pet.id === 'seahorse' && Array.isArray(world.eggs) && world.eggs.length ? world.eggs[0] : null;
+        const tx = anchorEgg && Math.hypot(activeBoss.x - anchorEgg.x, activeBoss.y - anchorEgg.y) > 260 ? anchorEgg.x : activeBoss.x;
+        const ty = pet.id === 'starfish' ? floorY - 12 : (anchorEgg && tx === anchorEgg.x ? anchorEgg.y - 24 : activeBoss.y);
+        const dx = tx - pet.x, dy = ty - pet.y, len = Math.max(1, Math.hypot(dx, dy));
+        pet.dir = dx >= 0 ? 1 : -1;
+        const gSpd = pet.id === 'dolphin' ? 190 : (pet.id === 'seahorse' ? 165 : 68);
+        pet.x = clamp(pet.x + (dx / len) * gSpd * dt, 60, world.w - 60);
+        pet.y = pet.id === 'starfish' ? floorY - 12 : clamp(pet.y + (dy / len) * gSpd * dt, WATER_TOP + 60, floorY - 20);
+        pet.stamina = Math.max(0, pet.stamina - 2.2 * dt);
+        const distBoss = Math.hypot(activeBoss.x - pet.x, activeBoss.y - pet.y);
+        if (distBoss < 135 && pet.atkCd <= 0) {
+          pet.atkCd = pet.id === 'dolphin' ? 1.9 : 2.5;
+          activeBoss.hp = Math.max(0, activeBoss.hp - def.atk);
+          activeBoss.hitFlash = 0.2;
+          pet.guardDmg += def.atk;
+          soundEffect('hit', activeBoss.x, activeBoss.y);
+          if (typeof addShockwave === 'function') addShockwave(pet.x, pet.y, '#38bdf8', 58);
+          addPopup(activeBoss.x, activeBoss.y - 42, `🛡️ ${def.name} -${def.atk}`, '#67e8f9');
+          // Boss retaliates! Pet can fall in battle and revive 1 day later
+          const retal = Math.round((16 + Math.random() * 14) * (world.eventState?.bossDmgMul || 1));
+          damagePet(pet, retal);
+        }
+        continue;
+      }
 
       // Actively eat dropped food pellets / meat when hungry (< 65)
       let ateFood = false;
@@ -362,6 +527,7 @@
             if (idx >= 0) world.wastes.splice(idx, 1);
             world.nh3 = Math.max(0, world.nh3 - 0.9);
             pet.hunger = Math.min(100, pet.hunger + 14); // eating waste feeds starfish too!
+            pet.workCount++;
             fertilizeNearestReef(pet.x, 4, 0.025);
           }
         } else {
@@ -388,7 +554,7 @@
           pet.hunger = Math.max(0, pet.hunger - 0.55 * dt);
           if (len < 42) {
             const idx = world.treasures.indexOf(target);
-            if (idx >= 0) window.collectTreasure?.(idx, 'Cá Ngựa Lam');
+            if (idx >= 0) { window.collectTreasure?.(idx, 'Cá Ngựa Lam'); pet.workCount++; }
           }
         } else {
           pet.stamina = Math.min(100, pet.stamina + 3.2 * dt);
@@ -456,11 +622,29 @@
       const flip = pet.id === 'dolphin' ? (pet.dir < 0 ? -1 : 1) : (pet.id === 'seahorse' ? (pet.dir > 0 ? -1 : 1) : 1);
       ctx.scale(flip, 1);
       if (pet.resting) ctx.globalAlpha = 0.72;
+      if (pet.hitFlash > 0) ctx.globalAlpha = 0.55;
       const w = pet.id === 'dolphin' ? 114 : (pet.id === 'seahorse' ? 56 : 62);
       const h = pet.id === 'dolphin' ? 72 : (pet.id === 'seahorse' ? 78 : 61);
       if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -w * 0.5, -h * 0.5, w, h);
       else { ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
+      if (selectedPetId === pet.id) {
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.arc(pet.x, pet.y, pet.id === 'dolphin' ? 54 : 40, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+      if (pet.hp < pet.maxHp * 0.98) {
+        const bw = 44, bx = pet.x - bw * 0.5, by = pet.y - (pet.id === 'seahorse' ? 46 : 40);
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(bx, by, bw, 4);
+        ctx.fillStyle = pet.hp / pet.maxHp > 0.45 ? '#10b981' : '#f43f5e';
+        ctx.fillRect(bx, by, bw * clamp(pet.hp / pet.maxHp, 0, 1), 4);
+        ctx.restore();
+      }
       if (pet.resting || (pet.hunger ?? 100) < 42 || (pet.stamina ?? 100) < 30) {
         ctx.save();
         ctx.font = 'bold 11px system-ui,sans-serif';
@@ -489,7 +673,13 @@
     return `<div class="tide-bm-head" style="margin-top:12px"><h3>🐾 Pet Hệ Sinh Thái (Vĩnh Viễn · Tối đa 1/loài)</h3><small>Tự dọn chất thải đáy, chủ động gom ngọc rơi &amp; sục O₂ tự nhiên</small></div><div class="tide-stock">${PET_IDS.map(id => {
       const d = PET_DEFS[id];
       const has = owned.has(id);
-      return `<article><img src="${d.icon}" alt="${d.name}"><div><b>${d.name}</b><small>${d.role}</small><button class="hf-btn ${has ? 'hf-btn-blue' : 'hf-btn-green'}" onclick="EcoCrew.buyPet('${id}')" ${has || (isSurvival() && cash < d.price) ? 'disabled' : ''}>${has ? '✅ Đang nuôi trong bể' : `<img src="ui/hf/coin.png" alt="">${window.FishEconomy?.fmt?.(d.price) || d.price + ' xu'} · Mua`}</button></div></article>`;
+      const rev = has && isReviving(id);
+      const btnText = rev
+        ? `⏳ Hồi sinh (~${reviveLeftPct(id)}% ngày)`
+        : has
+          ? '✅ Đang nuôi trong bể'
+          : `<img src="ui/hf/coin.png" alt="">${window.FishEconomy?.fmt?.(d.price) || d.price + ' xu'} · Mua`;
+      return `<article><img src="${d.icon}" alt="${d.name}"><div><b>${d.name}</b><small>${d.role}</small><button class="hf-btn ${has ? 'hf-btn-blue' : 'hf-btn-green'}" onclick="EcoCrew.buyPet('${id}')" ${has || (isSurvival() && cash < d.price) ? 'disabled' : ''}>${btnText}</button></div></article>`;
     }).join('')}</div>`;
   }
 
@@ -499,8 +689,14 @@
     hasPet,
     ownedList,
     validPets,
+    validRevive,
+    isReviving,
     buyPet,
     toggleSandboxPet,
+    damagePet,
+    handleClick,
+    clearSelection,
+    renderInspector,
     tick,
     render,
     shopHtml,

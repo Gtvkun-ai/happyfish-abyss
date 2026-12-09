@@ -981,22 +981,24 @@
       const annoyedPred = canAutoSnap && (f.annoyCd || 0) <= 0;
       const inAmbushCover = oldIntent === 'ambush' || (f.p.group === 'predator' && f.hiddenInCave && !truceActive);
       const activeAmbush = (f.ambushStrikeUntil || 0) > world.timeSec;
-      const ambushHungry = f.hunger < 45 || f.isFrenzy || bloodMoon;
+      const ambushHungerThresh = clamp(42 + aggrPct * 0.45, 22, 72);
+      const ambushHungry = f.hunger < ambushHungerThresh || f.isFrenzy || bloodMoon;
       const ambushReady = ((inAmbushCover && (f.ambushCd || 0) <= world.timeSec) || activeAmbush) && (oldIntent === 'ambush' || activeAmbush || f.hunger < 94);
       const wantsHunt = !sirenPeace && !truceActive && (!losingBadly || bloodMoon || (isFierce && f.hunger < 14)) && (bloodMoon || ambushReady || (aggr > -38 && f.hunger < huntThreshold) || f.isFrenzy || (aggr >= 25 && f.hunger < 82) || annoyedPred || (hungry && f.p.diet !== 'herbivore' && f.p.diet !== 'detritivore' && f.p.diet !== 'scavenger'));
-      const ambushDetectRange = activeAmbush ? (f.ambushLethal ? Math.max(sight, 420) : 175) : (ambushHungry ? Math.min(Math.max(sight, 220), 265) : 150);
+      const ambushPlayRange = clamp(155 + aggrPct * 0.85, 120, 205);
+      const ambushDetectRange = activeAmbush ? (f.ambushLethal ? Math.max(sight, 420) : ambushPlayRange + 25) : (ambushHungry ? Math.min(Math.max(sight, 220), 265) : ambushPlayRange);
       const huntable=o=>o.id!==f.id &&
         !(f.giveUpUid === o.uid && world.timeSec < (f.giveUpUntil || 0)) &&
         dTo(o)<((activeAmbush && f.huntTarget===o.uid) ? ambushDetectRange : ambushReady ? ambushDetectRange : (isFedSnap ? snapRange : sight)) &&
-        fishSize(o)<size*(bloodMoon?1.45:hungry?1.55:ambushReady?1.25:f.isFrenzy?1.15:aggr>=25?1.08:.90) &&
+        fishSize(o)<size*(bloodMoon?1.45:hungry?1.55:ambushReady?(aggrPct>=20?1.30:1.18):f.isFrenzy?1.15:aggr>=25?1.08:.90) &&
         (!hasTrait(o,'doctorFish') || hungry) &&
         (!hasTrait(f,'surfaceDash') || hungry || bloodMoon || o.y<WATER_TOP+300) &&
-        (!hasTrait(f,'caveAmbush') || f.homeCaveIdx<0 || !world.caves[f.homeCaveIdx] || hungry || (activeAmbush && f.ambushLethal) || dist(o.x,o.y,world.caves[f.homeCaveIdx].x,world.caves[f.homeCaveIdx].y)<(ambushHungry?300:185)) &&
+        (!hasTrait(f,'caveAmbush') || f.homeCaveIdx<0 || !world.caves[f.homeCaveIdx] || hungry || (activeAmbush && f.ambushLethal) || dist(o.x,o.y,world.caves[f.homeCaveIdx].x,world.caves[f.homeCaveIdx].y)<(ambushHungry?300:ambushPlayRange+45)) &&
         !(o.rescueProtectUntil > world.timeSec) && !knowsPoison(f,o) && canSee(f,o);
       if(wantsHunt && !f.exhausted && (!hasTrait(f,'blindSonar') || isNight)){
         const held=others.find(o=>o.uid===f.huntTarget && huntable(o));
         const prey=held || closest(others.filter(huntable),o=>dTo(o)+(o.hp/o.maxHp)*22);
-        const huntScore = bloodMoon?115:hungry?102:ambushReady?((activeAmbush && f.ambushLethal)?98:(ambushHungry?88:74)):((isFedSnap && aggrPct < 22 ? 52 : 63)+(f.isFrenzy?20:0));
+        const huntScore = bloodMoon?115:hungry?102:ambushReady?((activeAmbush && f.ambushLethal)?98:(ambushHungry?88:(aggrPct>=20?80:72))):((isFedSnap && aggrPct < 22 ? 52 : 63)+(f.isFrenzy?20:0));
         if(prey) offer('hunt',huntScore,prey);
       }
       if(!truceActive && hasTrait(f,'territorial') && world.caves[f.homeCaveIdx] && (!speciesEnabled()||world.caves[f.homeCaveIdx].ownerUid===f.uid) && !f.exhausted && (f.caveWarnCd||0)<=world.timeSec){
@@ -1056,7 +1058,7 @@
       f.intent=mode;
       let staminaRate=9, arrive=false;
       const attacking=['hunt','grudge','mob','nip','bodyguard','duel'].includes(mode);
-      if(!attacking){f.huntTarget=null;f.dashLeft=0;f.ambushStrikeUntil=0;f.ambushLethal=false;}
+      if(!attacking){f.huntTarget=null;f.dashLeft=0;f.ambushStrikeUntil=0;f.ambushLethal=false;f.ambushBitOnce=false;}
       if(mode!=='eggRaid' && f.everyday) f.everyday.raidEgg=null;
       f.burstTimer = Math.max(0, (f.burstTimer || 0) - dt);
       f.burstCd = Math.max(0, (f.burstCd || 0) - dt);
@@ -1170,31 +1172,36 @@
         if(f.huntTarget!==target.uid){f.huntTarget=target.uid;f.dashLeft=0;f.chaseSec=0;}
         if(mode==='hunt' && inAmbushCover && (f.ambushStrikeUntil||0)<=world.timeSec){
           f.ambushLethal = ambushHungry;
+          f.ambushBitOnce = false;
           if(f.ambushLethal){
-            f.ambushStrikeUntil = world.timeSec + 9.5;
+            f.ambushStrikeUntil = world.timeSec + clamp(8.5 + aggrPct * 0.06, 6.5, 11.5);
             f.stamina = Math.max(f.stamina, 56);
             f.exhausted = false;
             f.dashLeft = Math.max(f.dashLeft, 1.15);
             soundEffect('dash', f.x, f.y, size / 100);
             addPopup(f.x, f.y - 26, '⚡ Phục kích!', '#fb923c');
           }else{
-            f.ambushStrikeUntil = world.timeSec + 2.2;
-            f.dashLeft = Math.max(f.dashLeft, 0.55);
+            const snapSec = clamp(2.1 + aggrPct * 0.032, 1.2, 3.6);
+            f.ambushStrikeUntil = world.timeSec + snapSec;
+            f.dashLeft = Math.max(f.dashLeft, clamp(0.60 + aggrPct * 0.005, 0.45, 0.85));
             soundEffect('dash', f.x, f.y, size / 100);
-            addPopup(f.x, f.y - 24, '😜 Táp đùa!', '#fde047');
+            addPopup(f.x, f.y - 24, aggrPct >= 20 ? '💥 Táp gắt!' : '😜 Táp đùa!', aggrPct >= 20 ? '#fb923c' : '#fde047');
           }
         }
         const isAmbushKill = mode === 'hunt' && (f.ambushStrikeUntil || 0) > world.timeSec && !!f.ambushLethal;
         const isAmbushPlay = mode === 'hunt' && (f.ambushStrikeUntil || 0) > world.timeSec && !f.ambushLethal;
+        const playChaseMax = clamp(2.1 + aggrPct * 0.032, 1.2, 3.6);
+        const playAbandonDist = clamp(170 + aggrPct * 0.9, 135, 225);
         f.chaseSec = (f.chaseSec || 0) + dt;
-        // Smart chase abort: only commit to a long chase when truly hungry; fed ambushers give up after a short playful lunge.
+        // Personality-driven ambush abort: fed predators snap briefly; fast prey that breaks out escapes cleanly, slow trapped prey gets finished off!
+        const preyBrokeAway = isAmbushPlay && (f.chaseSec > playChaseMax || d > playAbandonDist || (f.ambushBitOnce && d > strike * 1.75));
         if (mode === 'hunt' && (
-          (isAmbushPlay && (f.chaseSec > 1.9 || d > 190)) ||
+          preyBrokeAway ||
           (!isAmbushPlay && f.chaseSec > (isAmbushKill ? 10.5 : 5.2) && d > strike * 1.35 && (f.stamina < (isAmbushKill ? 10 : 30) || (!hungry && !isFierce && !isAmbushKill)))
         )) {
-          if (isAmbushPlay) { f.ambushCd = world.timeSec + 8; }
+          if (isAmbushPlay) { f.ambushCd = world.timeSec + clamp(13 - aggrPct * 0.1, 7, 18); }
           else { f.giveUpUid = target.uid; f.giveUpUntil = world.timeSec + 6.5; }
-          f.huntTarget = null; f.dashLeft = 0; f.chaseSec = 0; f.ambushStrikeUntil = 0; f.ambushLethal = false;
+          f.huntTarget = null; f.dashLeft = 0; f.chaseSec = 0; f.ambushStrikeUntil = 0; f.ambushLethal = false; f.ambushBitOnce = false;
         }
         f.dashLeft=Math.max(0,f.dashLeft-dt);
         const dashRange=mode==='duel'?240:isAmbushKill?225:(hasTrait(f,'suctionStrike')?160:136);
@@ -1210,20 +1217,21 @@
         } else {
           f.tx=target.x+target.vx*lead;f.ty=target.y+target.vy*lead;
         }
-        const ambushBurst = isAmbushKill ? 1.24 : isAmbushPlay ? 1.08 : (oldIntent === 'ambush' ? 1.15 : 1);
-        spd*=(dashing?(hasTrait(f,'surfaceDash')?2.45:isAmbushKill?2.20:isAmbushPlay?1.75:2.05):mode==='duel'?1.42:mode==='nip'?1.3:(isFedSnap && !isAmbushKill?1.05:.92))*ambushBurst;
+        const ambushBurst = isAmbushKill ? 1.24 : isAmbushPlay ? clamp(1.06 + aggrPct * 0.003, 0.96, 1.20) : (oldIntent === 'ambush' ? 1.15 : 1);
+        spd*=(dashing?(hasTrait(f,'surfaceDash')?2.45:isAmbushKill?2.20:isAmbushPlay?1.78:2.05):mode==='duel'?1.42:mode==='nip'?1.3:(isFedSnap && !isAmbushKill?1.05:.92))*ambushBurst;
         staminaRate=mode==='duel'?12:(dashing?-43:mode==='nip'?-7:7);
         const hitDist = mode==='duel' ? strike * 1.32 : strike;
         if(d<hitDist && canStrike(f,target) && f.biteCd<=0 && (dashing || mode==='duel' || mode==='nip' || isFedSnap || isAmbushPlay || d<strike*.75)){
           const nip=mode==='nip'||(hasTrait(f,'finNip') && fishSize(target)>size*1.12 && mode!=='grudge' && mode!=='mob' && mode!=='duel');
-          const fedCalmWarn=isAmbushPlay || (isFedSnap && !isAmbushKill && mode==='hunt' && aggrPct<22);
-          f.biteCd=mode==='duel'?0.85:(nip?2.8:fedCalmWarn?2.2:isAmbushKill?0.85:1.15); f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?5:14));
-          if(isFedSnap && !isAmbushKill) f.annoyCd = aggrPct >= 22 ? (7 + Math.random() * 4) : (aggrPct >= 5 ? (18 + Math.random() * 7) : (34 + Math.random() * 16));
+          const fedCalmWarn=!isAmbushPlay && isFedSnap && !isAmbushKill && mode==='hunt' && aggrPct<22;
+          f.biteCd=mode==='duel'?0.85:(nip?2.8:fedCalmWarn?2.2:isAmbushKill?0.85:clamp(1.15 - aggrPct * 0.006, 0.82, 1.45)); f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?5:14));
+          if(isFedSnap && !isAmbushKill && !isAmbushPlay) f.annoyCd = aggrPct >= 22 ? (7 + Math.random() * 4) : (aggrPct >= 5 ? (18 + Math.random() * 7) : (34 + Math.random() * 16));
           if(hasTrait(f,'territorial') && world.caves[f.homeCaveIdx]?.ownerUid===f.uid && f.hunger>=70 && aggrPct<20) f.caveWarnCd = world.timeSec + 5.5;
           playEat(f);
           let dmg=f.p.atk*f.growth*f.genes.sizeGene*getEvoTier(f.level).dmgMul*(f.buffTimer>0?1.30:1)*(bloodMoon?1.45:1)*(1+Math.max(-.35,aggr*.005));
           if(isAmbushKill){ dmg *= 1.25; f.ambushStrikeUntil = Math.max(f.ambushStrikeUntil || 0, world.timeSec + 6.5); }
-          if(fedCalmWarn) dmg *= isAmbushPlay ? 0.38 : (aggrPct >= 5 ? 0.65 : 0.45);
+          if(isAmbushPlay) dmg *= clamp(0.68 + aggrPct * 0.005, 0.45, 0.95);
+          else if(fedCalmWarn) dmg *= (aggrPct >= 5 ? 0.65 : 0.45);
           if(nip){dmg*=.32*clamp(size/fishSize(target),.18,1);dmg=Math.min(dmg,target.maxHp*.045);f.nipRetreat=2.4;f.nipVictim=target.uid;target.memory.grudge={uid:f.uid,until:world.timeSec+28};}
           else if(fishSize(target)>size) dmg*=clamp(size/fishSize(target),.25,1);
           if(mode==='mob') dmg*=1.12;
@@ -1246,10 +1254,13 @@
             f.vx -= rx * 120; f.vy -= ry * 85;
           } else if (dmg > 0) {
             window.LivingWorld?.hurt(target,f,dmg);window.Ecosystem?.hurt(target,f);
-            if(isAmbushPlay) target.hp = Math.max(Math.min(target.hp, Math.max(1, target.maxHp * 0.22)), target.hp - dmg);
-            else if(fedCalmWarn && target.hp > target.maxHp * 0.18) target.hp = Math.max(target.maxHp * 0.18, target.hp - dmg);
-            else if(!fedCalmWarn) target.hp -= dmg;
-            if(isAmbushPlay){ f.ambushStrikeUntil=0; f.huntTarget=null; f.dashLeft=0; f.ambushLethal=false; f.ambushCd=world.timeSec+14+Math.random()*8; }
+            if(fedCalmWarn && target.hp > target.maxHp * 0.18) target.hp = Math.max(target.maxHp * 0.18, target.hp - dmg);
+            else target.hp -= dmg;
+            if(isAmbushPlay){
+              f.ambushBitOnce = true;
+              if(aggrPct < -10){ f.ambushStrikeUntil=0; f.huntTarget=null; f.dashLeft=0; f.ambushLethal=false; f.ambushBitOnce=false; f.ambushCd=world.timeSec+14+Math.random()*6; }
+              else if(target.hp > 0){ f.ambushStrikeUntil = Math.max(f.ambushStrikeUntil || 0, world.timeSec + f.biteCd + 0.45); }
+            }
             window.dexEvent?.(f,nip?'nip':'strike');rememberSpeciesPlace(target,'danger',target.x,target.y,1.5);rememberSpeciesPlace(f,'food',target.x,target.y,.8);target.hitFlash=.28;target.panicTimer=1.5;
             if(bloodMoon && dmg>0){ const ls=dmg*0.40; f.hp=Math.min(f.maxHp,f.hp+ls); if(ls>=3) addPopup(f.x,f.y-26,`🩸+${Math.round(ls)}`,'#fb7185'); }
             target.memory.alarm={uid:f.uid,until:world.timeSec+3.2};
@@ -1263,7 +1274,7 @@
               f.vx -= ((target.x-f.x)/(d||1))*175; f.hitFlash=0.25;
               addPopup(target.x,target.y-26,'🐡 Phồng Gai!','#fde047');
             }
-            if(dead){f.ambushStrikeUntil=0;f.ambushLethal=false;f.huntTarget=null;f.ambushCd=world.timeSec+5.5;f.hunger=Math.min(100,f.hunger+(nip?5:44));growFish(f,.06);f.hp=Math.min(f.maxHp,f.hp+Math.min(hasTrait(f,'abyssalGulper')?42:28,f.maxHp*(hasTrait(f,'abyssalGulper')?0.26:0.18)));killFish(target,'bị ăn thịt',f);}
+            if(dead){f.ambushStrikeUntil=0;f.ambushLethal=false;f.ambushBitOnce=false;f.huntTarget=null;f.ambushCd=world.timeSec+5.5;f.hunger=Math.min(100,f.hunger+(nip?5:44));growFish(f,.06);f.hp=Math.min(f.maxHp,f.hp+Math.min(hasTrait(f,'abyssalGulper')?42:28,f.maxHp*(hasTrait(f,'abyssalGulper')?0.26:0.18)));killFish(target,'bị ăn thịt',f);}
             else f.hunger=Math.min(100,f.hunger+(nip?2:5));
           }
         }

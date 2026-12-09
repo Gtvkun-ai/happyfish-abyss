@@ -1529,6 +1529,10 @@
   };
 
   document.getElementById('tempSlider').addEventListener('input', (e) => {
+    if (window.FishEconomy?.active?.()) {
+      e.target.value = Math.round(world.temp);
+      return;
+    }
     world.userTemp = Number(e.target.value);
     world.temp = world.userTemp;
     document.getElementById('tempVal').textContent = world.temp + '°C';

@@ -15,7 +15,9 @@
     const mins = Math.floor((world.dayFloat * 24 - hrs) * 60);
     const isDay = hrs >= 6 && hrs < 19;
     const sky=window.Tides?.weather()||{temp:0,light:1,o2:0};
-    const targetTemp=clamp(world.userTemp+sky.temp+season.temp,10,34);
+    const baseTemp = window.FishEconomy?.active?.() ? 23 : world.userTemp;
+    if (window.FishEconomy?.active?.()) world.userTemp = 23;
+    const targetTemp=clamp(baseTemp+sky.temp+season.temp,10,34);
     document.getElementById('clockLabel').textContent =
       `Ngày ${world.dayCount} · ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')} ${isDay ? '☀️' : '🌙'} ${window.LivingSurface ? (window.LivingSurface.weather().icon||'')+' '+window.LivingSurface.weather().name : ''}`;
 
@@ -78,8 +80,14 @@
       bubBtn.classList.toggle('active', world.bubbler);
       bubBtn.textContent = world.bubbler ? '🫧 Sục Oxy: BẬT' : '🫧 Sục Oxy: TẮT';
     }
-    document.getElementById('tempVal').textContent = Math.round(world.temp) + '°C';
-    document.getElementById('tempSlider').value = Math.round(world.temp);
+    const ts = document.getElementById('tempSlider');
+    const isSurv = !!window.FishEconomy?.active?.();
+    if (ts) {
+      ts.disabled = isSurv;
+      ts.title = isSurv ? 'Nhiệt độ tự nhiên theo Mùa, Thời tiết & Thiên tai (chỉ chỉnh tay ở Sandbox)' : 'Chỉnh nhiệt độ nước (Sandbox)';
+      ts.value = Math.round(world.temp);
+    }
+    document.getElementById('tempVal').textContent = Math.round(world.temp) + '°C' + (isSurv ? ' (Tự nhiên)' : '');
 
     // Natural Ich trigger if NH3 stays critically dirty (> 64%)
     if (world.nh3 > 64 && Math.random() < dt * 0.18 && world.fishes.length) {

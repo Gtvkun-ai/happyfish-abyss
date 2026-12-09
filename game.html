@@ -199,7 +199,7 @@
       </div>
       <div class="meter"><span><b id="popVal">0</b> cá · <b id="eggCount">0</b> trứng</span></div>
     </div>
-    <div id="ecoBar" class="eco-bar" aria-label="Tài chính bể"><span class="hf-coin-pill"><img src="ui/hf/coin.png" alt=""><strong id="ecoCash">1.500 xu</strong></span><small title="Tải sinh học / Sức chứa">⚖ <span id="ecoLoad">0</span></small><button class="hf-nav-btn hf-cast-trigger" onclick="FishCast.open()"><img src="ui/hf/icon_buyfish.png" alt="">Quăng lưới</button><button class="hf-nav-btn hf-sell-trigger" onclick="FishEconomy.openSell()"><img src="ui/hf/coins.png" alt=""><span class="hf-sell-lbl">Bán cá</span></button><button class="hf-nav-btn" onclick="Civilization.open()"><img src="ui/hf/crown.png" alt="">Văn minh</button><button class="hf-nav-btn hf-gem-trigger" onclick="GemMarket.open()"><img src="ui/hf/gem_rare.png" alt=""><span id="gemNavLbl">Kho ngọc</span></button><button class="hf-nav-btn" onclick="document.getElementById('tideShop').showModal();Tides.reset()"><img src="ui/hf/icon_store.png" alt="">Tiệm Mira</button><button class="hf-nav-btn tide-noir-btn" id="tideDebtBadge" onclick="document.getElementById('tideLoan').showModal();Tides.reset()"><img src="ui/hf/cash.png" alt="">Noir · vay vốn</button><button class="hf-nav-btn" onclick="document.getElementById('ecoPanel').showModal();FishEconomy.refresh()"><img src="ui/hf/crown.png" alt="">Nâng cấp</button></div>
+    <div id="ecoBar" class="eco-bar" aria-label="Tài chính bể"><span class="hf-coin-pill"><img src="ui/hf/coin.png" alt=""><strong id="ecoCash">1.500 xu</strong></span><small title="Tải sinh học / Sức chứa">⚖ <span id="ecoLoad">0</span></small><button class="hf-nav-btn hf-online-nav" onclick="HappyOnline.openMarket()" title="Chợ Cá Online P2P · Cloud Save"><img src="ui/hf/icon_luckcat.png" alt="">Chợ Online<span id="onlineInboxBadge" class="hf-online-badge" hidden></span></button><button class="hf-nav-btn hf-cast-trigger" onclick="FishCast.open()"><img src="ui/hf/icon_buyfish.png" alt="">Quăng lưới</button><button class="hf-nav-btn hf-sell-trigger" onclick="FishEconomy.openSell()"><img src="ui/hf/coins.png" alt=""><span class="hf-sell-lbl">Bán cá</span></button><button class="hf-nav-btn" onclick="Civilization.open()"><img src="ui/hf/crown.png" alt="">Văn minh</button><button class="hf-nav-btn hf-gem-trigger" onclick="GemMarket.open()"><img src="ui/hf/gem_rare.png" alt=""><span id="gemNavLbl">Kho ngọc</span></button><button class="hf-nav-btn" onclick="document.getElementById('tideShop').showModal();Tides.reset()"><img src="ui/hf/icon_store.png" alt="">Tiệm Mira</button><button class="hf-nav-btn tide-noir-btn" id="tideDebtBadge" onclick="document.getElementById('tideLoan').showModal();Tides.reset()"><img src="ui/hf/cash.png" alt="">Noir · vay vốn</button><button class="hf-nav-btn" onclick="document.getElementById('ecoPanel').showModal();FishEconomy.refresh()"><img src="ui/hf/crown.png" alt="">Nâng cấp</button></div>
     <div class="controls">
       <button onclick="setSpeed(0)" id="spd0" title="Tạm dừng" aria-label="Tạm dừng"></button>
       <button onclick="setSpeed(1)" id="spd1" class="active">1x</button>
@@ -479,6 +479,9 @@
 <dialog id="soulAltarModal" class="eco-panel hf-dialog" aria-labelledby="soulAltarTitle"><header><h2><img class="hf-title-ico" src="ui/hf/soul_pearl.png" alt=""><span id="soulAltarTitle">Đền Hồi Sinh Cá Ưa Thích</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="soulAltarBody" class="eco-soul-altar"></div></dialog>
 <dialog id="reefPanel" class="eco-panel hf-dialog reef-panel" aria-labelledby="reefTitle"><header><h2 id="reefTitle">🌿 Rạn sống · Vườn của Mira</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="reefStats"></p><p class="reef-hint">Trồng giống ở vị trí cát trống gần camera. Rong bị ăn hết, san hô hoặc hải quỳ chết sẽ mất vĩnh viễn. Cụm còn sống có thể phục hồi khi nước tốt. Đổi map mang theo rạn cũ.</p><div id="reefShop" class="reef-shop"></div><h3>Rạn hiện tại</h3><div id="reefInventory" class="reef-inventory"></div></dialog>
 <dialog id="terrainPanel" class="eco-panel hf-dialog reef-panel terrain-panel"><header><h2>🪨 Địa hình sống</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="terrainStats"></p><p>Đặt hang dưới đáy — có thể đặt đè lên bụi cỏ/tảo (tự dọn chỗ), tránh chồng lên hang/đá khác. Sức chứa tính theo kích thước cá. Hang bị Raid phá có thể sập, phải sửa mới trú được. Không xây trong sự kiện.</p><div id="terrainShop" class="reef-shop"></div><h3>Địa hình hiện tại</h3><div id="terrainList" class="reef-inventory"></div></dialog>
+<dialog id="onlineAuthModal" class="eco-panel hf-dialog hf-auth-dialog" aria-labelledby="onlineAuthTitle" oncancel="event.preventDefault()"><header><h2 id="onlineAuthTitle">🌐 HappyFish Abyss Online</h2></header><form class="online-auth-body" onsubmit="HappyOnline.submitAuth(event)"><div class="online-auth-tabs"><button id="onlineTabLogin" type="button" class="online-auth-tab active" onclick="HappyOnline.setAuthMode('login')">Đăng nhập</button><button id="onlineTabRegister" type="button" class="online-auth-tab" onclick="HappyOnline.setAuthMode('register')">Đăng ký mới</button></div><div id="onlineNameWrap" class="online-field" hidden><label for="onlineDisplayName">Tên hiển thị (hiện trên Chợ Cá)</label><input id="onlineDisplayName" type="text" maxlength="32" autocomplete="nickname" placeholder="VD: Thuyền Trưởng A"></div><div class="online-field"><label for="onlineEmail">Email</label><input id="onlineEmail" type="email" autocomplete="email" placeholder="ban@example.com" required></div><div class="online-field"><label for="onlinePassword">Mật khẩu (tối thiểu 6 ký tự)</label><input id="onlinePassword" type="password" minlength="6" autocomplete="current-password" placeholder="••••••" required></div><div id="onlineAuthMsg" class="online-msg" hidden></div><button id="onlineAuthSubmit" type="submit" class="hf-btn hf-btn-green">🔑 Đăng nhập &amp; Tải bể</button><div class="online-auth-foot">☁️ Tự động lưu bể cá JSON lên Cloud &amp; mở khóa <b>Chợ Cá Online</b> (mua bán cá với người chơi khác, treo tối đa 3 ngày ngoài đời).</div></form></dialog>
+<dialog id="onlineMarketModal" class="eco-panel hf-dialog hf-market-dialog" aria-labelledby="onlineMarketTitle"><header><h2 id="onlineMarketTitle">🌐 Chợ Cá Online &amp; Cloud Save</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="onlineMarketHeader" class="online-bar"></div><div id="onlineMarketBody"></div></dialog>
+<link rel="stylesheet" href="online.css?v=20261209z31">
 <link rel="stylesheet" href="terrain_living.css?v=20261209z5">
 <link rel="stylesheet" href="reef.css?v=20261209z5">
 <link rel="stylesheet" href="economy.css?v=20261209z5">
@@ -490,7 +493,7 @@
 <script src="fishes_bundle.js?v=20261209z28"></script>
 <script src="event_bundle.js?v=20261209z5"></script>
 <script src="food_bundle.js?v=20261209z5"></script>
-<script src="main.js?v=20261209z29"></script>
+<script src="main.js?v=20261209z31"></script>
 <script src="maps.js?v=livingseasons1"></script>
 <script src="ai.js?v=20261209z29"></script>
 <script src="behavior.js?v=20261209z27"></script>
@@ -505,7 +508,7 @@
 <script src="live.js?v=20261209z5"></script>
 <script src="abyssdex_data.js?v=20261209z30"></script>
 <script src="abyssdex.js?v=20261209z5"></script>
-<script src="economy.js?v=20261209z23"></script>
+<script src="economy.js?v=20261209z31"></script>
 <script src="gems.js?v=20261209z5"></script>
 <script src="cast.js?v=20261209z20"></script>
 <script src="market.js?v=livingseasons1"></script>
@@ -520,6 +523,8 @@
 <script src="civilization.js?v=20261209z16"></script>
 <script src="npc_tanks.js?v=20261209z17"></script>
 <script src="festival_stage.js?v=20261209z26"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="online.js?v=20261209z31"></script>
 
 </body>
 </html>

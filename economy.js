@@ -767,7 +767,90 @@
     const e=s.event;for(const k of ['active','timer','maxTimer','elapsed','bolts','beams','flashAlpha','snow','vents','whirlpool','sub','bossDmgByOwner','lastBossIdx','casualties','shelterOrder','rescueUid','rescueSaved'])if(k in e)eventState[k]=e[k];eventState.shelterOrder=!!eventState.shelterOrder;eventState.rescueSaved=!!eventState.rescueSaved;eventState.actors=[];for(const rec of e.actors){const a=createEventActor(rec.id,{...rec,bodyLength:rec.scale*Math.max(80,EVENT_SPECIES[rec.id].spineJson.skeleton.width||240)});if(!a)throw Error('Không thể tạo Boss từ save');Object.assign(a,rec);a.skel.x=a.x;a.skel.y=-a.y;a.skel.scaleX=a.facing*a.scale;a.skel.scaleY=a.scale;a.skel.updateWorldTransform();eventState.actors.push(a);}eventState.lastAttacker=world.fishes.find(f=>f.uid===e.lastAttackerUid)||null;
     account={...fresh(),...s.account,upgrades:{...fresh().upgrades,...(s.account.upgrades||{})},soulPearls:Math.max(0,Math.floor(Number(s.account.soulPearls)||0)),fallenFavs:Array.isArray(s.account.fallenFavs)?s.account.fallenFavs.slice(0,6):[],treasures:(s.account.treasures&&typeof s.account.treasures==='object'&&!Array.isArray(s.account.treasures))?{...s.account.treasures}:{},ecoPets:Array.isArray(s.account.ecoPets)?[...new Set(s.account.ecoPets)]:[],ecoPetRevive:(s.account.ecoPetRevive&&typeof s.account.ecoPetRevive==='object'&&!Array.isArray(s.account.ecoPetRevive))?{...s.account.ecoPetRevive}:{}};window.Ecosystem?.reset();window.LivingWorld?.reset();window.FishMarket?.resetUI();window.Civilization?.reset();window.Tides?.reset();window.EcoCrew?.reset?.();el('bgSelect').value=world.bgId;el('tempSlider').value=world.userTemp;setSpeed([0,1,2,5].includes(t.speed)?t.speed:1);clampCamera();updateSidebarUI();
   }finally{restoring=false;}}
-  function save(){if(!active()||!ready||restoring||saveBlocked)return false;lastSave=performance.now();try{localStorage.setItem(KEY,snapshot());storageOK=true;return true;}catch(e){storageOK=false;return false;}}
+  function save(){if(!active()||!ready||restoring||saveBlocked)return false;lastSave=performance.now();try{localStorage.setItem(KEY,snapshot());storageOK=true;window.HappyOnline?.scheduleCloudSave?.();return true;}catch(e){storageOK=false;return false;}}
+  function serializeFish(f) {
+    if (!f || !SPECIES[f.id]) return null;
+    const { p, ...rest } = f;
+    return JSON.parse(encode(rest));
+  }
+  function escrowRemoveFish(uid) {
+    if (!active() || !ready || restoring || (world.eventState?.active && isRaidEvent())) return null;
+    const f = world.fishes.find(x => x.uid === uid);
+    if (!f || f.isBoss || f.isKeeper || f.favorite || f.hp <= 0) return null;
+    const serialized = serializeFish(f);
+    if (!serialized) return null;
+    const idx = world.fishes.indexOf(f);
+    if (idx < 0) return null;
+    window.Ecosystem?.lost?.(f, null, 'được ký gửi lên Chợ Cá Online');
+    world.fishes.splice(idx, 1);
+    for (const c of world.caves) if (c.ownerUid === f.uid) c.ownerUid = null;
+    if (world.selectedUid === f.uid) world.selectedUid = null;
+    if (world.cam.followUid === f.uid) world.cam.followUid = null;
+    if (!world.fishes.some(a => a.lineage === f.lineage) && !world.eggs.some(e => e.parent.lineage === f.lineage)) {
+      const line = world.lineages.get(f.lineage);
+      if (line) line.ended = world.timeSec;
+    }
+    buildDock(); updateSidebarUI(); refresh(); save();
+    return serialized;
+  }
+  function importFishJson(raw) {
+    if (!active() || !ready || !raw || typeof raw !== 'object') return null;
+    const rec = typeof raw === 'string' ? decode(raw) : decode(JSON.stringify(raw));
+    if (!rec || !SPECIES[rec.id]) return null;
+    if (!canAdd(rec.id, rec.growth || 1)) return null;
+    const x = clamp(world.cam?.x || WORLD_W * 0.5, 160, WORLD_W - 160) + (Math.random() - 0.5) * 180;
+    const y = clamp(WATER_TOP + 180 + Math.random() * 140, WATER_TOP + 80, WATER_BOTTOM - 90);
+    const f = spawnFish(rec.id, x, y, clamp(Number(rec.growth) || 1, 0.35, 1.35), false, null, null, true);
+    if (!f) return null;
+    const freshUid = f.uid;
+    const freshLineage = f.lineage;
+    Object.assign(f, rec);
+    f.uid = freshUid;
+    f.lineage = freshLineage;
+    f.x = x;
+    f.y = y;
+    f.hp = Math.max(1, Math.min(f.maxHp || 100, Number(rec.hp) || f.maxHp || 100));
+    f.hunger = Math.max(55, Number(rec.hunger) || 80);
+    f.stamina = Math.max(60, Number(rec.stamina) || 100);
+    f.favorite = false;
+    f.homeCaveIdx = -1;
+    f.pendingTurnFlip = false;
+    f.turnCooldown = 0;
+    f.nav = null;
+    f.memory = { poison: new Map(), grudge: null, alarm: null };
+    if (f.dexObserved && !(f.dexObserved instanceof Set)) f.dexObserved = new Set();
+    const sc = fishScale(f);
+    f.skel.scaleX = sc * (f.facing < 0 ? 1 : -1);
+    f.skel.scaleY = sc;
+    f.skel.x = f.x;
+    f.skel.y = -f.y;
+    f.skel.updateWorldTransform();
+    window.dexEncounter?.(f);
+    buildDock(); updateSidebarUI(); refresh(); save();
+    return f;
+  }
+  function loadCloudSnapshot(rawJson) {
+    if (!active() || !ready || !rawJson) return false;
+    try {
+      const str = typeof rawJson === 'string' ? rawJson : JSON.stringify(rawJson);
+      const s = validate(decode(str));
+      const backup = decode(snapshot());
+      try {
+        restore(s);
+      } catch (err) {
+        restore(backup);
+        throw err;
+      }
+      saveBlocked = false;
+      try { localStorage.setItem(KEY, snapshot()); storageOK = true; } catch {}
+      buildDock(); updateSidebarUI(); refresh();
+      notice('☁️ Đã tải bể từ Cloud Save');
+      return true;
+    } catch (e) {
+      console.warn('Cloud snapshot load failed:', e);
+      return false;
+    }
+  }
   function startNew(){window.LivingWorld?.reset();window.FishMarket?.resetUI();window.Civilization?.reset();window.Tides?.reset();window.EcoCrew?.reset?.();stopActiveEvent(true);restoring=true;try{clearTank();}finally{restoring=false;}account=fresh();world.timeSec=0;world.dayFloat=8/24;world.dayCount=1;world.nextFishUid=1;world.disaster.cooldown=120;for(const id of [1013409,1013895,1014613,1014613,1014565,1014565]){const f=spawnFish(id);if(f&&f.p.group==='prey')f.gender=world.fishes.filter(a=>a.id===id).length%2?'M':'F';}resetCameraView();addLog('🌊 Khởi đầu sinh tồn với 6 sinh vật và 1.500 xu. Gây giống từ Tiệm Mira; biển sẽ có biến động nhẹ đầu tiên sau 120 giây.','birth');}
   async function start(){if(!active())return false;const app=document.querySelector('.app');if(app){app.classList.add('economy-mode','dock-hidden');}let raw=null;try{raw=localStorage.getItem(KEY);}catch{storageOK=false;}
     if(raw){try{const s=decode(raw);if(s.event?.actors?.length&&!eventState.bundleReady){for(let i=0;i<100&&!eventState.bundleReady;i++)await new Promise(r=>setTimeout(r,50));}restore(s);notice('Đã tải bể cũ');}catch(e){console.warn('Tank save not loaded',e);saveBlocked=true;startNew();notice('Save cũ lỗi · chưa ghi đè. Có thể xuất bể mới hoặc nhập bản sao.');}}
@@ -794,5 +877,5 @@
   }
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>12000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-  window.FishEconomy={tradeBatch,quoteBatch:list=>simulateBatchSell(list).realTotal,active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,setKeepPairs,setSellSpecies,setSellBatch,updateSliderReadout,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot};
+  window.FishEconomy={tradeBatch,quoteBatch:list=>simulateBatchSell(list).realTotal,active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,setKeepPairs,setSellSpecies,setSellBatch,updateSliderReadout,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot,serializeFish,escrowRemoveFish,importFishJson,loadCloudSnapshot};
 })();

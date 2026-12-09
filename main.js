@@ -1616,7 +1616,7 @@
     document.getElementById('btnDock').textContent='Thả cá';
     resizeCanvases();
     window.initEventBundle?.();
-    initBundle(async()=>{buildDock();if(world.live?.active && window.loadLiveStarterPreset)loadLiveStarterPreset();else if(window.FishEconomy?.active())await FishEconomy.start();else loadBalancedPreset();lastTs=performance.now();requestAnimationFrame(frame);});
+    initBundle(async()=>{buildDock();if(world.live?.active && window.loadLiveStarterPreset)loadLiveStarterPreset();else if(window.FishEconomy?.active()){await FishEconomy.start();await window.HappyOnline?.init?.();}else loadBalancedPreset();lastTs=performance.now();requestAnimationFrame(frame);});
   });
 
 // Compact controls: menus use native details, with keyboard and outside-click dismissal.

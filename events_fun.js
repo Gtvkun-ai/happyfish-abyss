@@ -17,19 +17,19 @@
     },
     ink_octopus: {
       title: '🐙 BẠCH TUỘC PHUN MỰC ĐEN',
-      short: 'Lau Kính Mực Đen',
+      short: 'Bạch Tuộc Phun Mực',
       kind: 'disaster',
-      dur: 28,
+      dur: 30,
       accent: '#a855f7',
-      msg: 'Bạch Tuộc phun mực đen bết lên kính bể! Hãy dùng chuột hoặc ngón tay vuốt qua lại để lau sạch toàn bộ vết mực!'
+      msg: 'Bạch Tuộc Phù Thủy đang bơi khắp bể phun từng đám mực đen kịt ngay chỗ nó đứng! Hãy vuốt/quẹt qua đám mực để lau sạch trước khi nước bị ô nhiễm!'
     },
     reef_crab: {
-      title: '🦀 CUA VUA PHÁ SAN HÔ',
-      short: 'Cua Phá San Hô',
+      title: '🦀 QUÁI ĐỎ PHÁ SAN HÔ',
+      short: 'Quái Phá San Hô',
       kind: 'disaster',
       dur: 28,
       accent: '#ef4444',
-      msg: 'Một con Cua Vua đang bò âm thầm dưới đáy cắt rạn sống! Hãy tìm và chạm liên tục để lật ngửa nó bảo vệ san hô!'
+      msg: 'Quái Vua Đỏ đang lén bơi sát đáy gặm từng cụm Rạn sống! Tìm và chạm liên tục 4 lần để lật ngửa nó bảo vệ san hô!'
     },
     ocean_band: {
       title: '🎵 ĐÊM NHẠC HỘI ĐẠI DƯƠNG',
@@ -58,17 +58,19 @@
     }
   }
 
-  const SPR = { loaded: false, diver: [], octo: [], crab: [], band: [[], [], [], [], []], bottles: [] };
+  const SPR = { loaded: false, diver: [], octoSwim: [], octoSpray: [], crabSwim: [], crabChomp: [], band: [[], [], [], [], []], bottles: [] };
   function ensureSprites() {
     if (SPR.loaded || typeof Image === 'undefined') return;
     SPR.loaded = true;
     const mk = (src) => { const im = new Image(); im.src = src; return im; };
     for (let i = 0; i < 4; i++) {
       SPR.diver.push(mk(`ui/events/diver_${i}.png`));
-      SPR.octo.push(mk(`ui/events/octo_${i}.png`));
-      SPR.crab.push(mk(`ui/events/crab_${i}.png`));
+      SPR.octoSwim.push(mk(`ui/events/octo_swim_${i}.png`));
+      SPR.crabSwim.push(mk(`ui/events/crab_swim_${i}.png`));
       for (let b = 0; b < 5; b++) SPR.band[b].push(mk(`ui/events/band${b + 1}_${i}.png`));
     }
+    for (let i = 0; i < 6; i++) SPR.octoSpray.push(mk(`ui/events/octo_spray_${i}.png`));
+    for (let i = 0; i < 3; i++) SPR.crabChomp.push(mk(`ui/events/crab_chomp_${i}.png`));
     for (let i = 0; i < 7; i++) SPR.bottles.push(mk(`ui/events/bottle_${i}.png`));
   }
 
@@ -121,19 +123,24 @@
     stopBandMusic();
   }
 
-  function makeSplat(idx, total) {
-    // Spread splats nicely across visible glass area, avoiding top/bottom HUD edges
-    const col = idx % 3;
-    const row = Math.floor(idx / 3);
-    const nx = clamp(0.22 + col * 0.28 + (Math.random() - 0.5) * 0.14, 0.14, 0.86);
-    const ny = clamp(0.32 + row * 0.30 + (Math.random() - 0.5) * 0.14, 0.22, 0.76);
+  function makeWorldInkCloud(wx, wy) {
     const blobs = [];
-    for (let b = 0; b < 7; b++) {
-      const ang = (b / 7) * Math.PI * 2 + Math.random() * 0.4;
-      const dist = b === 0 ? 0 : (18 + Math.random() * 34);
-      blobs.push({ ox: Math.cos(ang) * dist, oy: Math.sin(ang) * dist, r: b === 0 ? 44 : (16 + Math.random() * 22) });
+    for (let b = 0; b < 9; b++) {
+      const ang = (b / 9) * Math.PI * 2 + Math.random() * 0.45;
+      const dist = b === 0 ? 0 : (36 + Math.random() * 68);
+      blobs.push({ ox: Math.cos(ang) * dist, oy: Math.sin(ang) * dist, r: b === 0 ? 84 : (34 + Math.random() * 38) });
     }
-    return { nx, ny, r: 74, dirty: 1.0, blobs, seed: Math.random() * 6.28 };
+    return { x: wx, y: wy, r: 148, dirty: 1.0, blobs, age: 0 };
+  }
+
+  function pickOctoTarget(camX, floorY, prevX) {
+    const cx = clamp(camX || world.w * 0.5, 360, world.w - 360);
+    let tx = clamp(cx + (Math.random() - 0.5) * 760, 220, world.w - 220);
+    if (prevX != null && Math.abs(tx - prevX) < 220) {
+      tx = clamp(prevX + (prevX < world.w * 0.5 ? 320 : -320), 220, world.w - 220);
+    }
+    const ty = clamp(WATER_TOP + 210 + Math.random() * Math.max(120, floorY - WATER_TOP - 440), WATER_TOP + 180, floorY - 210);
+    return { tx, ty };
   }
 
   function onTrigger(key, camX, floorY) {
@@ -157,13 +164,13 @@
       return true;
     }
     if (key === 'ink_octopus') {
-      const count = 4 + (Math.random() < 0.5 ? 1 : 0);
-      const splats = [];
-      for (let i = 0; i < count; i++) splats.push(makeSplat(i, count));
+      const startX = clamp(camX + (Math.random() < 0.5 ? -300 : 300), 220, world.w - 220);
+      const startY = clamp(WATER_TOP + 240, WATER_TOP + 160, floorY - 220);
+      const tgt = pickOctoTarget(camX, floorY, startX);
       st.octo = {
-        x: camX, y: clamp(WATER_TOP + 260, WATER_TOP + 140, floorY - 180),
-        baseY: clamp(WATER_TOP + 260, WATER_TOP + 140, floorY - 180),
-        frameT: 0, splats, soap: [], totalSplats: count
+        x: startX, y: startY, tx: tgt.tx, ty: tgt.ty, dir: tgt.tx >= startX ? 1 : -1,
+        mode: 'swim', sprayT: 0, spraySpawned: false, sprayedCount: 0, maxSprays: 3,
+        frameT: 0, splats: [], soap: [], waitCd: 0.4
       };
       soundEffect('splash');
       return true;
@@ -171,10 +178,10 @@
     if (key === 'reef_crab') {
       const dir = Math.random() < 0.5 ? 1 : -1;
       st.crab = {
-        x: dir > 0 ? 120 : world.w - 120,
-        y: floorY - 26,
-        dir, speed: 74, hp: 4, maxHp: 4, hitFlash: 0, frameT: 0,
-        snipCd: 1.1, fishHitCd: 0, snips: 0
+        x: dir > 0 ? 140 : world.w - 140,
+        y: floorY - 38,
+        dir, speed: 82, hp: 4, maxHp: 4, hitFlash: 0, frameT: 0,
+        chomping: false, snipCd: 1.0, fishHitCd: 0, snips: 0
       };
       // Quiet stealth entry — no loud boss shake!
       return true;
@@ -272,32 +279,29 @@
 
   function scrubInk(sx, sy, amount = 0.24) {
     if (eventState.active !== 'ink_octopus' || !st.octo) return false;
-    const vw = Math.max(1, world.vw || 1100);
-    const vh = Math.max(1, world.vh || 720);
+    const wp = typeof screenToWorld === 'function' ? screenToWorld(sx, sy) : { x: sx, y: sy };
     let touched = false;
     for (let i = st.octo.splats.length - 1; i >= 0; i--) {
       const sp = st.octo.splats[i];
-      const cx = sp.nx * vw, cy = sp.ny * vh;
-      if (Math.hypot(sx - cx, sy - cy) <= sp.r * 1.18) {
+      if (Math.hypot(wp.x - sp.x, wp.y - sp.y) <= sp.r * 1.15) {
         touched = true;
         sp.dirty = Math.max(0, sp.dirty - amount);
         if (st.octo.soap.length < 70) {
-          st.octo.soap.push({ x: sx + (Math.random() - 0.5) * 20, y: sy + (Math.random() - 0.5) * 20, r: 5 + Math.random() * 8, life: 0.55, max: 0.55 });
+          st.octo.soap.push({ x: wp.x + (Math.random() - 0.5) * 28, y: wp.y + (Math.random() - 0.5) * 28, r: 7 + Math.random() * 10, life: 0.55, max: 0.55 });
         }
         if (sp.dirty <= 0.08) {
           st.octo.splats.splice(i, 1);
           soundEffect('ui');
-          const wp = typeof screenToWorld === 'function' ? screenToWorld(cx, cy) : { x: world.cam.x, y: world.cam.y };
-          addPopup(wp.x, wp.y, '✨ Lau sạch vết mực!', '#67e8f9');
+          addPopup(sp.x, sp.y - 20, '✨ Lau sạch đám mực!', '#67e8f9');
         }
       }
     }
-    if (touched && st.octo.splats.length === 0) {
+    if (touched && st.octo.sprayedCount >= st.octo.maxSprays && st.octo.splats.length === 0) {
       world.nh3 = Math.max(0, world.nh3 - 8);
       if (window.FishEconomy?.active?.()) FishEconomy.credit(85, 'Lau sạch mực Bạch Tuộc');
       const sf = world.fishes.find(f => !f.isBoss);
       window.spawnTreasureDrop?.(st.octo.x, st.octo.y + 30, window.pickFishTreasure?.(sf) || 'pearl', 'Bạch Tuộc Mực');
-      addPopup(st.octo.x, st.octo.y - 48, '✨ KÍNH SẠCH BÓNG! +85 xu & Ngọc!', '#6ee7b7');
+      addPopup(st.octo.x, st.octo.y - 48, '✨ BỂ SẠCH BÓNG! +85 xu & Ngọc!', '#6ee7b7');
       addLog('🐙 <b>Lau sạch toàn bộ mực đen!</b> Bạch Tuộc bỏ chạy, giảm -8 NH₃ và thưởng <b>+85 xu</b> + Ngọc!', 'birth');
       soundEffect('birth', st.octo.x, st.octo.y);
       stopActiveEvent(true);
@@ -435,15 +439,47 @@
     if (key === 'ink_octopus') {
       if (!st.octo) onTrigger(key, world.cam.x || world.w * 0.5, floorY);
       const o = st.octo;
-      o.frameT += dt * 6;
-      o.y = o.baseY + Math.sin(eventState.elapsed * 1.9) * 28;
+      o.frameT += dt * 7;
+      if (o.mode === 'swim') {
+        const dx = o.tx - o.x, dy = o.ty - o.y, len = Math.hypot(dx, dy);
+        if (len > 18) {
+          const spd = o.sprayedCount >= o.maxSprays ? 165 : 145;
+          o.dir = dx >= 0 ? 1 : -1;
+          o.x = clamp(o.x + (dx / len) * spd * dt, 160, world.w - 160);
+          o.y = clamp(o.y + (dy / len) * spd * dt, WATER_TOP + 130, floorY - 160);
+        } else if (o.sprayedCount < o.maxSprays) {
+          o.mode = 'spray';
+          o.sprayT = 0;
+          o.spraySpawned = false;
+        } else {
+          // Done spraying — cruise around playfully while waiting for player to finish scrubbing
+          const tgt = pickOctoTarget(world.cam.x || world.w * 0.5, floorY, o.x);
+          o.tx = tgt.tx; o.ty = tgt.ty;
+        }
+      } else if (o.mode === 'spray') {
+        o.sprayT += dt;
+        const dur = 1.25;
+        if (!o.spraySpawned && o.sprayT >= dur * 0.42) {
+          o.spraySpawned = true;
+          o.sprayedCount++;
+          o.splats.push(makeWorldInkCloud(o.x, o.y));
+          soundEffect('splash', o.x, o.y);
+          if (typeof addShockwave === 'function') addShockwave(o.x, o.y, '#9333ea', 120);
+          addPopup(o.x, o.y - 68, '💨 PHỤT MỰC ĐEN!', '#c084fc');
+        }
+        if (o.sprayT >= dur) {
+          o.mode = 'swim';
+          const tgt = pickOctoTarget(world.cam.x || world.w * 0.5, floorY, o.x);
+          o.tx = tgt.tx; o.ty = tgt.ty;
+        }
+      }
       if (o.splats.length > 0) {
-        world.nh3 = Math.min(100, world.nh3 + 0.18 * o.splats.length * dt);
+        for (const sp of o.splats) sp.age += dt;
+        world.nh3 = Math.min(100, world.nh3 + 0.16 * o.splats.length * dt);
       }
       for (let i = o.soap.length - 1; i >= 0; i--) {
         const sb = o.soap[i];
-        sb.life -= dt;
-        sb.y -= 28 * dt;
+        sb.life -= dt; sb.y -= 32 * dt;
         if (sb.life <= 0) o.soap.splice(i, 1);
       }
       return;
@@ -452,10 +488,10 @@
     if (key === 'reef_crab') {
       if (!st.crab) onTrigger(key, world.cam.x || world.w * 0.5, floorY);
       const c = st.crab;
-      c.frameT += dt * 7;
+      c.frameT += dt * (c.chomping ? 6 : 8);
       if (c.hitFlash > 0) c.hitFlash = Math.max(0, c.hitFlash - dt);
       if (c.fishHitCd > 0) c.fishHitCd = Math.max(0, c.fishHitCd - dt);
-      c.y = floorY - 26;
+      c.y = floorY - 38 + Math.sin(eventState.elapsed * 4.2) * 5;
       // Target nearest living reef (silently!)
       let target = null, bestD = Infinity;
       for (const k of (world.kelps || [])) {
@@ -465,19 +501,23 @@
         }
       }
       if (target) {
-        if (bestD > 38) {
+        if (bestD > 42) {
+          c.chomping = false;
           c.dir = target.x >= c.x ? 1 : -1;
           c.x = clamp(c.x + c.dir * c.speed * dt, 70, world.w - 70);
         } else {
+          c.chomping = true;
           c.snipCd -= dt;
           if (c.snipCd <= 0) {
-            c.snipCd = 1.65;
+            c.snipCd = 1.6;
             target.hp = Math.max(4, target.hp - 10);
             c.snips++;
-            addPopup(c.x, c.y - 38, '✂️ Cua cắt rạn!', '#fca5a5');
+            addPopup(c.x, c.y - 44, '✂️ Đang gặm rạn!', '#fca5a5');
+            if (typeof addShockwave === 'function') addShockwave(target.x, c.y, '#ef4444', 52);
           }
         }
       } else {
+        c.chomping = false;
         c.x += c.dir * c.speed * dt;
         if (c.x < 90) { c.x = 90; c.dir = 1; }
         else if (c.x > world.w - 90) { c.x = world.w - 90; c.dir = -1; }
@@ -567,29 +607,78 @@
 
     if (key === 'ink_octopus' && st.octo) {
       const o = st.octo;
-      const im = SPR.octo[Math.floor(o.frameT) % 4];
+      // 1. Draw big world-space ink clouds right where the Octopus sprayed!
+      if (o.splats.length) {
+        ctx.save();
+        for (const sp of o.splats) {
+          const grow = Math.min(1, 0.45 + sp.age * 1.8);
+          ctx.globalAlpha = clamp(0.18 + sp.dirty * 0.78, 0.15, 0.92);
+          ctx.fillStyle = '#090414';
+          for (const bl of sp.blobs) {
+            ctx.beginPath();
+            ctx.arc(sp.x + bl.ox * grow, sp.y + bl.oy * grow, bl.r * grow * (0.65 + sp.dirty * 0.35), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = clamp(sp.dirty * 0.88, 0.2, 0.92);
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r * 0.78 * grow, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#e9d5ff';
+          ctx.font = 'bold 13px system-ui,sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`🧽 Vuốt lau (${Math.round((1 - sp.dirty) * 100)}%)`, sp.x, sp.y + 4);
+        }
+        ctx.restore();
+      }
+      // 2. Draw soap bubbles in world-space
+      if (o.soap.length) {
+        ctx.save();
+        for (const sb of o.soap) {
+          ctx.globalAlpha = clamp(sb.life / sb.max, 0, 1) * 0.85;
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(sb.x, sb.y, sb.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // 3. Draw Wizard Ink Octopus with real Swim vs Spray animation!
+      const isSpraying = o.mode === 'spray';
+      const im = isSpraying
+        ? SPR.octoSpray[Math.min(5, Math.floor((o.sprayT / 1.25) * 6))]
+        : SPR.octoSwim[Math.floor(o.frameT) % 4];
+      const sw = isSpraying ? 182 : 124;
+      const sh = isSpraying ? 156 : 112;
       ctx.save();
       ctx.translate(o.x, o.y);
-      if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -74, -78, 148, 156);
-      else { ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.fill(); }
+      if (!isSpraying && o.dir < 0) ctx.scale(-1, 1);
+      if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -sw * 0.5, -sh * 0.5, sw, sh);
+      else { ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
       return;
     }
 
     if (key === 'reef_crab' && st.crab) {
       const c = st.crab;
-      const im = SPR.crab[Math.floor(c.frameT) % 4];
+      const im = c.chomping
+        ? SPR.crabChomp[Math.floor(c.frameT) % 3]
+        : SPR.crabSwim[Math.floor(c.frameT) % 4];
       ctx.save();
       ctx.translate(c.x, c.y);
-      if (c.hitFlash > 0) ctx.globalAlpha = 0.65;
-      if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -56, -52, 112, 104);
-      else { ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fill(); }
+      if (!c.chomping && c.dir < 0) ctx.scale(-1, 1);
+      if (c.hitFlash > 0) ctx.globalAlpha = 0.6;
+      const cw = c.chomping ? 128 : 122;
+      const ch = c.chomping ? 112 : 114;
+      if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -cw * 0.5, -ch * 0.5, cw, ch);
+      else { ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
       ctx.save();
       ctx.font = 'bold 11px system-ui,sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fecaca';
-      ctx.fillText(`🦀 Chạm lật cua (${c.hp}/${c.maxHp})`, c.x, c.y - 54);
+      ctx.fillText(`🦀 Chạm đập đuổi (${c.hp}/${c.maxHp})`, c.x, c.y - 60);
       ctx.restore();
       return;
     }
@@ -647,40 +736,8 @@
   }
 
   function renderScreen(ctx) {
-    if (eventState.active !== 'ink_octopus' || !st.octo) return;
-    const vw = Math.max(1, world.vw || 1100);
-    const vh = Math.max(1, world.vh || 720);
-    ctx.save();
-    for (const sp of st.octo.splats) {
-      const cx = sp.nx * vw, cy = sp.ny * vh;
-      ctx.globalAlpha = clamp(0.18 + sp.dirty * 0.78, 0.15, 0.94);
-      ctx.fillStyle = '#090414';
-      for (const bl of sp.blobs) {
-        ctx.beginPath();
-        ctx.arc(cx + bl.ox, cy + bl.oy, bl.r * (0.65 + sp.dirty * 0.35), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Subtle glossy highlight + scrub hint
-      ctx.globalAlpha = clamp(sp.dirty * 0.85, 0.2, 0.9);
-      ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath(); ctx.arc(cx, cy, sp.r * 0.82, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#e9d5ff';
-      ctx.font = 'bold 12px system-ui,sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`🧽 Vuốt lau (${Math.round((1 - sp.dirty) * 100)}%)`, cx, cy + 4);
-    }
-    // Soap bubbles from scrubbing
-    for (const sb of st.octo.soap) {
-      ctx.globalAlpha = clamp(sb.life / sb.max, 0, 1) * 0.85;
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.75)';
-      ctx.strokeStyle = '#67e8f9';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(sb.x, sb.y, sb.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
+    // Ink clouds are now rendered right in world-space where the Octopus sprayed them!
+    return;
   }
 
   window.FunEvents = {

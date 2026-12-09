@@ -1145,6 +1145,24 @@
     }
 
     const { sorted, swimmers } = buildCondensedTank(data.fishes || []);
+    const crawlers = new Set([1013409, 1013895, 1014540]);
+    const champCand = (data.fishes || [])
+      .filter(f => window.SPECIES?.[Number(f.id)] && !crawlers.has(Number(f.id)))
+      .sort((a, b) => {
+        const pa = window.SPECIES[Number(a.id)].profile, pb = window.SPECIES[Number(b.id)].profile;
+        const sa = (a.kingCrown ? 220 : 0) + (Number(a.level) || 1) * 100 + (pa.hp || 80) + (pa.atk || 10) * 4;
+        const sb = (b.kingCrown ? 220 : 0) + (Number(b.level) || 1) * 100 + (pb.hp || 80) + (pb.atk || 10) * 4;
+        return sb - sa;
+      })[0] || null;
+    const champion = champCand ? {
+      speciesId: Number(champCand.id),
+      fishName: champCand.name || window.SPECIES[Number(champCand.id)]?.profile?.vi || 'Võ sĩ',
+      lv: Number(champCand.level) || 1,
+      generation: Number(champCand.generation) || 0,
+      growth: Number(champCand.growth) || 1,
+      kingCrown: !!champCand.kingCrown,
+    } : null;
+
     const condensedNote = sorted.some(g => g.count >= 3) ? ' · Đã gộp gọn đàn cùng loài (×N)' : '';
     meta.innerHTML = `
       <div class="online-user-info">
@@ -1152,6 +1170,7 @@
         <small>Ngày ${data.day} · 💰 ${fmtXu(data.coins)} · 🐟 ${data.fish_count} cá (${sorted.length} loài)${condensedNote}</small>
       </div>
       <div class="online-user-actions">
+        ${champion ? `<button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.challengeFriendTank()">⚔️ Thách đấu vui (0 xu)</button>` : ''}
         <button type="button" class="hf-btn hf-btn-sm" onclick="HappyOnline.closeFriendTank()">Đóng</button>
       </div>
     `;
@@ -1173,8 +1192,19 @@
           `;
         }).join('')}</div>`;
 
-    friendTankState = { swimmers, t: 0, lastTs: performance.now() };
+    friendTankState = { swimmers, t: 0, lastTs: performance.now(), ownerName: data.display_name || 'Bạn bè', champion };
     friendTankRaf = requestAnimationFrame(renderFriendTankFrame);
+  }
+
+  function challengeFriendTank() {
+    if (!friendTankState?.champion) {
+      FishEconomy.notice('Bể này chưa có cá võ sĩ hợp lệ để giao hữu');
+      return;
+    }
+    const { ownerName, champion } = friendTankState;
+    closeFriendTank();
+    el('civilizationPanel')?.close?.();
+    window.startFriendFriendlyDuel?.(ownerName, champion);
   }
 
   async function init() {
@@ -1226,5 +1256,6 @@
     removeFriendship,
     openFriendTank,
     closeFriendTank,
+    challengeFriendTank,
   };
 })();

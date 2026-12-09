@@ -341,20 +341,26 @@ function finishArenaDuel(winner, loser, reason = 'KO') {
     if (playerWon && playerFish) {
       playerFish.hp = playerFish.maxHp;
       playerFish.duelWins = (playerFish.duelWins || 0) + 1;
-      window.grantFishExp?.(playerFish, 120);
-      if (window.FishEconomy?.active?.()) FishEconomy.credit(nd.reward, `Thắng thách đấu ${nd.npcName}`);
-      const s = window.Civilization?.state?.();
-      if (s && nd.npcId) s.rep[nd.npcId] = Math.min(100, (s.rep[nd.npcId] || 0) + 4);
-      addPopup(playerFish.x, playerFish.y - 44, `🏆 THẮNG ${nd.npcName.toUpperCase()}! +${nd.reward} xu`, '#fde047');
-      addLog(`🏆 <b>Thắng thách đấu ${nd.npcName}!</b> <b>${playerFish.name}</b> nhận <b>+${nd.reward} xu</b>, <b>+120 EXP</b> &amp; <b>+4 Danh tiếng</b>!`, 'birth');
+      if (nd.friendly) {
+        window.grantFishExp?.(playerFish, 30);
+        addPopup(playerFish.x, playerFish.y - 44, `🎉 THẮNG GIAO HỮU ${nd.npcName.toUpperCase()}!`, '#6ee7b7');
+        addLog(`🎉 <b>Thắng giao hữu PvP với ${nd.npcName}!</b> <b>${playerFish.name}</b> đã hạ đẹp <b>${nd.champLabel || 'đối thủ'}</b> (+30 EXP tập luyện)!`, 'birth');
+      } else {
+        window.grantFishExp?.(playerFish, 120);
+        if (window.FishEconomy?.active?.()) FishEconomy.credit(nd.reward, `Thắng thách đấu ${nd.npcName}`);
+        const s = window.Civilization?.state?.();
+        if (s && nd.npcId) s.rep[nd.npcId] = Math.min(100, (s.rep[nd.npcId] || 0) + 4);
+        addPopup(playerFish.x, playerFish.y - 44, `🏆 THẮNG ${nd.npcName.toUpperCase()}! +${nd.reward} xu`, '#fde047');
+        addLog(`🏆 <b>Thắng thách đấu ${nd.npcName}!</b> <b>${playerFish.name}</b> nhận <b>+${nd.reward} xu</b>, <b>+120 EXP</b> &amp; <b>+4 Danh tiếng</b>!`, 'birth');
+      }
       soundEffect('victory', playerFish.x, playerFish.y);
       window.FishEconomy?.save?.();
     } else {
       if (playerFish) {
-        playerFish.hp = Math.max(playerFish.maxHp * 0.35, playerFish.hp);
-        addPopup(playerFish.x, playerFish.y - 36, `💫 THUA ${nd.npcName}!`, '#fda4af');
+        playerFish.hp = nd.friendly ? playerFish.maxHp : Math.max(playerFish.maxHp * 0.35, playerFish.hp);
+        addPopup(playerFish.x, playerFish.y - 36, nd.friendly ? `🤝 GIAO HỮU THUA ${nd.npcName}!` : `💫 THUA ${nd.npcName}!`, '#fda4af');
       }
-      addLog(`⚔️ <b>Thua kèo thách đấu ${nd.npcName}</b> (${reason}). Cá của bạn vẫn an toàn!`, 'env');
+      addLog(nd.friendly ? `🤝 <b>Giao hữu PvP với ${nd.npcName}:</b> thua sát nút (${reason}) — cả hai cá đều nguyên vẹn!` : `⚔️ <b>Thua kèo thách đấu ${nd.npcName}</b> (${reason}). Cá của bạn vẫn an toàn!`, 'env');
       soundEffect('alert');
     }
     return;
@@ -702,9 +708,75 @@ function startNpcTankDuel(npcObj, champSpec) {
   return true;
 }
 
+function startFriendFriendlyDuel(friendName, champSpec) {
+  if (duelState.active || duelState.tourney) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Võ đài đang có trận đấu!', '#fbbf24');
+    return false;
+  }
+  if (window.isRaidEvent?.() || window.isMajorDangerEvent?.()) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Đang có biến cố lớn, thử lại sau!', '#fbbf24');
+    return false;
+  }
+  const pool = world.fishes.filter(f => !f.isBoss && !f.isArenaNpc && !f.onDryRock && !f.postSpawn && !isCrawler(f));
+  const playerFish = pool.sort((a, b) => ((b.kingCrown ? 200 : 0) + (b.level || 1) * 100 + b.maxHp) - ((a.kingCrown ? 200 : 0) + (a.level || 1) * 100 + a.maxHp))[0];
+  if (!playerFish) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Cần ít nhất 1 cá chiến đấu trong bể!', '#fbbf24');
+    return false;
+  }
+  if (!champSpec || !SPECIES[champSpec.speciesId]) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Bể bạn bè chưa có cá đủ chuẩn để giao hữu!', '#fbbf24');
+    return false;
+  }
+  cleanupArenaNpcs();
+  const opp = spawnFish(champSpec.speciesId);
+  if (!opp) return false;
+  const lv = clamp(Number(champSpec.lv) || 1, 1, 5);
+  const tier = window.getEvoTier ? getEvoTier(lv) : { hpMul: 1 + (lv - 1) * 0.25, dmgMul: 1 + (lv - 1) * 0.2 };
+  const growth = clamp(Number(champSpec.growth) || 1, 0.7, 1.35);
+  const natMul = window.nativeHpMul ? nativeHpMul(Number(champSpec.generation) || 0) : 1;
+  opp.isArenaNpc = true;
+  opp.ownerName = `👤 ${friendName}`;
+  opp.name = `${friendName} · ${champSpec.fishName || SPECIES[champSpec.speciesId].profile.vi}`;
+  opp.level = lv;
+  opp.growth = growth;
+  opp.maxHp = Math.max(85, Math.round(opp.p.hp * growth * tier.hpMul * natMul));
+  opp.hp = opp.maxHp;
+  opp.p = { ...opp.p, atk: Math.max(8, Math.round(opp.p.atk * growth * tier.dmgMul)) };
+  opp.stamina = 100; opp.exhausted = false; opp.wounded = false;
+  if (champSpec.kingCrown) opp.kingCrown = true;
+
+  const cx = clamp(world.cam.x || world.w * 0.5, 420, world.w - 420);
+  const cy = clamp(world.h * 0.48, WATER_TOP + 260, world.h - SAND_H - 290);
+  duelState.active = true;
+  duelState.timer = 20;
+  duelState.x = cx; duelState.y = cy;
+  duelState.redUid = playerFish.uid;
+  duelState.blueUid = opp.uid;
+  duelState.redCheers = 0; duelState.blueCheers = 0;
+  duelState.sparks = [];
+  duelState.npcDuel = { friendly: true, npcName: friendName, champLabel: opp.name, playerUid: playerFish.uid, reward: 0 };
+
+  playerFish.hp = playerFish.maxHp; playerFish.stamina = 100; playerFish.exhausted = false; playerFish.wounded = false; playerFish.duelStun = 0;
+  const rp = nearestFree(cx - 145, cy, fishRadius(playerFish));
+  const bp = nearestFree(cx + 145, cy, fishRadius(opp));
+  playerFish.x = rp.x; playerFish.y = rp.y; playerFish.vx = 45; playerFish.vy = 0; playerFish.facing = 1;
+  opp.x = bp.x; opp.y = bp.y; opp.vx = -45; opp.vy = 0; opp.facing = -1;
+
+  world.cam.x = cx; world.cam.y = cy;
+  if (typeof clampCamera === 'function') clampCamera();
+  if (world.speed === 0 && typeof setSpeed === 'function') setSpeed(1);
+  world.shake = 7;
+  world.shockwaves.push({ x: cx, y: cy, r: 24, maxR: duelState.radius, life: 0.75, maxLife: 0.75, color: '#38bdf8' });
+  soundEffect('alert');
+  addPopup(cx, cy - 160, `⚔️ GIAO HỮU PvP · ${friendName.toUpperCase()}!`, '#38bdf8');
+  addLog(`⚔️ <b>Giao hữu PvP (0 xu):</b> <b>${playerFish.name}</b> đọ sức cùng <b>${opp.name}</b> (Lv.${opp.level})!`, 'kill');
+  return true;
+}
+
 window.startArenaDuel = startArenaDuel;
 window.startKingTournament = startKingTournament;
 window.startNpcTankDuel = startNpcTankDuel;
+window.startFriendFriendlyDuel = startFriendFriendlyDuel;
 window.getDuelOpponent = getDuelOpponent;
 window.handleDuelHit = handleDuelHit;
 window.cheerDuelSide = cheerDuelSide;

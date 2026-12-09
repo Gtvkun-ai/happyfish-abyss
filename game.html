@@ -214,9 +214,9 @@
     <canvas id="fxCanvas"></canvas>
     <div class="floating-tools" aria-label="Công cụ bể cá">
       <div class="primary-tools">
+        <button onclick="setTool('inspect')" id="tool-inspect">Soi cá</button>
         <button onclick="setTool('feed')" id="tool-feed" class="active">Rải cám<span class="eco-only eco-cost">5 xu</span></button>
         <button onclick="setTool('meat')" id="tool-meat">Thả thịt<span class="eco-only eco-cost">12 xu</span></button>
-        <button onclick="setTool('inspect')" id="tool-inspect">Soi cá</button>
       </div>
       <div class="view-tools">
         <button id="btnDock" title="Mở giỏ sinh vật" onclick="toggleDock()" aria-controls="fishDock" aria-expanded="false">Mua cá</button>

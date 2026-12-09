@@ -128,6 +128,8 @@
 .hf-st-pill.good{background:#dcfce7;color:#15803d;border-color:#4ade80}
 .hf-st-pill.bad{background:#fee2e2;color:#b91c1c;border-color:#f87171}
 .hf-sell-slider-box{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:linear-gradient(180deg,#f8fdff,#e6f6ff);border:1.5px solid #7cc4de;display:flex;flex-direction:column;gap:7px;color:#103452}
+.hf-sl-species{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:6px;border-bottom:1px dashed rgba(45,112,148,.25)}
+.hf-chip.is-crowd{border-color:#f97316!important;background:#fff7ed!important;color:#c2410c!important}
 .hf-sl-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px}
 .hf-sl-quick{display:flex;gap:5px;flex-wrap:wrap}
 .hf-sl-range{width:100%;height:8px;accent-color:#0284c7;cursor:pointer;margin:2px 0}

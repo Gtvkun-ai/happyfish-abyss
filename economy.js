@@ -147,7 +147,7 @@
     account.sold++; credit(value, 'Bán ' + f.p.vi); addLog('💰 Đã bán <b>' + f.p.vi + '</b> · ' + fmt(value), 'birth'); updateSidebarUI(); save();
     return true;
   }
-  let sellFilter = 'all', sellSort = 'priceDesc', keepPairs = 1, sellBatchQty = 6, lastSellKey = '';
+  let sellFilter = 'all', sellSort = 'priceDesc', keepPairs = 1, sellBatchQty = 6, sellSpeciesId = 'all', lastSellKey = '';
   function demandMatch(f) {
     const d = window.FishMarket?.demand?.();
     if (!d) return null;
@@ -180,12 +180,30 @@
     }
     return set;
   }
-  function orderedExtras() {
+  function orderedExtras(speciesId = sellSpeciesId) {
     const extraSet = extraUidSet();
-    const list = world.fishes.filter(f => extraSet.has(f.uid));
-    // Sell lowest-value excess fish first (or highest if user sorted priceDesc)
+    const list = world.fishes.filter(f => extraSet.has(f.uid) && (speciesId === 'all' || String(f.id) === String(speciesId)));
     list.sort((a, b) => sellSort === 'priceAsc' ? sellPrice(a) - sellPrice(b) : sellPrice(b) - sellPrice(a));
     return list;
+  }
+  function extraSpeciesSummary() {
+    const extraSet = extraUidSet();
+    const map = new Map();
+    for (const f of world.fishes) {
+      if (!extraSet.has(f.uid)) continue;
+      if (!map.has(f.id)) map.set(f.id, { id: f.id, name: f.p.vi, extra: 0, total: 0 });
+      map.get(f.id).extra++;
+    }
+    for (const f of world.fishes) {
+      if (!f.isBoss && !f.isKeeper && map.has(f.id)) map.get(f.id).total++;
+    }
+    return [...map.values()].sort((a, b) => b.extra - a.extra || b.total - a.total);
+  }
+  function setSellSpecies(id) {
+    sellSpeciesId = String(id || 'all');
+    const list = orderedExtras(sellSpeciesId);
+    sellBatchQty = Math.min(Math.max(1, list.length), Math.max(1, Math.min(6, list.length)));
+    renderSellModal(true);
   }
   function updateSliderReadout(qty) {
     const list = orderedExtras();
@@ -194,8 +212,9 @@
     const picked = list.slice(0, n);
     const sim = simulateBatchSell(picked);
     const mSt = window.FishMarket?.status?.(account) || { isPanic: false, totalSold: 0 };
+    const spName = sellSpeciesId === 'all' ? 'cá dư thừa' : (SPECIES[sellSpeciesId]?.profile?.vi || 'loài đã chọn');
     const meter = el('hfSliderMeter'), lbl = el('hfSliderLbl'), btn = el('hfSliderBtn'), bar = el('hfSliderBar');
-    if (lbl) lbl.innerHTML = `Kéo chọn số lượng xả: <b>${picked.length}/${list.length} con</b>`;
+    if (lbl) lbl.innerHTML = `Xả riêng <b>${spName}</b>: <b>${picked.length}/${list.length} con</b>`;
     if (meter) {
       const cls = mSt.isPanic || sim.lossPct >= 22 ? 'bad' : (sim.lossPct >= 8 ? 'warn' : 'good');
       const txt = mSt.isPanic
@@ -215,7 +234,7 @@
     }
     if (btn) {
       btn.className = 'hf-btn ' + (mSt.isPanic || sim.lossPct >= 22 ? 'hf-btn-red' : (sim.lossPct >= 8 ? 'hf-btn-yellow' : 'hf-btn-green'));
-      btn.textContent = `💰 Bán ${picked.length} con · +${fmt(sim.realTotal)}`;
+      btn.textContent = `💰 Bán ${picked.length} ${sellSpeciesId === 'all' ? 'con' : spName} · +${fmt(sim.realTotal)}`;
     }
   }
   function setSellBatch(qty) {
@@ -231,10 +250,11 @@
     const takeN = countOverride != null ? clamp(Math.floor(Number(countOverride)), 1, fullList.length) : clamp(sellBatchQty, 1, fullList.length);
     const list = fullList.slice(0, takeN);
     const sim = simulateBatchSell(list);
+    const spLabel = sellSpeciesId === 'all' ? 'cá dư thừa' : (SPECIES[sellSpeciesId]?.profile?.vi || 'cá dư thừa');
     const warnLine = sim.lossPct >= 15
       ? `\n⚠️ Lưu ý: Xả ${list.length} con lúc này bị tụt ~${sim.lossPct}% do ngập chợ!`
       : '';
-    if (!confirm('Bán ' + list.length + '/' + fullList.length + ' cá dư thừa (giữ lại ' + keepPairs + ' cặp ♂+♀ mỗi loài)\nThực nhận: ' + fmt(sim.realTotal) + warnLine)) return false;
+    if (!confirm('Bán ' + list.length + '/' + fullList.length + ' ' + spLabel + ' (giữ lại ' + keepPairs + ' cặp ♂+♀)\nThực nhận: ' + fmt(sim.realTotal) + warnLine)) return false;
     let soldN = 0, earned = 0;
     for (const f of list) {
       const v = sellPrice(f);
@@ -242,8 +262,8 @@
     }
     if (soldN > 0) {
       if (window.FishMarket) buildDock();
-      account.sold += soldN; credit(earned, 'Bán ' + soldN + ' cá');
-      addLog('💰 Đã bán <b>' + soldN + '</b> cá dư thừa · Thực nhận <b>' + fmt(earned) + '</b>', 'birth');
+      account.sold += soldN; credit(earned, 'Bán ' + soldN + ' ' + spLabel);
+      addLog('💰 Đã bán <b>' + soldN + ' ' + spLabel + '</b> · Thực nhận <b>' + fmt(earned) + '</b>', 'birth');
       updateSidebarUI(); save(); renderSellModal(true);
     }
     return soldN > 0;
@@ -265,11 +285,14 @@
     const trTotalQty = trEntries.reduce((s, x) => s + x.qty, 0);
     const trTotalVal = trEntries.reduce((s, x) => s + x.qty * x.price, 0);
     const mSt = window.FishMarket?.status?.(account) || { totalSold: 0, globalPct: 100, isPanic: false, isPrime: false, overCap: false, load: load(), cap: capacity(), loadPct: 0 };
-    const key = JSON.stringify([sellFilter, sellSort, keepPairs, locked, mSt.totalSold, mSt.isPanic, mSt.isPrime, mSt.overCap, account.cash, trEntries.map(x => [x.id, x.qty]), all.map(f => [f.uid, Math.round((f.hp / Math.max(1, f.maxHp)) * 10), f.level, !!f.favorite, !!f.stunted, f.name, sellPrice(f)])]);
+    const key = JSON.stringify([sellFilter, sellSort, keepPairs, sellSpeciesId, locked, mSt.totalSold, mSt.isPanic, mSt.isPrime, mSt.overCap, account.cash, trEntries.map(x => [x.id, x.qty]), all.map(f => [f.uid, Math.round((f.hp / Math.max(1, f.maxHp)) * 10), f.level, !!f.favorite, !!f.stunted, f.name, sellPrice(f)])]);
     if (!force && lastSellKey === key) return;
     lastSellKey = key;
     const totalVal = all.reduce((s, f) => s + sellPrice(f), 0);
-    const extras = orderedExtras();
+    const spSummary = extraSpeciesSummary();
+    if (sellSpeciesId !== 'all' && !spSummary.some(s => String(s.id) === String(sellSpeciesId))) sellSpeciesId = 'all';
+    const allExtrasCount = spSummary.reduce((s, x) => s + x.extra, 0);
+    const extras = orderedExtras(sellSpeciesId);
     const maxBatch = extras.length;
     if (maxBatch > 0) sellBatchQty = clamp(sellBatchQty || Math.min(6, maxBatch), 1, maxBatch);
     const pickedExtras = extras.slice(0, sellBatchQty);
@@ -352,9 +375,18 @@
         : extraSim.lossPct >= 8
           ? `🟡 Hơi dư cung (-${extraSim.lossPct}%) · Thực nhận ${fmt(extrasVal)}`
           : `🟢 Giá đẹp (${100 - extraSim.lossPct}%) · Không sập giá!`;
+    const spLabel = sellSpeciesId === 'all' ? 'cá dư thừa' : (SPECIES[sellSpeciesId]?.profile?.vi || 'loài đã chọn');
+    const spChips = allExtrasCount > 0
+      ? `<div class="hf-sl-species"><button type="button" class="hf-chip ${sellSpeciesId === 'all' ? 'active' : ''}" onclick="FishEconomy.setSellSpecies('all')">Tất cả dư (${allExtrasCount})</button>${spSummary.map(s => {
+          const spPct = window.FishMarket?.speciesRate ? Math.round(FishMarket.speciesRate(account, s.id) * 100) : 100;
+          const crowd = s.extra >= 6;
+          return `<button type="button" class="hf-chip ${crowd ? 'is-crowd' : ''} ${String(sellSpeciesId) === String(s.id) ? 'active' : ''}" onclick="FishEconomy.setSellSpecies('${s.id}')" title="Tổng ${s.total} con trong bể · ${s.extra} con dư · Giá loài hiện ${spPct}%">${crowd ? '🔥 ' : ''}${s.name} (${s.extra} dư${spPct < 100 ? ' · ' + spPct + '%' : ''})</button>`;
+        }).join('')}</div>`
+      : '';
     const sliderBox = maxBatch > 0 ? `<div class="hf-sell-slider-box">
+      ${spChips}
       <div class="hf-sl-top">
-        <span id="hfSliderLbl">Kéo chọn số lượng xả: <b>${pickedExtras.length}/${maxBatch} con</b></span>
+        <span id="hfSliderLbl">Xả riêng <b>${spLabel}</b>: <b>${pickedExtras.length}/${maxBatch} con</b></span>
         <div class="hf-sl-quick">
           <button type="button" class="hf-chip" onclick="FishEconomy.setSellBatch(${sweetSpot})">Tối ưu (${sweetSpot})</button>
           ${maxBatch >= 4 ? `<button type="button" class="hf-chip" onclick="FishEconomy.setSellBatch(${Math.ceil(maxBatch / 2)})">Nửa (${Math.ceil(maxBatch / 2)})</button>` : ''}
@@ -365,7 +397,7 @@
       <div class="hf-sl-bar-track"><div id="hfSliderBar" class="hf-sl-bar-fill" style="width:${Math.max(8, 100 - extraSim.lossPct)}%;background:${slCls === 'bad' ? '#ef4444' : (slCls === 'warn' ? '#f59e0b' : '#10b981')}"></div></div>
       <div class="hf-sl-foot">
         <span id="hfSliderMeter" class="hf-sl-meter ${slCls}">${slTxt}</span>
-        <button id="hfSliderBtn" type="button" class="hf-btn ${slCls === 'bad' ? 'hf-btn-red' : (slCls === 'warn' ? 'hf-btn-yellow' : 'hf-btn-green')}" ${locked ? 'disabled' : ''} onclick="FishEconomy.sellExtras()">💰 Bán ${pickedExtras.length} con · +${fmt(extrasVal)}</button>
+        <button id="hfSliderBtn" type="button" class="hf-btn ${slCls === 'bad' ? 'hf-btn-red' : (slCls === 'warn' ? 'hf-btn-yellow' : 'hf-btn-green')}" ${locked ? 'disabled' : ''} onclick="FishEconomy.sellExtras()">💰 Bán ${pickedExtras.length} ${sellSpeciesId === 'all' ? 'con' : spLabel} · +${fmt(extrasVal)}</button>
       </div>
     </div>` : '';
     const prevScroll = dlg.scrollTop || 0;
@@ -699,5 +731,5 @@
   }
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>5000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,setKeepPairs,setSellBatch,updateSliderReadout,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot};
+  window.FishEconomy={active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,setKeepPairs,setSellSpecies,setSellBatch,updateSliderReadout,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot};
 })();

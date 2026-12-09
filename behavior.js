@@ -48,14 +48,32 @@ function dailyRaidEligible(f,isNight){
   if(er==='hider')return f.hunger<(stressed?38:26);
   return f.hunger<18; // guardians only in extreme starvation
 }
+function nestPersonality(f){
+  const c=f.genes?.courageGene??.5, ag=f.genes?.aggressionOffset??0, st=fishDaily(f).style;
+  if(c>=.72||ag>=15)return {kind:'bold',label:'🔥 Liều mạng',minHp:.20,maxSizeMul:1.85,ignoreThreat:true};
+  if(c<=.35||st==='Thích yên tĩnh')return {kind:'timid',label:'🕊️ Nhút nhát',minHp:.62,maxSizeMul:.85,ignoreThreat:false};
+  return {kind:'cautious',label:'⚖️ Thận trọng',minHp:.45,maxSizeMul:1.32,ignoreThreat:false};
+}
 function everydayChoices(f,others,offer,ctx){const e=ecologyState();if(!e.enabled)return;const a=fishDaily(f),now=world.timeSec,{threat,hpRatio,floorY,isNight,hungry,oldIntent}=ctx;const d=o=>dist(f.x,f.y,o.x,o.y);if(f.onDryRock||f.postSpawn||f.isFrenzy||f.isBoss)return;
   // Explicit food patches with hysteresis (start < 74, finish >= 93) to prevent forage <-> roam ping-pong spam.
   const keepForage = a.foraging && f.hunger < 93;
   if(dailyFoodFish(f)&&!f.exhausted&&(keepForage||f.hunger<74)){const old=e.patches.find(p=>p.id===a.patchId&&p.mass>3&&d(p)<1250);const p=old||closest(e.patches.filter(p=>p.mass>6&&d(p)<(hungry?1500:900)),p=>d(p)-p.mass*.8+speciesRisk(f,p.x,p.y)*70);if(p){a.patchId=p.id;a.foraging=true;offer('forage',hungry?101:f.hunger<58?69:46+(keepForage?6:0),p);}else{a.patchId=null;a.foraging=false;}}else a.foraging=false;
   if(a.retreatUntil>now){const parent=others.find(o=>o.uid===a.retreatUid);if(parent&&d(parent)<170)offer('flee',121,parent);}
-  // Nest defense: Guardians fiercely protect own & kin eggs, even against larger raiders; exposed unguarded eggs are vulnerable!
+  // Personality-driven Nest Defense: Bold fish fight even huge raiders at low HP; Timid/Cautious fish abandon nest & flee if outmatched!
   const egg=world.eggs.find(e=>e.health>0&&(e.parent.uid===f.uid||e.mate.uid===f.uid));
-  if(egg&&speciesEggCare(f)&&!isCrawler(f)&&!f.exhausted&&hpRatio>.48&&f.hunger>34&&!threat&&d(egg)<330){const raider=closest(others.filter(o=>o.everyday?.raidEgg===egg&&o.intent==='eggRaid'&&dist(o.x,o.y,egg.x,egg.y)<155&&fishSize(o)<fishSize(f)*1.38),d);if(raider)offer('guard',98,{egg,raider,x:raider.x,y:raider.y});}
+  if(egg&&speciesEggCare(f)&&!isCrawler(f)&&!f.exhausted&&f.hunger>26&&d(egg)<330){
+    const np=nestPersonality(f);
+    const raider=closest(others.filter(o=>o.everyday?.raidEgg===egg&&o.intent==='eggRaid'&&dist(o.x,o.y,egg.x,egg.y)<165),d);
+    if(raider){
+      const canStand = hpRatio>np.minHp && (!threat||np.ignoreThreat) && fishSize(raider)<fishSize(f)*np.maxSizeMul;
+      if(canStand){
+        offer('guard',np.kind==='bold'?118:98,{egg,raider,np,x:raider.x,y:raider.y});
+      }else if(d(raider)<220){
+        offer('flee',112,raider);
+        if(now>(a.abandonPopCd||0)){a.abandonPopCd=now+12;addPopup(f.x,f.y-24,'💨 Bỏ tổ giữ mạng!','#cbd5e1');}
+      }
+    }
+  }
   if(dailyRaidEligible(f,isNight)&&now>=a.raidCd){
     const er=typeof speciesEggRole==='function'?speciesEggRole(f):'hider';
     const stressed=(world.nh3||0)>55||(window.FishEconomy?.active?.()&&FishEconomy.load()>FishEconomy.capacity());
@@ -98,9 +116,9 @@ function executeEveryday(f,mode,target,spd,dt){const a=fishDaily(f),d=dist(f.x,f
   else if(mode==='snooze'){spd*=.20;staminaRate=18;}
   else if(mode==='roam'||mode==='home')spd*=mode==='home'?.76:.84;
   else if(mode==='eggRaid'){a.raidEgg=target;spd*=.92;if(world.eggs.includes(target)&&target.health>0&&d<Math.max(18,fishSize(f)*.26)&&lineClear(f.x,f.y,target.x,target.y,0)&&f.biteCd<=0){const amount=Math.min(42,target.health);target.health-=amount;target.raidDamage=(target.raidDamage||0)+amount;f.hunger=Math.min(100,f.hunger+amount*.45);f.biteCd=1.7;playEat(f);soundEffect('eat',f.x,f.y);if(target.health<=0){a.raidCd=world.timeSec+16;const same=target.id===f.id;everydayLog(same?`🥚 ${f.p.vi} #${f.uid} đói/stress nên tự ăn mất trứng cùng loài!`:`🥚 ${f.p.vi} #${f.uid} ăn mất một trứng lộ thiên.`);}else a.raidCd=world.timeSec+1.8;}}
-  else if(mode==='guard'){const o=target.raider;spd*=1.16;staminaRate=-5;if(world.fishes.includes(o)&&d<Math.max(35,(fishSize(f)+fishSize(o))*.38)&&lineClear(f.x,f.y,o.x,o.y,0)){const r=fishDaily(o);if(r.raidEgg===target.egg&&r.raidCd<world.timeSec+12){r.raidCd=world.timeSec+15;r.raidEgg=null;r.retreatUid=f.uid;r.retreatUntil=world.timeSec+3;window.dexEvent?.(f,'guard');addPopup(f.x,f.y-24,'🛡️ Giữ ổ','#9deacb');everydayLog(`🛡️ ${f.p.vi} #${f.uid} đuổi kẻ ăn trứng.`);}}}
+  else if(mode==='guard'){const o=target.raider,bold=target.np?.kind==='bold';spd*=bold?1.25:1.16;staminaRate=bold?-7:-5;if(world.fishes.includes(o)&&d<Math.max(35,(fishSize(f)+fishSize(o))*.38)&&lineClear(f.x,f.y,o.x,o.y,0)){const r=fishDaily(o);if(r.raidEgg===target.egg&&r.raidCd<world.timeSec+12){r.raidCd=world.timeSec+(bold?18:15);r.raidEgg=null;r.retreatUid=f.uid;r.retreatUntil=world.timeSec+(bold?4:3);if(bold&&o.hp>o.maxHp*.2){const nip=Math.max(4,Math.round((f.p?.atk||10)*.45));o.hp=Math.max(o.maxHp*.15,o.hp-nip);o.hitFlash=.2;}window.dexEvent?.(f,'guard');addPopup(f.x,f.y-24,bold?'🔥 Liều mạng giữ ổ!':'🛡️ Giữ ổ',bold?'#fb923c':'#9deacb');everydayLog(bold?`🔥 ${f.p.vi} #${f.uid} liều mạng lao húc đuổi kẻ ăn trứng!`:`🛡️ ${f.p.vi} #${f.uid} đuổi kẻ ăn trứng.`);}}}
   return {spd,staminaRate,arrive};
 }
-function everydayInfo(f){const a=f.everyday;if(!a||!ecologyState().enabled)return '';const b=world.fishes.find(o=>o.uid===a.buddyUid);const er=typeof speciesEggRole==='function'&&typeof EGG_ROLE_LABEL==='object'?EGG_ROLE_LABEL[speciesEggRole(f)]:'';return `${a.style}${er?' · '+er:''}${b?` · Bạn bơi #${b.uid}`:''}${a.home?' · Có chỗ quen':''}`;}
+function everydayInfo(f){const a=f.everyday;if(!a||!ecologyState().enabled)return '';const b=world.fishes.find(o=>o.uid===a.buddyUid);const er=typeof speciesEggRole==='function'&&typeof EGG_ROLE_LABEL==='object'?EGG_ROLE_LABEL[speciesEggRole(f)]:'';const np=nestPersonality(f);return `${a.style} · ${np.label}${er?' · '+er:''}${b?` · Bạn bơi #${b.uid}`:''}${a.home?' · Có chỗ quen':''}`;}
 function renderDailyFood(ctx){if(!world.showAtmosphere||!ecologyState().enabled)return;ctx.save();for(const p of ecologyState().patches){if(p.mass<2)continue;const n=Math.ceil(p.mass/9);ctx.fillStyle='#c4edac';for(let i=0;i<n;i++){const angle=i*2.399+p.phase+world.timeSec*.08;const rad=8+(i*13%29);ctx.globalAlpha=.10+.17*p.mass/100;ctx.beginPath();ctx.arc(p.x+Math.cos(angle)*rad,p.y+Math.sin(angle)*rad*.62,1.3+(i%3)*.5,0,Math.PI*2);ctx.fill();}}ctx.restore();}
 window.toggleEveryday=()=>{const e=ecologyState();e.enabled=!e.enabled;const b=document.getElementById('btnEveryday');if(b){b.textContent=`🐟 Đời sống cá: ${e.enabled?'BẬT':'TẮT'}`;b.classList.toggle('active',e.enabled);b.setAttribute('aria-pressed',String(e.enabled));}if(!e.enabled)for(const f of world.fishes){delete f.everyday;resetSpeciesMind(f);}else e.nextSpeciesScan=0;};

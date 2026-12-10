@@ -106,20 +106,16 @@
     // O2 balance (Algal bloom drains O2 at night; Algae Eater damselfish suppresses bloom!)
     const algaeEaters = world.fishes.filter(x => hasTrait(x, 'algaeEater')).length;
     const bloomSuppress = Math.max(0.25, 1 - algaeEaters * 0.38);
-    const bioMass = world.fishes.reduce((s, f) => {
-      if (f.onDryRock) return s;
-      const activeMul = ['dash', 'flee', 'raid', 'duel', 'grudge'].includes(f.intent) ? 1.20 : 1.0;
-      const roleMul = (f.p.group === 'predator' || hasTrait(f, 'surfaceDash')) ? 1.18
-        : ((f.p.group === 'bottom' || hasTrait(f, 'envHardy')) ? 0.80 : 1.0);
-      return s + (fishSize(f) / 100) * metabolism(f, world.temp) * activeMul * roleMul;
-    }, 0);
+    if(dis.active==='algalBloom' && bloomSuppress<1) for(const f of world.fishes) if(hasTrait(f,'algaeEater')&&!f.dexObserved?.has('bloom')) window.dexEvent?.(f,'bloom');
+    const bioMass = world.fishes.reduce((s, f) => s + (f.onDryRock ? 0 : fishSize(f) / 100 * metabolism(f, world.temp)), 0);
     const reefTotals=window.Reef?.totals();
     const kelpTotal = reefTotals?.photo ?? world.kelps.reduce((s, k) => s + (k.hp > 25 ? k.hp / 100 : 0), 0);
     const tempPenalty = Math.max(0, world.temp - 22) * 0.10;
     const bloomNightDrain = (dis.active === 'algalBloom' && !isDay) ? 2.8 * bloomSuppress : 0;
     const heatDrain = dis.active === 'heatwave' ? 0.65 : 0;
-    const o2Prod = (world.bgId==='601120'?.75:0) + (0.55 + (window.Aeration?.production(kelpTotal) ?? (world.bubbler ? 1.6 : 0))) + (isDay ? kelpTotal * 0.28 * sky.light * season.light + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.04);
-    const o2Cons = bioMass * (0.135 + tempPenalty * 0.08) + bloomNightDrain + heatDrain;
+    const filterLv = window.FishEconomy?.upgradeLevel?.('filter') || 0;
+    const o2Prod = (world.bgId==='601120'?.75:0) + filterLv * 0.35 + (1.05 + (window.Aeration?.production(kelpTotal) ?? (world.bubbler ? 1.6 : 0))) + (isDay ? kelpTotal * 0.28 * sky.light * season.light + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.04);
+    const o2Cons = bioMass * (0.095 + tempPenalty * 0.07) + bloomNightDrain + heatDrain;
     world.o2 = Math.max(5, Math.min(100, world.o2 + (o2Prod - o2Cons + sky.o2) * dt));
 
     // NH3 balance: food stays clean for a long time (90s+); only old excess leftovers slowly cloud the whole tank
@@ -144,7 +140,7 @@
     const gobyCount = world.fishes.filter(x => hasTrait(x, 'algaeCleaner')).length;
     const bioClean = (world.biofilter / 100) * 0.45;
     const crewClean = snailCount * 0.12 + shrimpCount * 0.08 + crabCount * 0.24 + gobyCount * 0.13 + algaeEaters * 0.08;
-    const kelpClean = (reefTotals?.clean ?? kelpTotal) * 0.12 + bioClean + crewClean;
+    const kelpClean = (reefTotals?.clean ?? kelpTotal) * 0.12 + bioClean + crewClean + filterLv * 0.16;
     const pelletRotLoad = Math.min(1.65, Math.max(0, staleLoad - 6) * 0.018);
     world.nh3 = Math.max(0, Math.min(100, world.nh3 + ((corpseTax + wasteTax + pelletRotLoad) * season.rot - kelpClean * (window.LivingWorld?.active()?LivingWorld.map().clean:1)) * dt));
 
@@ -621,6 +617,7 @@
       f.breedCd = Math.max(0, f.breedCd - dt * (window.LivingWorld?.active() && world.bgId==='201014' && f.p.group==='prey' ? 1.15 : 1));
       f.turnCooldown = Math.max(0, f.turnCooldown - dt);
       f.hitFlash = Math.max(0, f.hitFlash - dt);
+      f.dazzleTimer=Math.max(0,(f.dazzleTimer||0)-dt);
       f.panicTimer = Math.max(0, f.panicTimer - dt);
 
       // Hunger & Starvation (ambushers waiting motionless burn half as much energy!)
@@ -1080,6 +1077,7 @@
       }
       everydayChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       speciesChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
+      window.FishPersonality?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       window.LivingWorld?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       window.Ecosystem?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       const URGENT_INTENTS = new Set(['flee','shelter','air','o2','cool','dash','duel','raid','grudge','mob','bodyguard','guard','shell','hide','feed','steal','corpse','graze','hunt','nip','heal','seekDoc','court']);
@@ -1109,7 +1107,8 @@
       if(mode!=='eggRaid' && f.everyday) f.everyday.raidEgg=null;
       f.burstTimer = Math.max(0, (f.burstTimer || 0) - dt);
       f.burstCd = Math.max(0, (f.burstCd || 0) - dt);
-      if(Object.hasOwn(SPECIES_MODES,mode) && target){({spd,staminaRate,arrive}=executeSpecies(f,mode,target,spd,dt));}
+      if(mode==='signature' && target && window.FishPersonality){({spd,staminaRate,arrive}=FishPersonality.execute(f,target,spd,dt));}
+      else if(Object.hasOwn(SPECIES_MODES,mode) && target){({spd,staminaRate,arrive}=executeSpecies(f,mode,target,spd,dt));}
       else if(LIFE_MODES.has(mode) && target){({spd,staminaRate,arrive}=executeEveryday(f,mode,target,spd,dt));}
       else if(mode==='air' && target){f.tx=target.x;f.ty=target.y;f.intent='air';spd*=1.1;arrive=true;}
       else if((mode==='cool' || mode==='o2') && target){
@@ -1297,7 +1296,7 @@
           if(target.inBaitBall) dmg*=0.75; // Bait Ball synchronized evasion reduces incoming damage 25%!
           if(hasTrait(target,'armored')){dmg*=.5;window.dexEvent?.(target,'armor');}
           if(hasTrait(target,'cloakDazzle') && mode!=='duel' && Math.random()<0.28){
-            dmg = 0; target.vx += (target.x>=f.x?1:-1)*150; f.vx *= 0.4; f.vy *= 0.4;
+            dmg = 0; target.dazzleTimer=0.85;window.dexEvent?.(target,'dazzle'); target.vx += (target.x>=f.x?1:-1)*150; f.vx *= 0.4; f.vy *= 0.4;
             addPopup(target.x, target.y - 24, '✨ Áo Choàng Né Đòn!', '#67e8f9');
           }
           if(target.intent==='shell'&&speciesEnabled())dmg*=.55;
@@ -1323,7 +1322,7 @@
               target.memory.grudge = { uid: f.uid, until: world.timeSec + 18 };
             }
             const dead=target.hp<=0;spawnBiteVfx(f,target,dmg,dead,nip);addPopup(target.x,target.y-22,`-${Math.round(dmg)}`,dead?'#ff4d6d':'#fde047');
-            if(hasTrait(target,'venomThorns')||hasTrait(target,'stingAura')){const isJelly=hasTrait(target,'stingAura');window.dexEvent?.(target,'venom');soundEffect('poison',f.x,f.y);f.venomTimer=isJelly?3.8:4.5;f.memory.poison.set(target.id,world.timeSec+45);f.huntTarget=null;f.ambushStrikeUntil=0;if(isJelly){f.vx*=0.35;f.vy*=0.35;}addPopup(f.x,f.y-26,isJelly?'🪼 Chích Tê!':'☠️ Nhớ loài độc 45s','#bef264');}
+            if(hasTrait(target,'venomThorns')||hasTrait(target,'venomous')||hasTrait(target,'stingAura')){const isJelly=hasTrait(target,'stingAura');window.dexEvent?.(target,'venom');soundEffect('poison',f.x,f.y);f.venomTimer=isJelly?3.8:4.5;f.memory.poison.set(target.id,world.timeSec+45);f.huntTarget=null;f.ambushStrikeUntil=0;if(isJelly){f.vx*=0.35;f.vy*=0.35;}addPopup(f.x,f.y-26,isJelly?'🪼 Chích Tê!':'☠️ Nhớ loài độc 45s','#bef264');}
             if(hasTrait(target,'puffGuard') && !dead){
               const recoil=Math.min(12,target.maxHp*0.10); f.hp=Math.max(1,f.hp-recoil);
               f.vx -= ((target.x-f.x)/(d||1))*175; f.hitFlash=0.25;
@@ -1486,9 +1485,9 @@
       const slow=(arrive && atFinalGoal)?Math.min(1,d/42):1;
       let tvx=dx/d*spd*slow,tvy=dy/d*spd*(climbingOver?1.0:0.75)*slow;
       if (!attacking) { f.huntTarget = null; f.chaseSec = 0; }
-      const school=hasTrait(f,'schooling') && ['wander','roam','home','buddy','forage','rally','learnFood'].includes(mode);
+      const school=hasTrait(f,'schooling') && ['wander','roam','home','buddy','forage','rally','learnFood','signature'].includes(mode);
       const boids=boidForce(f,school,snapshot,!!(f.split && f.split.until>world.timeSec), duelOpp ? duelOpp.uid : (attacking && target ? target.uid : null));
-      const weight=f.inBaitBall?.22:attacking?.12:(mode==='feed'||mode==='corpse'||mode==='steal')?.16:mode==='raid'?.20:mode==='flee'?.65:(mode==='shelter'||mode==='hide'||mode==='rest'||mode==='ambush')?.15:(mode==='snooze'||mode==='home')?.25:mode==='forage'?.55:1;
+      const weight=mode==='signature'?.30:f.inBaitBall?.22:attacking?.12:(mode==='feed'||mode==='corpse'||mode==='steal')?.16:mode==='raid'?.20:mode==='flee'?.65:(mode==='shelter'||mode==='hide'||mode==='rest'||mode==='ambush')?.15:(mode==='snooze'||mode==='home')?.25:mode==='forage'?.55:1;
       tvx+=boids.x*weight;
       tvy+=isCrawler(f) ? (climbingOver ? 0 : Math.max(0, boids.y * 0.15)) : boids.y*weight;
       // Only pull crawlers down to sand/rock when not climbing over an intervening boulder/cave wall
@@ -1544,6 +1543,7 @@
       const [tr, tg, tb] = f.genes.tint;
       if (f.hitFlash > 0) {
         f.skel.color.set(1, 0.45, 0.45, 1);
+      } else if(f.dazzleTimer>0){const pulse=.65+.35*Math.sin(f.dazzleTimer*18);f.skel.color.set(tr*(.65+.35*pulse),Math.min(1,tg*.85+.15),Math.min(1,tb*.8+.2),.65+.35*pulse);
       } else if (f.postSpawn) {
         f.skel.color.set(tr * 0.72, tg * 0.74, tb * 0.78, 0.88);
       } else if (f.isFrenzy) {

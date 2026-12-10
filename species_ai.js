@@ -193,7 +193,7 @@ function speciesChoices(f,others,offer,ctx){
   }
   const arriveR=Math.max(28,fishRadius(f)*1.15);
   if(a.goal&&a.mode&&a.mode!=='station'&&d(a.goal)<=arriveR){
-    if(a.mode==='learnFood'){const q=a.places.find(q=>q.kind==='food'&&dist(q.x,q.y,a.goal.x,a.goal.y)<100);if(q)q.weight*=.55;}
+    if(a.mode==='learnFood'){if(ctx.oldIntent==='learnFood')window.dexEvent?.(f,'learnFood');const q=a.places.find(q=>q.kind==='food'&&dist(q.x,q.y,a.goal.x,a.goal.y)<100);if(q)q.weight*=.55;}
     a.goal=null;a.mode=null;
     a.nextPlan=Math.max(a.nextPlan,now+5.5+a.curiosity*4.5);
   }

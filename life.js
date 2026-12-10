@@ -43,6 +43,7 @@ function updateNursery(dt){
     }
     const nurses = world.fishes.filter(f => hasTrait(f, 'nurseryAura') && Math.hypot(f.x - e.x, f.y - e.y) < 240);
     const nurseBoost = nurses.length ? 1.55 : 1.0;
+    for(const nurse of nurses) if(!nurse.dexObserved?.has('nurseEgg')) window.dexEvent?.(nurse,'nurseEgg');
     if (nurses.length) e.health = Math.min(100, e.health + 1.5 * dt);
     const festEgg = window.Civilization?.activePerk?.()?.kind === 'eggBoost' ? 1.5 : 1;
     const season=window.LivingSeasons?.factors();

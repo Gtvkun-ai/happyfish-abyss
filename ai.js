@@ -541,9 +541,11 @@
     const preferCave = !!opts?.preferCave;
     const preferKelp = !!opts?.preferKelp;
     const fR = fishRadius(f);
+    const avoidIdx = world.timeSec < (f._avoidCaveUntil || 0) ? f._avoidCaveIdx : -1;
     const caveSpots = world.caves
-      .filter(c => fR <= caveCap(c) && (!window.LivingTerrain || LivingTerrain.available(c, f)) && !blocked(c.x, c.y, fR))
-      .map(c => ({ x: c.x, y: c.y, r: c.r * 0.75, kind: 'cave', owner: c.ownerUid }));
+      .map((c, idx) => ({ c, idx }))
+      .filter(({ c, idx }) => idx !== avoidIdx && fR <= caveCap(c) && (!window.LivingTerrain || LivingTerrain.available(c, f)) && !blocked(c.x, c.y, fR))
+      .map(({ c, idx }) => ({ x: c.x, y: c.y, r: c.r * 0.75, kind: 'cave', owner: c.ownerUid, caveIdx: idx }));
     const kelpSpots = [];
     if (!caveOnly) {
       for (const k of world.kelps) {
@@ -579,7 +581,7 @@
           if (rotNear >= 2) cost += 180;
         }
       }
-      const caveThr = p.kind === 'cave' ? Math.max(150, (p.r || 48) * 1.8) : 0;
+      const caveThr = p.kind === 'cave' ? Math.max(150, (p.r || 48) * 1.9) : 0;
       const maxChk = caveThr > 180 ? caveThr : 180;
       let risk = 0;
       for (let i = 0; i < hList.length; i++) {
@@ -591,7 +593,10 @@
         const dy = p.y - o.y;
         if (dy > maxChk || dy < -maxChk) continue;
         const dP = Math.hypot(dx, dy);
-        if (caveThr && dP < caveThr) { risk += 900; continue; }
+        if (caveThr && dP < caveThr) {
+          if (!frameTruce) return Infinity;
+          risk += 900; continue;
+        }
         if (dP < 180 && !(fishHiddenInCave(o) && o.intent !== 'dash')) risk += 220;
       }
       return cost + risk;
@@ -1284,6 +1289,16 @@
         }
       }else if(mode==='flee' && target){
         f.panicTimer=1.6; f.intent='flee';if(oldIntent!=='flee'&&oldIntent!=='baitball')soundEffect('flee',f.x,f.y,fishSize(f)/100);
+        // Remember & give up on any cave currently occupied by this predator so the fish stops looping in and out!
+        for (let ci = 0; ci < world.caves.length; ci++) {
+          const cv = world.caves[ci];
+          if (Math.hypot(target.x - cv.x, target.y - cv.y) < Math.max(150, cv.r * 1.9)) {
+            f._avoidCaveIdx = ci;
+            f._avoidCaveUntil = world.timeSec + 20;
+            if (f.homeCaveIdx === ci) f.homeCaveIdx = -1;
+            break;
+          }
+        }
         const refuge = getRefuge();
         const dx=f.x-target.x,dy=f.y-target.y,len=Math.hypot(dx,dy)||1;
         const esc=pickEscapePoint(f,target,refuge,floorY);

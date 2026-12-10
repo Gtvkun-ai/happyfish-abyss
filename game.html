@@ -166,7 +166,7 @@
 
 </style>
 <link rel="stylesheet" href="aquarium-ui.css?v=20261209z81">
-<link rel="stylesheet" href="abyssdex.css?v=20261209z5">
+<link rel="stylesheet" href="abyssdex.css?v=20261210oxy4">
 <link rel="stylesheet" href="ecosystem.css?v=20261209z5">
 <link rel="stylesheet" href="seasons.css?v=1">
 </head>
@@ -222,7 +222,7 @@
         <button id="btnDock" title="Mở giỏ sinh vật" onclick="toggleDock()" aria-controls="fishDock" aria-expanded="false">Mua cá</button>
         <button id="btnLivingTerrain" onclick="LivingTerrain.open()" title="Xây, dời, sửa và gia cố hang trú ẩn">Địa hình</button><button id="terrainCancel" hidden onclick="LivingTerrain.cancel()">Hủy đặt</button><span id="terrainHint" hidden></span>
         <button id="btnReef" onclick="Reef.open()" title="Mua hoặc trồng tảo, san hô, hải quỳ">Rạn sống</button>
-        <button id="btnAbyssDex" onclick="openAbyssDex()" title="Sổ nghiên cứu sinh vật">Dex 0/36</button>
+        <button id="btnAbyssDex" onclick="openAbyssDex()" title="Sổ nghiên cứu sinh vật">Dex 0/50</button>
         <button onclick="toggleSidebar()" id="btnSidebar" title="Mở nhật ký và cá thể" aria-controls="inspectorBody" aria-expanded="false">Nhật ký</button>
         <button id="btnZen" onclick="toggleZen()" aria-pressed="false">Ngắm bể</button>
         <button id="btnFullscreen" onclick="toggleMobileFullscreen()" title="Toàn màn hình & xoay ngang">⛶</button>
@@ -382,20 +382,22 @@
 <script src="food_bundle.js?v=20261209z5"></script>
 <script src="main.js?v=20261210oxy1"></script>
 <script src="maps.js?v=20261210oxy1"></script>
-<script src="aeration.js?v=20261210oxy2"></script>
-<script src="ai.js?v=20261210oxy3"></script>
-<script src="behavior.js?v=20261209z68"></script>
-<script src="species_ai.js?v=20261209z68"></script>
+<script src="aeration.js?v=20261210oxy1"></script>
+<script src="ai.js?v=dex2"></script>
+<script src="behavior.js?v=dex2"></script>
+<script src="species_ai.js?v=dex2"></script>
+<script src="personality_data.js?v=dex2"></script>
+<script src="personality.js?v=dex2"></script>
 <script src="render.js?v=20261210oxy1"></script>
-<script src="life.js?v=20261209z21"></script>
+<script src="life.js?v=dex2"></script>
 <script src="biome.js?v=20261209z5"></script>
-<script src="events.js?v=20261210oxy3"></script>
+<script src="events.js?v=20261210oxy1"></script>
 <script src="events_fun.js?v=20261209z5"></script>
 <script src="arena.js?v=20261209z37"></script>
 <script src="audio.js?v=20261209z5"></script>
-<script src="abyssdex_data.js?v=20261209z34"></script>
-<script src="abyssdex.js?v=20261209z43"></script>
-<script src="economy.js?v=20261210oxy3"></script>
+<script src="abyssdex_data.js?v=dex2"></script>
+<script src="abyssdex.js?v=20261210oxy4"></script>
+<script src="economy.js?v=20261210oxy1"></script>
 <script src="gems.js?v=20261209z5"></script>
 <script src="cast.js?v=20261209z80"></script>
 <script src="market.js?v=livingseasons1"></script>
@@ -411,7 +413,7 @@
 <script src="npc_tanks.js?v=20261209z17"></script>
 <script src="festival_stage.js?v=20261209z60"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="online.js?v=20261210oxy3"></script>
+<script src="online.js?v=20261210oxy4"></script>
 
 </body>
 </html>

@@ -560,7 +560,12 @@
         for (const w of wastes) if (w.rotting && Math.abs(w.x - p.x) < 110) rotNear++;
         if (rotNear >= 2) cost += 180;
       }
-      cost += world.fishes.reduce((risk, o) => risk + (o !== f && hunter(o) && !(fishHiddenInCave(o) && o.intent !== 'dash') && fishSize(o) > fishSize(f) * 1.1 && dist(p.x, p.y, o.x, o.y) < 110 ? 120 : 0), 0);
+      cost += world.fishes.reduce((risk, o) => {
+        if (o === f || !hunter(o) || fishSize(o) <= fishSize(f) * 1.1) return risk;
+        const dP = dist(p.x, p.y, o.x, o.y);
+        if (p.kind === 'cave' && dP < Math.max(150, (p.r || 48) * 1.8)) return risk + 900;
+        return risk + (!(fishHiddenInCave(o) && o.intent !== 'dash') && dP < 180 ? 220 : 0);
+      }, 0);
       return cost;
     });
   }
@@ -806,8 +811,14 @@
       const outmatched = o => combatPower(o) > combatPower(f) * (isFierce ? 1.55 : 1.18);
       const threatDistBase = hasTrait(f,'alarmLeader') ? 200 : 155;
       const chasingMe = o => o.huntTarget === f.uid && ['dash','stalk','grudge','hunt','bodyguard','mob'].includes(o.intent) && (o.intent==='dash' || o.dashLeft>0 || dTo(o)<185) && dTo(o) < Math.min(sight * 1.15, 310);
-      const threatList=others.filter(o=>(hunter(o) && fishSize(o)>size*1.12 && dTo(o)<Math.min(sight,(o.intent==='dash'||o.dashLeft>0)?220:threatDistBase) && canSee(f,o))
-        || (chasingMe(o) && (losingBadly || outmatched(o) || f.p.group==='prey' || f.p.group==='support' || f.nipRetreat>0)));
+      const threatList=others.filter(o=>{
+        if (chasingMe(o) && (losingBadly || outmatched(o) || f.p.group==='prey' || f.p.group==='support' || f.nipRetreat>0)) return true;
+        if (!hunter(o) || fishSize(o)<=size*1.12) return false;
+        // Calm warden/bossTaunt fighters swimming peacefully at their cave don't trigger perpetual panic unless actively attacking
+        const calmWarden = (combatCfg(o)?.targetPref === 'warden' || hasTrait(o, 'bossTaunt')) && !o.isFrenzy && !['dash','stalk','hunt','grudge','mob','nip','duel','bodyguard'].includes(o.intent);
+        if (calmWarden) return false;
+        return dTo(o)<Math.min(sight,(o.intent==='dash'||o.dashLeft>0)?220:threatDistBase) && canSee(f,o);
+      });
       const alarm=f.memory.alarm && others.find(o=>o.uid===f.memory.alarm.uid && dTo(o)<310 && (chasingMe(o) || canSee(f,o)) && (losingBadly || outmatched(o) || fishSize(o)>size*1.08 || f.p.group==='prey' || f.p.group==='support'));
       if(f.split && f.split.until<=world.timeSec) f.split=null;
       let threat=closest(threatList,dTo) || alarm || (f.split && others.find(o=>o.uid===f.split.uid));
@@ -861,7 +872,10 @@
       }
       if(f.wounded){const rf=getRefuge(); if(rf) offer('rest',hungry?72:145,rf);}
       if(f.exhausted){const rf=getRefuge(); if(rf) offer('rest',(hungry||f.huntTarget)?68:112,rf);}
-      if(hasTrait(f,'blindSonar') && !isNight) offer('hide',hungry?85:150,shelter(f,floorY,true));
+      if(hasTrait(f,'blindSonar') && !isNight) {
+        const preyAtMouth = f.p.group==='predator' && f.hunger<45 && others.some(o=>o.id!==f.id && !o.hiddenInCave && fishSize(o)<size*1.1 && dTo(o)<150 && canSee(f,o));
+        offer('hide',(hungry||preyAtMouth)?78:150,shelter(f,floorY,true));
+      }
       // 1. Collective Disaster Shelter: weak/bottom/support/wounded fish huddle inside caves & kelp during deadly storms & Bosses!
       const evAct = world.eventState?.active;
       const bossThreat = (evAct === 'boss_shark' || evAct === 'boss_kraken' || evAct === 'boss_angler'
@@ -1205,22 +1219,38 @@
           // Two flanks first, then curl into the wake behind the charging hunter.
           const sideDist=(f.split.until-world.timeSec>.65?110:70)*side;
           f.tx=target.x-ux*115-uy*sideDist;f.ty=target.y-uy*115+ux*sideDist;
-        }else if(hasTrait(f,'schooling') && !f.hiddenInCave){
-          // Bait Ball Defense: >= 3 schooling allies swirl tightly into a rotating protective sphere while drifting away!
+        }else if(hasTrait(f,'schooling') && !f.hiddenInCave && world.timeSec >= (f.baitBallCd || 0)){
+          // Bait Ball Defense: swirl tightly with school while actually steering along obstacle-free escape route!
+          // Break out cleanly if pinned near walls/pillars or stuck swirling >3.2s so the school never traps itself.
           const mates = others.filter(o => o.id === f.id && dTo(o) < 230);
-          if (mates.length >= 3) {
-            let cx = f.x, cy = f.y;
-            for (const m of mates) { cx += m.x; cy += m.y; }
-            cx /= (mates.length + 1); cy /= (mates.length + 1);
-            const orbitAng = Math.atan2(f.y - cy, f.x - cx) + 0.92;
-            const orbitR = 42 + (f.uid % 3) * 14;
-            const driftX = (dx / len) * 65, driftY = (dy / len) * 45;
-            f.tx = clamp(cx + Math.cos(orbitAng) * orbitR + driftX, 80, w - 80);
-            f.ty = clamp(cy + Math.sin(orbitAng) * orbitR * 0.8 + driftY, WATER_TOP + 50, floorY - 50);
-            f.inBaitBall = true;
-            f.intent = 'baitball';
-          } else if(refuge && len>45 && dTo(refuge)<240 && dist(refuge.x,refuge.y,target.x,target.y)>len+20){f.tx=refuge.x;f.ty=refuge.y;arrive=true;}
+          const fR = fishRadius(f);
+          const edgePinned = f.x < 175 || f.x > w - 175 || f.y < WATER_TOP + 85 || f.y > floorY - 75;
+          if (mates.length >= 3 && !edgePinned && lineClear(f.x, f.y, esc.x, esc.y, fR)) {
+            f.baitBallSec = (f.baitBallSec || 0) + dt;
+            if (f.baitBallSec > 3.2) {
+              f.baitBallCd = world.timeSec + 4.5;
+              f.baitBallSec = 0;
+            } else {
+              let cx = f.x, cy = f.y;
+              for (const m of mates) { cx += m.x; cy += m.y; }
+              cx /= (mates.length + 1); cy /= (mates.length + 1);
+              const eDx = esc.x - f.x, eDy = esc.y - f.y, eLen = Math.hypot(eDx, eDy) || 1;
+              const orbitAng = Math.atan2(f.y - cy, f.x - cx) + 0.92;
+              const orbitR = 42 + (f.uid % 3) * 14;
+              const bx = clamp(cx + Math.cos(orbitAng) * orbitR + (eDx / eLen) * 90, 95, w - 95);
+              const by = clamp(cy + Math.sin(orbitAng) * orbitR * 0.8 + (eDy / eLen) * 65, WATER_TOP + 60, floorY - 60);
+              const safeB = blocked(bx, by, fR) ? nearestFree(bx, by, fR) : { x: bx, y: by };
+              f.tx = safeB.x;
+              f.ty = safeB.y;
+              f.inBaitBall = true;
+              f.intent = 'baitball';
+            }
+          } else {
+            f.baitBallSec = 0;
+            if (refuge && len>45 && dTo(refuge)<240 && dist(refuge.x,refuge.y,target.x,target.y)>len+20){f.tx=refuge.x;f.ty=refuge.y;arrive=true;}
+          }
         }else if(refuge && len>45 && (f.p.group==='prey'||hasTrait(f,'plantStealth')) && dTo(refuge)<240 && dist(refuge.x,refuge.y,target.x,target.y)>len+20){f.tx=refuge.x;f.ty=refuge.y;arrive=true;}
+        if (f.intent !== 'baitball' && !f.inBaitBall && oldIntent !== 'baitball') f.baitBallSec = 0;
         if ((len < 195 || target.dashLeft > 0 || target.intent === 'dash' || losingBadly) && !f.exhausted && f.stamina >= 28 && f.burstTimer <= 0 && f.burstCd <= 0) {
           f.burstTimer = 1.05; f.burstCd = 3.2; soundEffect('dash', f.x, f.y, size / 100);
         }
@@ -1522,17 +1552,23 @@
 
       moveFishTerrain(f,(f.vx+env.flowX)*dt,(f.vy+env.flowY)*dt);
 
-      // Anti-stuck watchdog: if actively swimming toward a distant goal >2.6s with almost zero progress, clear nav & free it!
+      // Anti-stuck watchdog: if actively swimming or circling with almost zero net displacement >2.2s, clear nav & rise into open water!
       if (!f._stuckProbe) f._stuckProbe = { x: f.x, y: f.y, t: world.timeSec };
-      if (world.timeSec - f._stuckProbe.t >= 2.6) {
+      if (world.timeSec - f._stuckProbe.t >= 2.2) {
         const moved = dist(f.x, f.y, f._stuckProbe.x, f._stuckProbe.y);
         const wantGoalDist = dist(f.x, f.y, f.tx, f.ty);
-        if (moved < 16 && wantGoalDist > 75 && !['rest','hide','ambush','shell','snooze','wander','shelter'].includes(mode)) {
+        const trappedSwarm = f.intent === 'baitball' && moved < 22;
+        if ((trappedSwarm || (moved < 16 && wantGoalDist > 48)) && !['rest','hide','ambush','shell','snooze','shelter'].includes(mode)) {
           f.nav = null; f.huntTarget = null;
+          f.baitBallSec = 0; f.baitBallCd = world.timeSec + 4.5;
+          f.fleeUntil = 0;
           if (f.speciesMind) { f.speciesMind.goal = null; f.speciesMind.mode = null; }
           if (f.everyday) f.everyday.goal = null;
-          f.tx = clamp(f.x + (Math.random() < 0.5 ? -160 : 160), 90, w - 90);
-          f.ty = clamp(isCrawler(f) ? floorY - 2 : f.y - 60, WATER_TOP + 40, floorY - 2);
+          const outDir = f.x < w * 0.45 ? 1 : (f.x > w * 0.55 ? -1 : (Math.random() < 0.5 ? -1 : 1));
+          const escSpot = nearestFree(clamp(f.x + outDir * 190, 110, w - 110), clamp(isCrawler(f) ? floorY - 2 : f.y - 140, WATER_TOP + 60, floorY - 40), fishRadius(f));
+          f.tx = escSpot.x; f.ty = escSpot.y;
+          f.vx += outDir * 60;
+          if (!isCrawler(f)) f.vy = Math.min(f.vy, -45);
         }
         f._stuckProbe = { x: f.x, y: f.y, t: world.timeSec };
       }

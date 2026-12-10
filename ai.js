@@ -398,6 +398,31 @@
   const metabolism = (f, tempOverride) => {const t=(tempOverride!==undefined)?tempOverride:sampleEnv(f.x,f.y).temp;return !hasTrait(f,'coldLover') && t<19 ? clamp(1-(19-t)*.15,.45,1):1;};
   const aggressive = f => f.p.group === 'fighter' || f.isFrenzy || f.genes.aggressionOffset >= 35;
   const hunter = f => f.p.group === 'predator' || f.isFrenzy || f.p.diet === 'carnivore';
+  const COMBAT_AI = Object.freeze({
+    // Predators: distinct hunting instincts, ambush styles, and lethality
+    1014405: { huntBase: 64, snapRangeBonus: 18, annoyCdMul: 0.85, chaseSecBonus: 1.0, dmgMul: 1.05, fedDash: true, targetPref: 'small' }, // Cá Hồi Sóng Xanh (bùng nổ mạnh khi spawningFrenzy)
+    1014243: { huntBase: 70, ambushBonus: 16, snapRangeBonus: 26, annoyCdMul: 0.72, chaseSecBonus: 1.4, dmgMul: 1.12, biteCdMul: 0.88, fedDash: true, targetPref: 'small' }, // Lươn Đốm Đá (phục kích hang gắt)
+    1014144: { huntBase: 74, ambushBonus: 10, snapRangeBonus: 28, annoyCdMul: 0.78, chaseSecBonus: 1.0, dmgMul: 1.10, sizeCapBonus: 0.05, targetPref: 'small' }, // Cá Kèn Mõm Ống (hút mồi tầm trung)
+    1013504: { huntBase: 66, ambushBonus: 18, snapRangeBonus: 34, annoyCdMul: 0.82, dmgMul: 1.15, biteCdMul: 0.95, targetPref: 'small' }, // Cá Lá Độc Bạch (rình tán rong cắn thả độc)
+    1013375: { huntBase: 78, snapRangeBonus: 36, annoyCdMul: 0.65, chaseSecBonus: 2.0, sizeCapBonus: 0.10, dmgMul: 1.08, biteCdMul: 0.86, fedDash: true, targetPref: 'small' }, // Cá Nhái Bạc Cam (sát thủ tầng mặt)
+    1014595: { huntBase: 82, snapRangeBonus: 30, annoyCdMul: 0.62, chaseSecBonus: 1.5, sizeCapBonus: 0.12, dmgMul: 1.12, biteCdMul: 0.88, fedDash: true, fedLethal: true, targetPref: 'small' }, // Cá Hố Bồ Nông (háu nuốt đáy sâu)
+    1014252: { huntBase: 72, ambushBonus: 14, snapRangeBonus: 26, annoyCdMul: 0.70, chaseSecBonus: 1.6, dmgMul: 1.14, biteCdMul: 0.86, fedDash: true, fedLethal: true, targetPref: 'weak' }, // Cá Mù U Đá Đỏ (đao phủ kết liễu máu yếu)
+    1013246: { huntBase: 54, snapRangeBonus: 18, annoyCdMul: 0.90, braveHpBonus: 0.12, dmgMul: 1.08, biteCdMul: 1.05, targetPref: 'warden' }, // Cá Voi Gai Xanh (hộ vệ trầm ổn, lì đòn)
+    1014599: { huntBase: 56, snapRangeBonus: 26, annoyCdMul: 0.58, chaseSecBonus: 2.0, sizeCapBonus: 0.12, dmgMul: 1.12, biteCdMul: 0.84, fedDash: true, nightBoost: true, targetPref: 'weak' }, // Mực Ma Cà Rồng (bùng nổ ban đêm)
+    // Fighters: distinct territorial, rival-dueling, or nimble fin-nipping styles
+    1014681: { huntBase: 62, snapRangeBonus: 20, annoyCdMul: 0.72, nipRangeBonus: 32, nipThreshBonus: 16, nipCdMul: 0.65, targetPref: 'rival' }, // Bàng Chài Đuôi Đỏ (cướp mồi & rỉa vây láu cá)
+    1013877: { huntBase: 64, snapRangeBonus: 24, annoyCdMul: 0.80, braveHpBonus: 0.10, sizeCapBonus: 0.10, dmgMul: 1.06, targetPref: 'warden' }, // Cá Bò Da Nhám (giáp dày lì lợm)
+    1013648: { huntBase: 68, snapRangeBonus: 28, annoyCdMul: 0.68, guardRadiusBonus: 36, warnCdSec: 2.4, braveHpBonus: 0.08, dmgMul: 1.08, fedDash: true, targetPref: 'warden' }, // Cá Hồng Ngắn Giữ Ổ (canh hang cực gắt)
+    1013546: { huntBase: 56, snapRangeBonus: 18, annoyCdMul: 0.85, braveHpBonus: 0.05, targetPref: 'rival' }, // Cá Hồng Bourbon (đầu đàn gắt giữ thứ bậc)
+    1013427: { huntBase: 68, snapRangeBonus: 28, annoyCdMul: 0.70, chaseSecBonus: 1.4, sizeCapBonus: 0.08, dmgMul: 1.06, coldBoost: true, fedDash: true, targetPref: 'rival' }, // Cá Rồng Buồm Nam Cực (tuần tra nước lạnh)
+    1013423: { huntBase: 52, snapRangeBonus: 16, annoyCdMul: 0.92, braveHpBonus: 0.14, dmgMul: 1.10, targetPref: 'warden' }, // Cá Vây Tay Cổ Đại (hóa thạch lì đòn, phản kích mạnh)
+    1013129: { huntBase: 66, snapRangeBonus: 24, annoyCdMul: 0.72, sizeCapBonus: 0.10, fedDash: true, targetPref: 'rival' }, // Bạch Tuộc Chăn (đấu sĩ né đòn lắt léo)
+    1013092: { huntBase: 72, snapRangeBonus: 34, annoyCdMul: 0.60, chaseSecBonus: 1.6, sizeCapBonus: 0.16, dmgMul: 1.06, biteCdMul: 0.88, braveHpBonus: 0.08, fedDash: true, targetPref: 'rival' }, // Cá Rồng Song Ấn (võ sĩ thích gạ kèo)
+    1013148: { huntBase: 64, snapRangeBonus: 22, annoyCdMul: 0.66, nipRangeBonus: 40, nipThreshBonus: 18, nipCdMul: 0.58, fedDash: true, targetPref: 'rival' }, // Cá Cờ Công-Gô (kiếm sĩ rỉa vây nhanh)
+    1013921: { huntBase: 68, snapRangeBonus: 26, annoyCdMul: 0.68, sizeCapBonus: 0.08, nightBoost: true, fedDash: true, targetPref: 'rival' }, // Mực Nang Mào Lam (rình chớp nhoáng)
+    1014533: { huntBase: 66, snapRangeBonus: 26, annoyCdMul: 0.72, guardRadiusBonus: 30, warnCdSec: 2.6, braveHpBonus: 0.08, dmgMul: 1.06, targetPref: 'warden' }, // Thần Tiên Mặt Nạ Đen (quý tộc giữ lãnh địa)
+  });
+  const combatCfg = f => COMBAT_AI[f.id] || null;
   const knowsPoison = (f,o) => (f.memory.poison.get(o.id) || 0) > world.timeSec;
   const inCaveMouth = (x, y, c) => dist(x, y, c.x, c.y) < Math.max(46, (c.r || 42) * 0.96);
   const sameCave = (a, b) => world.caves.some(c => inCaveMouth(a.x, a.y, c) && inCaveMouth(b.x, b.y, c));
@@ -782,8 +807,9 @@
       const others=world.fishes.filter(o=>o!==f && !o.onDryRock);
       const dTo=o=>dist(f.x,f.y,o.x,o.y);
       const aggr=f.genes.aggressionOffset;
+      const cAi = combatCfg(f);
       const isFierce = aggr >= 24 || f.isFrenzy || !!window.isBloodMoonActive?.();
-      const losingBadly = hpRatio < (isFierce ? 0.22 : 0.40);
+      const losingBadly = hpRatio < Math.max(0.14, (isFierce ? 0.22 : 0.36) - (cAi?.braveHpBonus || 0));
       const combatPower = o => o.hp * (0.6 + fishSize(o) / 140) * (o.p.group === 'predator' ? 1.25 : (o.p.group === 'fighter' ? 1.12 : 0.78));
       const outmatched = o => combatPower(o) > combatPower(f) * (isFierce ? 1.55 : 1.18);
       const threatDistBase = hasTrait(f,'alarmLeader') ? 200 : 155;
@@ -968,51 +994,68 @@
         const mateCand = closest(others.filter(o => o.id === f.id && !o.postSpawn && o.growth >= (isPredPair ? .95 : .90) && o.breedCd <= 0 && o.hunger > breedThresh - 8 && o.hp / o.maxHp > (isPredPair ? .70 : .55) && (o.gender !== f.gender || hasTrait(f, 'genderFlip')) && (!isCrawler(f) || Math.abs(o.y - f.y) < 70) && dTo(o) < (isCrawler(f) ? 380 : 760)), dTo);
         if (mateCand) offer('court', isPredPair ? 76 : 72, mateCand);
       }
-      // Species-specific & temperament-driven hunting/snapping: gentle/fed fish stay peaceful; fierce personalities auto-snap; Boss/Disasters enforce a shelter truce!
-      const spHuntBase = f.p.group === 'predator'
-        ? (hasTrait(f, 'bossTaunt') ? 40 : hasTrait(f, 'surfaceDash') ? 72 : hasTrait(f, 'spawningFrenzy') ? 48 : hasTrait(f, 'plantStealth') ? 56 : 64)
+      // Species-specific & temperament-driven hunting/snapping: distinct per-species instincts while keeping fed tanks fair
+      const cNight = cAi?.nightBoost && isNight ? 24 : 0;
+      const cCold = cAi?.coldBoost && env.temp <= 22 ? 10 : 0;
+      const rankMod = speciesEnabled() && speciesProfile(f).style === 'hierarchy'
+        ? (speciesState(f).rank === 1 ? 12 : -8) : 0;
+      const defaultHuntBase = f.p.group === 'predator'
+        ? (hasTrait(f, 'bossTaunt') ? 54 : hasTrait(f, 'surfaceDash') ? 78 : hasTrait(f, 'spawningFrenzy') ? 62 : hasTrait(f, 'plantStealth') ? 66 : 74)
         : f.p.group === 'fighter'
-          ? (hasTrait(f, 'territorial') ? 45 : hasTrait(f, 'finNip') ? 50 : 54)
-          : (hasTrait(f, 'blindSonar') && isNight ? 66 : 0);
+          ? (hasTrait(f, 'territorial') ? 64 : hasTrait(f, 'finNip') ? 62 : 64)
+          : (hasTrait(f, 'blindSonar') && isNight ? 70 : 0);
+      const spHuntBase = Math.max(0, (cAi?.huntBase ?? defaultHuntBase) + cNight + cCold + rankMod);
       const huntThreshold = Math.max(0, spHuntBase + aggrPct * 0.48);
       const isFedSnap = f.hunger >= huntThreshold && !f.isFrenzy && !bloodMoon;
-      const canAutoSnap = !hasTrait(f, 'bossTaunt') && f.p.group !== 'support' && aggrPct > -12 && (aggrPct >= 22 || f.p.group === 'predator' || f.p.group === 'fighter');
-      const snapRange = aggrPct >= 22 ? 82 : (aggrPct >= 5 ? 52 : 36);
+      const canAutoSnap = !hasTrait(f, 'bossTaunt') && f.p.group !== 'support' && aggrPct > -18 && (aggrPct >= 18 || f.p.group === 'predator' || f.p.group === 'fighter');
+      const snapRange = Math.max(48, (aggrPct >= 20 ? 118 : (aggrPct >= 0 ? 86 : 64)) + (cAi?.snapRangeBonus || 0) + (cNight > 0 ? 22 : 0));
       const annoyedPred = canAutoSnap && (f.annoyCd || 0) <= 0;
       const inAmbushCover = oldIntent === 'ambush' || (f.p.group === 'predator' && f.hiddenInCave && !truceActive);
       const activeAmbush = (f.ambushStrikeUntil || 0) > world.timeSec;
-      const ambushHungerThresh = clamp(42 + aggrPct * 0.45, 22, 72);
+      const ambushHungerThresh = clamp(50 + (cAi?.ambushBonus || 0) + aggrPct * 0.45, 28, 84);
       const ambushHungry = f.hunger < ambushHungerThresh || f.isFrenzy || bloodMoon;
-      const ambushReady = ((inAmbushCover && (f.ambushCd || 0) <= world.timeSec) || activeAmbush) && (oldIntent === 'ambush' || activeAmbush || f.hunger < 94);
-      const wantsHunt = !sirenPeace && !truceActive && (!losingBadly || bloodMoon || (isFierce && f.hunger < 14)) && (bloodMoon || ambushReady || (aggr > -38 && f.hunger < huntThreshold) || f.isFrenzy || (aggr >= 25 && f.hunger < 82) || annoyedPred || (hungry && f.p.diet !== 'herbivore' && f.p.diet !== 'detritivore' && f.p.diet !== 'scavenger'));
-      const ambushPlayRange = clamp(155 + aggrPct * 0.85, 120, 205);
-      const ambushDetectRange = activeAmbush ? (f.ambushLethal ? Math.max(sight, 420) : ambushPlayRange + 25) : (ambushHungry ? Math.min(Math.max(sight, 220), 265) : ambushPlayRange);
-      const heldSight = Math.max(sight * 1.35, 380);
+      const ambushReady = ((inAmbushCover && (f.ambushCd || 0) <= world.timeSec) || activeAmbush) && (oldIntent === 'ambush' || activeAmbush || f.hunger < 96);
+      const wantsHunt = !sirenPeace && !truceActive && (!losingBadly || bloodMoon || (isFierce && f.hunger < 14)) && (bloodMoon || ambushReady || (aggr > -38 && f.hunger < huntThreshold) || f.isFrenzy || (aggr >= 22 && f.hunger < 88) || annoyedPred || (hungry && f.p.diet !== 'herbivore' && f.p.diet !== 'detritivore' && f.p.diet !== 'scavenger'));
+      const ambushPlayRange = clamp(175 + (cAi?.ambushBonus || 0) * 1.4 + aggrPct * 0.85, 135, 240);
+      const ambushDetectRange = activeAmbush ? (f.ambushLethal ? Math.max(sight, 430) : ambushPlayRange + 30) : (ambushHungry ? Math.min(Math.max(sight, 240), 295) : ambushPlayRange);
+      const heldSight = Math.max(sight * 1.42, 400);
+      const sizeCap = (bloodMoon ? 1.48 : hungry ? 1.58 : ambushReady ? (aggrPct >= 20 ? 1.32 : 1.20) : f.isFrenzy ? 1.22 : aggr >= 20 ? 1.16 : (f.p.group === 'fighter' ? 1.06 : 0.94)) + (cAi?.sizeCapBonus || 0);
       const huntable=o=>o.id!==f.id &&
         !(f.giveUpUid === o.uid && world.timeSec < (f.giveUpUntil || 0)) &&
         dTo(o)<((activeAmbush && f.huntTarget===o.uid) ? ambushDetectRange : ambushReady ? ambushDetectRange : (f.huntTarget===o.uid && !isFedSnap) ? heldSight : (isFedSnap ? snapRange : sight)) &&
-        fishSize(o)<size*(bloodMoon?1.45:hungry?1.55:ambushReady?(aggrPct>=20?1.30:1.18):f.isFrenzy?1.15:aggr>=25?1.08:.90) &&
+        fishSize(o)<size*sizeCap &&
         (!hasTrait(o,'doctorFish') || hungry) &&
-        (!hasTrait(f,'surfaceDash') || hungry || bloodMoon || o.y<WATER_TOP+300) &&
-        (!hasTrait(f,'caveAmbush') || f.homeCaveIdx<0 || !world.caves[f.homeCaveIdx] || hungry || (activeAmbush && f.ambushLethal) || dist(o.x,o.y,world.caves[f.homeCaveIdx].x,world.caves[f.homeCaveIdx].y)<(ambushHungry?300:ambushPlayRange+45)) &&
+        (!hasTrait(f,'surfaceDash') || hungry || bloodMoon || o.y<WATER_TOP+340) &&
+        (!hasTrait(f,'caveAmbush') || f.homeCaveIdx<0 || !world.caves[f.homeCaveIdx] || hungry || (activeAmbush && f.ambushLethal) || dist(o.x,o.y,world.caves[f.homeCaveIdx].x,world.caves[f.homeCaveIdx].y)<(ambushHungry?320:ambushPlayRange+55)) &&
+        (!isFedSnap || cAi?.targetPref !== 'warden' || o.p.group === 'predator' || o.p.group === 'fighter' || o.huntTarget || fishSize(o) > size * 0.55) &&
         !(o.rescueProtectUntil > world.timeSec) && !knowsPoison(f,o) && canSee(f,o);
-      if(wantsHunt && !f.exhausted && (!hasTrait(f,'blindSonar') || isNight)){
+      if(wantsHunt && !f.exhausted && (!hasTrait(f,'blindSonar') || isNight || hungry || dTo(closest(others.filter(huntable),dTo)||{x:1e9,y:1e9})<130)){
         const held=others.find(o=>o.uid===f.huntTarget && huntable(o));
-        const prey=held || closest(others.filter(huntable),o=>dTo(o)+(o.hp/o.maxHp)*22);
-        const huntScore = bloodMoon?115:hungry?102:ambushReady?((activeAmbush && f.ambushLethal)?98:(ambushHungry?88:(aggrPct>=20?80:72))):((isFedSnap && aggrPct < 22 ? 52 : 63)+(f.isFrenzy?20:0));
+        const prey=held || closest(others.filter(huntable),o=>{
+          const hpFrac = o.hp / Math.max(1, o.maxHp);
+          let sc = dTo(o) + hpFrac * 24;
+          if (cAi?.targetPref === 'weak') sc += hpFrac * 115 - (hpFrac < 0.5 ? 95 : 0);
+          else if (cAi?.targetPref === 'small') sc += (fishSize(o) / Math.max(1, size)) * 55;
+          else if (cAi?.targetPref === 'rival') sc += (['fighter','predator'].includes(o.p.group) ? -85 : 55) + Math.abs(fishSize(o) - size) * 0.6;
+          else if (cAi?.targetPref === 'warden') sc += (o.p.group === 'predator' || o.huntTarget ? -80 : 65);
+          return sc;
+        });
+        const lowHpUrgent = cAi?.targetPref === 'weak' && prey && prey.hp < prey.maxHp * 0.52 ? 14 : 0;
+        const huntScore = (bloodMoon?118:hungry?104:ambushReady?((activeAmbush && f.ambushLethal)?100:(ambushHungry?90:(aggrPct>=20?82:74))):((isFedSnap && aggrPct < 18 ? 62 : 70)+(f.isFrenzy?22:0))) + lowHpUrgent;
         if(prey) offer('hunt',huntScore,prey);
       }
       if(!truceActive && hasTrait(f,'territorial') && world.caves[f.homeCaveIdx] && (!speciesEnabled()||world.caves[f.homeCaveIdx].ownerUid===f.uid) && !f.exhausted && (f.caveWarnCd||0)<=world.timeSec){
         const cave=world.caves[f.homeCaveIdx];
-        const guardEgg=world.eggs.some(e=>e.health>0&&(e.parent.uid===f.uid||e.mate.uid===f.uid)&&dist(e.x,e.y,cave.x,cave.y)<150);
-        const strictGuard=guardEgg || aggrPct>=20 || f.hunger<70;
-        const guardRadius=strictGuard?120:76;
-        const intruder=closest(others.filter(o=>o.id!==f.id && !knowsPoison(f,o) && dist(o.x,o.y,cave.x,cave.y)<guardRadius && dTo(o)<175),dTo);
-        if(intruder) offer('hunt',strictGuard?79:54,intruder);
+        const guardEgg=world.eggs.some(e=>e.health>0&&(e.parent.uid===f.uid||e.mate.uid===f.uid)&&dist(e.x,e.y,cave.x,cave.y)<160);
+        const strictGuard=guardEgg || aggrPct>=15 || f.hunger<78;
+        const guardRadius=(strictGuard?126:86) + (cAi?.guardRadiusBonus || 0);
+        const intruder=closest(others.filter(o=>o.id!==f.id && !knowsPoison(f,o) && dist(o.x,o.y,cave.x,cave.y)<guardRadius && dTo(o)<210),dTo);
+        if(intruder) offer('hunt',strictGuard?83:64,intruder);
       }
-      if(!truceActive && hasTrait(f,'finNip') && aggrPct>-25 && f.hunger<(72+Math.max(-20,aggrPct*.35)) && !f.nipRetreat && !f.exhausted){
-        const victim=closest(others.filter(o=>o.id!==f.id && !knowsPoison(f,o) && canSee(f,o) && dTo(o)<145 && (hungry || o.intent!=='dash')),dTo);
-        if(victim) offer('nip',hungry?98:55,victim);
+      if(!truceActive && hasTrait(f,'finNip') && aggrPct>-30 && f.hunger<(78+(cAi?.nipThreshBonus||0)+Math.max(-20,aggrPct*.35)) && !f.nipRetreat && !f.exhausted){
+        const nipRange = 155 + (cAi?.nipRangeBonus || 0);
+        const victim=closest(others.filter(o=>o.id!==f.id && !knowsPoison(f,o) && canSee(f,o) && dTo(o)<nipRange && (hungry || o.intent!=='dash')),dTo);
+        if(victim) offer('nip',hungry?100:68,victim);
       }
       if(hasTrait(f,'plantGrazer') && f.hunger<65){
         const plant=closest(world.kelps.filter(k=>k.hp>0&&(!window.Reef||Reef.isPlant(k))),k=>dist(f.x,f.y,k.x,k.y-kelpHeight(k)*.40));
@@ -1208,15 +1251,16 @@
         const preyBrokeAway = isAmbushPlay && (f.chaseSec > playChaseMax || d > playAbandonDist || (f.ambushBitOnce && d > strike * 1.75));
         if (mode === 'hunt' && (
           preyBrokeAway ||
-          (!isAmbushPlay && f.chaseSec > (isAmbushKill ? 10.5 : (hungry || isFierce ? 6.8 : 4.8)) && d > strike * 1.45 && (f.stamina < (isAmbushKill ? 10 : 26) || (!hungry && !isFierce && !isAmbushKill)))
+          (!isAmbushPlay && f.chaseSec > ((isAmbushKill ? 11.5 : (hungry || isFierce ? 8.2 : 5.8)) + (cAi?.chaseSecBonus || 0)) && d > strike * 1.45 && (f.stamina < (isAmbushKill ? 10 : 22) || (!hungry && !isFierce && !isAmbushKill)))
         )) {
-          if (isAmbushPlay) { f.ambushCd = world.timeSec + clamp(13 - aggrPct * 0.1, 7, 18); }
-          else { f.giveUpUid = target.uid; f.giveUpUntil = world.timeSec + 6.5; }
+          if (isAmbushPlay) { f.ambushCd = world.timeSec + clamp(10 - aggrPct * 0.08, 5, 14); }
+          else { f.giveUpUid = target.uid; f.giveUpUntil = world.timeSec + 5.0; }
           f.huntTarget = null; f.dashLeft = 0; f.chaseSec = 0; f.ambushStrikeUntil = 0; f.ambushLethal = false; f.ambushBitOnce = false;
         }
         f.dashLeft=Math.max(0,f.dashLeft-dt);
-        const dashRange=mode==='duel'?260:(isAmbushKill||hungry)?260:(hasTrait(f,'suctionStrike')?235:210);
-        if(!f.dashLeft && d<dashRange && f.stamina>=(isAmbushKill?18:24) && f.biteCd<=.45 && mode!=='nip' && !isAmbushPlay && (!isFedSnap || isAmbushKill) && canStrike(f, target)){ f.dashLeft=(isAmbushKill||hungry)?1.10:.88;soundEffect('dash',f.x,f.y,size/100);}
+        const allowFedDash = !isFedSnap || isAmbushKill || (cAi?.fedDash && aggrPct >= -5 && f.stamina >= 38) || aggrPct >= 18;
+        const dashRange=mode==='duel'?260:(isAmbushKill||hungry)?270:(hasTrait(f,'suctionStrike')?245:220);
+        if(!f.dashLeft && d<dashRange && f.stamina>=(isAmbushKill?16:22) && f.biteCd<=.45 && mode!=='nip' && !isAmbushPlay && allowFedDash && canStrike(f, target)){ f.dashLeft=(isAmbushKill||hungry)?1.15:(isFedSnap?0.72:0.95);soundEffect('dash',f.x,f.y,size/100);}
         const dashing=f.dashLeft>0 && f.stamina>10;
         f.intent=(mode==='grudge'||mode==='mob'||mode==='bodyguard'||mode==='duel')?mode:mode==='nip'?'nip':dashing?'dash':'stalk';
         const lead=dashing?clamp(d/(spd*2.25),.05,.45):clamp(d/(spd*1.4),.04,.26);
@@ -1236,16 +1280,21 @@
         if(d<hitDist && canStrike(f,target) && f.biteCd<=0 && (dashing || mode==='duel' || mode==='nip' || isFedSnap || isAmbushPlay || d<strike*.90)){
           if(Math.abs(target.x-f.x)>4) playTurn(f, target.x>=f.x?1:-1);
           const nip=mode==='nip'||(hasTrait(f,'finNip') && fishSize(target)>size*1.12 && mode!=='grudge' && mode!=='mob' && mode!=='duel');
-          const fedCalmWarn=!isAmbushPlay && isFedSnap && !isAmbushKill && mode==='hunt' && aggrPct<22;
-          f.biteCd=mode==='duel'?0.85:(nip?2.8:fedCalmWarn?2.2:isAmbushKill?0.85:clamp(1.15 - aggrPct * 0.006, 0.82, 1.45)); f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?4:6));
-          if(isFedSnap && !isAmbushKill && !isAmbushPlay) f.annoyCd = aggrPct >= 22 ? (7 + Math.random() * 4) : (aggrPct >= 5 ? (18 + Math.random() * 7) : (34 + Math.random() * 16));
-          if(hasTrait(f,'territorial') && world.caves[f.homeCaveIdx]?.ownerUid===f.uid && f.hunger>=70 && aggrPct<20) f.caveWarnCd = world.timeSec + 5.5;
+          const fedCalmWarn=!isAmbushPlay && isFedSnap && !isAmbushKill && mode==='hunt' && !cAi?.fedLethal && aggrPct<26;
+          const nipCd = 2.4 * (cAi?.nipCdMul || 1);
+          f.biteCd=(mode==='duel'?0.82:(nip?nipCd:fedCalmWarn?1.55:isAmbushKill?0.80:clamp(1.10 - aggrPct * 0.006, 0.78, 1.38))) * (cAi?.biteCdMul || 1);
+          f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?3.5:5.5));
+          if(isFedSnap && !isAmbushKill && !isAmbushPlay) {
+            const baseAnnoy = aggrPct >= 20 ? (4.5 + Math.random() * 3.0) : (aggrPct >= 0 ? (8.0 + Math.random() * 5.0) : (14.0 + Math.random() * 7.0));
+            f.annoyCd = baseAnnoy * (cAi?.annoyCdMul || 1) * (cNight > 0 ? 0.78 : 1);
+          }
+          if(hasTrait(f,'territorial') && world.caves[f.homeCaveIdx]?.ownerUid===f.uid && f.hunger>=78 && aggrPct<15) f.caveWarnCd = world.timeSec + (cAi?.warnCdSec || 3.2);
           playEat(f);
-          let dmg=f.p.atk*f.growth*f.genes.sizeGene*getEvoTier(f.level).dmgMul*(f.buffTimer>0?1.30:1)*(bloodMoon?1.45:1)*(1+Math.max(-.35,aggr*.005));
+          let dmg=f.p.atk*f.growth*f.genes.sizeGene*getEvoTier(f.level).dmgMul*(cAi?.dmgMul||1)*(f.buffTimer>0?1.30:1)*(bloodMoon?1.45:1)*(1+Math.max(-.32,aggr*.005));
           if(isAmbushKill){ dmg *= 1.25; f.ambushStrikeUntil = Math.max(f.ambushStrikeUntil || 0, world.timeSec + 6.5); }
-          if(isAmbushPlay) dmg *= clamp(0.68 + aggrPct * 0.005, 0.45, 0.95);
-          else if(fedCalmWarn) dmg *= (aggrPct >= 5 ? 0.65 : 0.45);
-          if(nip){dmg*=.32*clamp(size/fishSize(target),.18,1);dmg=Math.min(dmg,target.maxHp*.045);f.nipRetreat=2.4;f.nipVictim=target.uid;target.memory.grudge={uid:f.uid,until:world.timeSec+28};}
+          if(isAmbushPlay) dmg *= clamp(0.72 + aggrPct * 0.005, 0.52, 0.96);
+          else if(fedCalmWarn) dmg *= (aggrPct >= 5 ? 0.78 : 0.62);
+          if(nip){dmg*=.38*clamp(size/fishSize(target),.22,1);dmg=Math.min(dmg,target.maxHp*.065);f.nipRetreat=1.8;f.nipVictim=target.uid;target.memory.grudge={uid:f.uid,until:world.timeSec+28};}
           else if(fishSize(target)>size) dmg*=clamp(size/fishSize(target),.25,1);
           if(mode==='mob') dmg*=1.12;
           if(mode==='bodyguard'){ dmg*=1.22; if(oldIntent!=='bodyguard') addPopup(f.x,f.y-28,`🛡️ Bảo vệ ${f.ownerName||'đồng đội'}!`,'#38bdf8'); }

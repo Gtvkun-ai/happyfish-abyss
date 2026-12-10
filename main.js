@@ -870,6 +870,13 @@
     window.FishEconomy?.save?.();
     return f.favorite;
   };
+  let inspTab = 'overview';
+  window.setInspectorTab = (t) => {
+    inspTab = t === 'details' ? 'details' : 'overview';
+    const b = document.getElementById('inspectorBody');
+    if (b) delete b._lastInspHtml;
+    updateSidebarUI();
+  };
   function updateSidebarUI() {
     // Leaderboard
     const sorted = [...world.fishes].sort((a, b) => (b.kills * 100 + b.age) - (a.kills * 100 + a.age)).slice(0, 5);
@@ -891,6 +898,7 @@
     const body = document.getElementById('inspectorBody');
     const f = world.fishes.find(x => x.uid === world.selectedUid);
     if (!f) {
+      delete body._lastInspHtml;
       if (window.EcoCrew?.renderInspector?.(body)) return;
       document.getElementById('inspHint').textContent = '';
       body.className = 'inspector-empty';
@@ -899,26 +907,63 @@
     }
     document.getElementById('inspHint').textContent = `#${f.uid}`;
     const [rTxt, rCls] = ROLE_LABELS[f.p.group];
-    const stateTags = [
-      f.kills >= 2 ? '👑 Vua Bể' : null,
-      f.motherUid && world.timeSec < f.nurseryUntil && world.fishes.some(o=>o.uid===f.motherUid) ? `Cá con · mẹ #${f.motherUid}` : null,
-      f.ichTimer > 0 ? '🍄 Nhiễm nấm trắng' : null,
-      f.hiddenInCave ? '🪨 Nấp hang' : null,
-      f.hunger<20 ? '⚠️ Liều mạng' : null,
-      f.memory.poison.size ? '☠️ Nhớ loài độc' : null,
-      f.memory.grudge ? `💢 Ghim #${f.memory.grudge.uid}` : null,
-      f.hiddenInKelp ? '🌿 Đang nấp rong' : null,
-      f.onDryRock ? '🪨 Đang thở trên cạn' : null,
-      f.isFrenzy ? '🔥 Mùa sinh sản' : null,
-      f.postSpawn ? '🥀 Kiệt sức hậu sinh sản' : null,
-      f.venomTimer > 0 ? '☠️ Trúng độc' : null,
-      f.generation > 0 ? `🏡 Bản địa (+${Math.round((nativeHpMul(f.generation) - 1) * 100)}% HP)` : null,
-      f.genes.mutations.length ? '🧬 ' + f.genes.mutations.join(', ') : null,
-    ].filter(Boolean).join(' · ') || 'Đang bơi tự do';
+    const tempTxt = describeTemperament(f.genes.aggressionOffset);
+    const tempCls = f.genes.aggressionOffset >= 20 ? 'is-fierce' : (f.genes.aggressionOffset <= -15 ? 'is-calm' : '');
+    const local = sampleEnv(f.x, f.y);
+    const statePills = [
+      `<span class="insp-pill is-intent">${INTENT[f.intent] || '🐟'} ${INTENT_LABEL[f.intent] || f.intent}</span>`,
+      `<span class="insp-pill ${tempCls}">${tempTxt}</span>`,
+      `<span class="insp-pill">📍 ${local.zone} · ${local.temp.toFixed(1)}°C · O₂ ${Math.round(local.o2)}%</span>`,
+      `<span class="insp-pill">⚔️ Hạ ${f.kills} · ⏳ ${Math.floor(f.age)}s</span>`,
+      f.kills >= 2 ? '<span class="insp-pill is-gold">👑 Vua Bể</span>' : '',
+      f.generation > 0 ? `<span class="insp-pill is-calm">🏡 Bản địa +${Math.round((nativeHpMul(f.generation) - 1) * 100)}% HP</span>` : '',
+      f.genes.mutations.length ? `<span class="insp-pill is-gold">🧬 ${escHtml(f.genes.mutations.join(', '))}</span>` : '',
+      f.motherUid && world.timeSec < f.nurseryUntil && world.fishes.some(o => o.uid === f.motherUid) ? `<span class="insp-pill">🍼 Theo mẹ #${f.motherUid}</span>` : '',
+      f.hiddenInCave ? '<span class="insp-pill">🪨 Nấp hang</span>' : '',
+      f.hiddenInKelp ? '<span class="insp-pill is-calm">🌿 Nấp rong</span>' : '',
+      f.onDryRock ? '<span class="insp-pill">🪨 Lên cạn</span>' : '',
+      f.isFrenzy ? '<span class="insp-pill is-fierce">🔥 Mùa sinh sản</span>' : '',
+      f.postSpawn ? '<span class="insp-pill is-warn">🥀 Hậu sinh sản</span>' : '',
+      f.hunger < 20 ? '<span class="insp-pill is-warn">⚠️ Rất đói</span>' : '',
+      f.ichTimer > 0 ? '<span class="insp-pill is-warn">🍄 Nấm trắng</span>' : '',
+      f.venomTimer > 0 ? '<span class="insp-pill is-warn">☠️ Trúng độc</span>' : '',
+      f.memory.grudge ? `<span class="insp-pill is-fierce">💢 Ghim #${f.memory.grudge.uid}</span>` : '',
+    ].filter(Boolean).join('');
 
-    const local=sampleEnv(f.x,f.y);
-    body.className = 'insp-card';
-    body.innerHTML = `
+    const td = window.getTreasureDef?.('fish_' + f.id);
+    const lootHtml = td
+      ? `<div class="insp-loot"><div class="insp-loot-left"><img src="${td.icon}" alt=""><div><small>Báu vật nhả</small><b>${escHtml(td.name)}</b></div></div><span class="insp-loot-val">+${td.price} xu</span></div>`
+      : '';
+    const t = getEvoTier(f.level), nt = EVO_TIERS[f.level || 1];
+    const expPct = nt ? clamp(((f.exp || 0) - t.exp) / Math.max(1, nt.exp - t.exp) * 100, 0, 100) : 100;
+    const evoBar = `<div class="stat-row"><span>Lv.${f.level || 1}</span><div class="stat-bar"><div style="width:${expPct}%;background:${t.color || '#38bdf8'}"></div></div><span>${nt ? `${Math.floor(f.exp || 0)}/${nt.exp}` : 'MAX'}</span></div>`;
+
+    const overviewHtml = `
+      <div class="insp-pills">${statePills}</div>
+      ${lootHtml}
+      <div class="insp-quote">${f.p.summary}</div>
+      ${window.FishEconomy?.active() ? (window.Civilization?.titleHTML(f) || '') : ''}
+      ${window.FishEconomy?.active() ? `<div class="eco-sale"><div class="eco-sale-head"><span>ATK thực: <b>${Math.round(f.p.atk * f.growth * f.genes.sizeGene * t.dmgMul)}</b></span><span class="hf-price-chip"><img src="ui/hf/coin.png" alt=""><b>${FishEconomy.fmt(FishEconomy.sellPrice(f))}</b></span></div><div class="eco-sale-btns"><button class="hf-btn hf-btn-green hf-btn-sm" ${window.isRaidEvent?.() ? 'disabled' : ''} onclick="FishEconomy.sell(${f.uid})">Bán cá này</button><button class="hf-btn hf-btn-blue hf-btn-sm" onclick="FishEconomy.openSell()">Chợ bán</button></div></div>` : ''}
+      <button type="button" class="insp-dex-btn" onclick="openAbyssDex(${f.id},${f.uid})">📖 AbyssDex · Hồ sơ cá thể</button>
+    `;
+
+    const dailyTxt = everydayInfo(f);
+    const socialTxt = window.LivingWorld?.info(f);
+    const spTxt = speciesInfo(f);
+    const ecoHtml = window.Ecosystem?.info(f) || '';
+    const detailsHtml = `
+      <div class="insp-gene-grid">
+        <div class="insp-stat-cell"><small>Gen Cỡ</small><b>${Math.round(f.genes.sizeGene * 100)}%</b></div>
+        <div class="insp-stat-cell"><small>Gen Tốc</small><b>${Math.round(f.genes.speedGene * 100)}%</b></div>
+        <div class="insp-stat-cell"><small>Gen Kháng</small><b>${Math.round(f.genes.immuneGene * 100)}%</b></div>
+      </div>
+      ${spTxt ? `<div class="insp-subcard"><b>🧠 Trí nhớ &amp; Bản năng</b><span>${spTxt}</span></div>` : ''}
+      ${dailyTxt ? `<div class="insp-subcard"><b>🗓️ Đời sống thường ngày</b><span>${dailyTxt}</span></div>` : ''}
+      ${socialTxt ? `<div class="insp-subcard"><b>🤝 Quan hệ bầy đàn</b><span>${socialTxt}</span></div>` : ''}
+      ${ecoHtml}
+    `;
+
+    const fullHtml = `
       <div class="insp-head">
         <img src="${f.sp.iconUrl}">
         <div style="flex:1;min-width:0">
@@ -926,28 +971,24 @@
             <span>${f.favorite ? '⭐ ' : ''}${escHtml(f.name)} · F${f.generation} <span class="badge ${rCls}">${rTxt}</span></span>
             <span style="display:inline-flex;gap:3px;flex-shrink:0"><button onclick="toggleFavoriteFish(${f.uid})" title="${f.favorite ? 'Bỏ cá ưa thích (đang khóa bán & lưu hồn)' : 'Đánh dấu cá ưa thích (tối đa 3 con · có thể hồi sinh)'}" style="padding:2px 5px;border-radius:6px;display:inline-flex;align-items:center"><img src="ui/hf/${f.favorite ? 'star_on' : 'star_off'}.png" alt="★" style="width:14px;height:14px;object-fit:contain"></button><button onclick="renameFish(${f.uid})" title="Đặt tên cá" style="padding:2px 6px;font-size:10px;border-radius:6px">✏️</button><button onclick="toggleFollowFish(${f.uid})" style="padding:2px 6px;font-size:10px;border-radius:6px;${world.cam.followUid === f.uid ? 'background:#0284c7;border-color:#7dd3fc;color:#fff' : ''}">${world.cam.followUid === f.uid ? '🎥 Đang theo' : '🎥 Theo dõi'}</button></span>
           </div>
-          <div style="color:var(--muted);font-size:11px">${f.p.vi} · ${f.p.role} · Giới: ${f.gender} · Cỡ: ${Math.round(fishSize(f))} px</div>
+          <div style="color:var(--muted);font-size:11px">${f.p.vi} · Giới: ${f.gender} · ${Math.round(fishSize(f))} px · Dòng #${f.lineage}</div>
         </div>
       </div>
-      <div class="stat-row"><span>Máu</span><div class="stat-bar"><div style="width:${Math.max(0,f.hp/f.maxHp*100)}%;background:#10b981"></div></div><span>${Math.round(f.hp)}/${Math.round(f.maxHp)}</span></div>
+      <div class="stat-row"><span>Máu</span><div class="stat-bar"><div style="width:${Math.max(0, f.hp / f.maxHp * 100)}%;background:#10b981"></div></div><span>${Math.round(f.hp)}/${Math.round(f.maxHp)}</span></div>
       <div class="stat-row"><span>Độ no</span><div class="stat-bar"><div style="width:${Math.round(f.hunger)}%;background:#f59e0b"></div></div><span>${Math.round(f.hunger)}%</span></div>
       <div class="stat-row"><span>Thể lực</span><div class="stat-bar"><div style="width:${f.stamina}%;background:#38bdf8"></div></div><span>${Math.round(f.stamina)}%</span></div>
-      ${(() => { const t = getEvoTier(f.level); const nt = EVO_TIERS[f.level || 1]; const pct = nt ? clamp(((f.exp||0)-t.exp)/Math.max(1,nt.exp-t.exp)*100,0,100) : 100; return `<div class="stat-row"><span>Lv.${f.level||1}</span><div class="stat-bar"><div style="width:${pct}%;background:${t.color||'#38bdf8'}"></div></div><span>${nt?`${Math.floor(f.exp||0)}/${nt.exp}`:'MAX'}</span></div>`; })()}
-      <div style="font-size:12px;color:var(--text)">Ý định: <b>${INTENT[f.intent]||''} ${INTENT_LABEL[f.intent]||f.intent}</b> · Dòng #${f.lineage}</div>
-      <div style="font-size:12px;color:var(--text)">📍 ${local.zone} · ${local.temp.toFixed(1)}°C · O₂ ${Math.round(local.o2)}% · Sáng ${Math.round(local.light*100)}%</div>
-      ${everydayInfo(f)?`<div style="font-size:12px;color:var(--text)">Đời sống: ${everydayInfo(f)}</div>`:''}
-      ${window.LivingWorld?.info(f)?`<div class="lw-social">Quan hệ: ${LivingWorld.info(f)}</div>`:''}
-      ${window.Ecosystem?.info(f)||''}
-      ${speciesInfo(f)?`<div style="font-size:12px;color:var(--text)">${speciesInfo(f)}</div>`:''}
-      <div style="font-size:12px;color:var(--text)">Tính cách: <b>${describeTemperament(f.genes.aggressionOffset)}</b></div>
-      <div style="font-size:12px;color:var(--text)">Thiên phú gen: Cỡ <b>${Math.round(f.genes.sizeGene*100)}%</b> · Tốc <b>${Math.round(f.genes.speedGene*100)}%</b> · Kháng <b>${Math.round(f.genes.immuneGene*100)}%</b></div>
-      <div style="font-size:12px;color:var(--text)">Trạng thái: <b>${stateTags}</b> · Hạ: <b>${f.kills}</b> · Tuổi: <b>${Math.floor(f.age)}s</b></div>
-      ${(() => { const td = window.getTreasureDef?.('fish_' + f.id); return td ? `<div style="font-size:12px;color:#fde68a;display:flex;align-items:center;gap:6px;margin:3px 0"><span>Báu vật nhả:</span><img src="${td.icon}" alt="" style="width:20px;height:20px;object-fit:contain"><b>${escHtml(td.name)}</b><span style="color:#93c5fd">(${td.price} xu)</span></div>` : ''; })()}
-      <div style="font-size:12px;color:var(--text)">${f.p.summary}</div>
-      ${window.FishEconomy?.active()?(window.Civilization?.titleHTML(f)||''):''}
-      ${window.FishEconomy?.active()?`<div class="eco-sale"><div class="eco-sale-head"><span>ATK thực: <b>${Math.round(f.p.atk*f.growth*f.genes.sizeGene*getEvoTier(f.level).dmgMul)}</b></span><span class="hf-price-chip"><img src="ui/hf/coin.png" alt=""><b>${FishEconomy.fmt(FishEconomy.sellPrice(f))}</b></span></div><div class="eco-sale-btns"><button class="hf-btn hf-btn-green hf-btn-sm" ${window.isRaidEvent?.()?'disabled':''} onclick="FishEconomy.sell(${f.uid})">Bán cá này</button><button class="hf-btn hf-btn-blue hf-btn-sm" onclick="FishEconomy.openSell()">Chợ bán</button></div></div>`:''}
-      <button onclick="openAbyssDex(${f.id},${f.uid})" style="margin-top:6px;width:100%">📖 AbyssDex · Hồ sơ cá thể</button>
+      ${evoBar}
+      <div class="insp-tabs">
+        <button type="button" class="insp-tab ${inspTab === 'overview' ? 'active' : ''}" onclick="setInspectorTab('overview')">📋 Tổng quan</button>
+        <button type="button" class="insp-tab ${inspTab === 'details' ? 'active' : ''}" onclick="setInspectorTab('details')">🧬 Gen &amp; Đời sống</button>
+      </div>
+      ${inspTab === 'details' ? detailsHtml : overviewHtml}
     `;
+    body.className = 'insp-card';
+    if (body._lastInspHtml !== fullHtml) {
+      body._lastInspHtml = fullHtml;
+      body.innerHTML = fullHtml;
+    }
   }
 
   // Tank pointer interactions: drag to pan, wheel to zoom, click to select/feed/poke, dblclick to follow

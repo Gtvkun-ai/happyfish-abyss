@@ -3,7 +3,7 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
-  const CLIENT_BUILD = '20261210oxy12';
+  const CLIENT_BUILD = '20261210eco2';
   const UPDATE_POLL_MS = 45000;
   let updateReloading = false;
   let updatePollTimer = null;
@@ -742,13 +742,15 @@
     );
     const fairVal = Math.max(25, Math.round(
       safePrice * 0.55 * (1 + (lv - 1) * 0.4) * (1 + mutCount * 0.25 + (hasColor ? 0.65 : 0))
-      * (gen > 0 ? 1.2 : 1) * (crown ? 1.45 : 1)
+      * (gen > 0 ? 1.2 : 1) * (crown ? 1.45 : 1) * (1+(window.EcoDynamics?.premium(g)||0))
     ));
     return { powerScore, realAtk, realHp, mutCount, hasColor, crown, gen, lv, fairVal, group: p.group || '' };
   }
 
   function fishTagsHtml(rec, hasCrown, evalInfo) {
     const tags = [];
+    const instinctLabels=[...new Set((isFlockJson(rec)?unpackFishRecords(rec):[rec]).flatMap(r=>window.EcoDynamics?.labels(r)||[]))];
+    for(const label of instinctLabels)tags.push(`<span class="online-tag">🧬 ${esc(label)}</span>`);
     if (isFlockJson(rec)) {
       const m = evalInfo?.packMales ?? Number(rec.packMales) ?? 0;
       const fe = evalInfo?.packFemales ?? Number(rec.packFemales) ?? 0;

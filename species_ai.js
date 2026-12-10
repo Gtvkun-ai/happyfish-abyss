@@ -70,7 +70,7 @@ function speciesState(f){
   const p=speciesProfile(f);
   if(!f.speciesMind){
     const c=clamp(p.curiosity+(f.genes.curiosityGene??.5)*.36-.18,0,1);
-    const s=clamp(p.social*(.65+(f.genes.socialGene??.5)*.7),0,1);
+    const s=window.EcoDynamics?.has(f,'social')?Math.max(.65,p.social):clamp(p.social*(.65+(f.genes.socialGene??.5)*.7),0,1);
     f.speciesMind={curiosity:c,social:s,places:[],nextThink:0,nextPlan:0,goal:null,mode:null,until:0,home:null,lastThreat:-Infinity,client:null,rank:0,leader:null};
   }
   return f.speciesMind;
@@ -89,6 +89,7 @@ function speciesRisk(f,x,y){const a=f.speciesMind;if(!a||!speciesEnabled())retur
 function speciesEggCare(f){return speciesEnabled()?!!speciesProfile(f).parent:['prey','fighter'].includes(f.p.group)&&!isCrawler(f);}
 function speciesNursery(f){return speciesEnabled()?!!speciesProfile(f).parent:['prey','fighter'].includes(f.p.group)&&!isCrawler(f);}
 function speciesCaves(){
+  if(window.EcoDynamics?.caves())return;
   // Only true territorial fish reserve caves; ambushers and sonar fish prefer unoccupied shelters.
   const alive=new Map(world.fishes.map(f=>[f.uid,f]));
   for(let i=0;i<world.caves.length;i++){const c=world.caves[i],f=alive.get(c.ownerUid);if(!f||!hasTrait(f,'territorial')||fishRadius(f)>c.maxRadius||f.homeCaveIdx!==i)c.ownerUid=null;}
@@ -180,7 +181,7 @@ function speciesPlan(f,a,p,ctx){
 }
 function speciesChoices(f,others,offer,ctx){
   if(!speciesEnabled()||f.isBoss||f.onDryRock||f.postSpawn||f.isFrenzy||window.isMajorDangerEvent?.()||window.isBloodMoonActive?.()||window.getDuelOpponent?.(f))return;
-  const p=speciesProfile(f),a=speciesState(f),now=world.timeSec,{threat,hpRatio,floorY,isNight}=ctx,d=q=>dist(f.x,f.y,q.x,q.y);
+  const p=window.EcoDynamics?.has(f,'open')?{...speciesProfile(f),style:'stalk'}:speciesProfile(f),a=speciesState(f),now=world.timeSec,{threat,hpRatio,floorY,isNight}=ctx,d=q=>dist(f.x,f.y,q.x,q.y);
   if(threat){if(now-a.lastThreat>3){rememberSpeciesPlace(f,'danger',f.x,f.y,1.25);a.lastThreat=now;}a.goal=null;a.mode=null;a.nextPlan=now+1;
     if(p.style==='shell'&&f.hunger>12&&hpRatio>.25)offer('shell',139,{x:f.x,y:f.y});return;}
   if(f.wounded||f.exhausted||f.venomTimer>0||f.ichTimer>0||hpRatio<.6||ctx.hungry)return;

@@ -39,12 +39,13 @@ function chooseDailyGoal(f,a,floorY){const r=fishRadius(f);const zone=f.p.zone;l
 }
 function dailyRaidEligible(f,isNight){
   if(f.isKeeper||f.isBoss||f.postSpawn||f.onDryRock||f.wounded||f.exhausted)return false;
-  if(hasTrait(f,'nocturnal')&&!isNight)return false;
+  if(hasTrait(f,'nocturnal')&&!(window.EcoDynamics?.effectiveNight(f,isNight)??isNight))return false;
+  if(window.EcoDynamics?.has(f,'gentle')&&f.hunger>=35)return false;
   const er=typeof speciesEggRole==='function'?speciesEggRole(f):'hider';
   if(er==='peaceful')return false;
   // Raiders sneak eggs even when fairly fed (up to 74% hunger if aggressive); hiders/guardians only when hungry/stressed!
   const aggr=f.genes?.aggressionOffset??0;
-  const stressed=(world.nh3||0)>55||(window.FishEconomy?.active?.()&&FishEconomy.load()>FishEconomy.capacity());
+  const stressed=(window.EcoDynamics?.stress(f)||0)>70||(world.nh3||0)>55||(window.FishEconomy?.active?.()&&FishEconomy.load()>FishEconomy.capacity());
   if(er==='raider')return f.hunger<(stressed?80:(aggr>=10?74:64));
   if(er==='hider')return f.hunger<(stressed?38:26);
   return f.hunger<18; // guardians only in extreme starvation
@@ -92,7 +93,7 @@ function everydayChoices(f,others,offer,ctx){const e=ecologyState();if(!e.enable
   }
   if(dailyRaidEligible(f,isNight)&&now>=a.raidCd){
     const er=typeof speciesEggRole==='function'?speciesEggRole(f):'hider';
-    const stressed=(world.nh3||0)>55||(window.FishEconomy?.active?.()&&FishEconomy.load()>FishEconomy.capacity());
+    const stressed=(window.EcoDynamics?.stress(f)||0)>70||(world.nh3||0)>55||(window.FishEconomy?.active?.()&&FishEconomy.load()>FishEconomy.capacity());
     const allowFilial=(er==='raider'&&(f.hunger<32||stressed))||(er==='hider'&&(f.hunger<24||stressed))||(er==='guardian'&&f.hunger<14);
     const eggs=world.eggs.filter(q=>{
       if(q.health<=0)return false;

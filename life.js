@@ -11,6 +11,7 @@ function nurserySpot(x){
   return nearestFree(x,floor-10,8);
 }
 function layEgg(parent,mate,growth,limit=38){
+  if(window.EcoDynamics&&(!EcoDynamics.breeding(parent)||!EcoDynamics.breeding(mate)))return null;
   if(window.FishEconomy?.active() ? !FishEconomy.canAdd(parent.id) : world.fishes.length+world.eggs.length>=Math.min(65,limit))return null;
   const mother=parent.gender==='F'?parent:mate;
   // Preserve only genetic and family data, not Spine instances or live fish references.

@@ -140,7 +140,7 @@ function sampleEnv(x, y) {
     if (a > best) { best = a; zone = z.name; }
   }
   const micro=window.LivingSeasons?.sample(x,y);
-  let nh3=world.nh3;
+  let nh3=world.nh3+(window.EcoDynamics?.localPollution(x,y)||0);
   if(micro){t+=micro.temp;o+=micro.o2;light*=1+micro.light;fx+=micro.flowX;nh3+=micro.nh3;if(micro.weight>.35&&micro.weight>best)zone=micro.zone;}
   for (const c of world.caves) {
     const d = Math.hypot(x - c.x, y - c.y) / Math.max(1, c.r);

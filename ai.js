@@ -601,6 +601,8 @@
 
     window.LivingWorld?.scan();
     window.Ecosystem?.scan();
+    window.EcoDynamics?.scan();
+    window.EcoDynamics?.beginFrame?.();
     updateEveryday(dt);
     updateSpeciesAI();
     window.LivingTerrain?.allocate();
@@ -810,14 +812,17 @@
       const combatPower = o => o.hp * (0.6 + fishSize(o) / 140) * (o.p.group === 'predator' ? 1.25 : (o.p.group === 'fighter' ? 1.12 : 0.78));
       const outmatched = o => combatPower(o) > combatPower(f) * (isFierce ? 1.55 : 1.18);
       const threatDistBase = hasTrait(f,'alarmLeader') ? 200 : 155;
-      const chasingMe = o => o.huntTarget === f.uid && ['dash','stalk','grudge','hunt','bodyguard','mob'].includes(o.intent) && (o.intent==='dash' || o.dashLeft>0 || dTo(o)<185) && dTo(o) < Math.min(sight * 1.15, 310);
+      const chasingMe = o => o.huntTarget === f.uid && ['dash','stalk','grudge','hunt','bodyguard','mob','ecoFight','ecoGuard'].includes(o.intent) && (o.intent==='dash' || o.dashLeft>0 || dTo(o)<185) && dTo(o) < Math.min(sight * 1.15, 310);
       const threatList=others.filter(o=>{
         if (chasingMe(o) && (losingBadly || outmatched(o) || f.p.group==='prey' || f.p.group==='support' || f.nipRetreat>0)) return true;
         if (!hunter(o) || fishSize(o)<=size*1.12) return false;
+        const maxTD = Math.min(sight,(o.intent==='dash'||o.dashLeft>0)?220:threatDistBase);
+        if (Math.abs(o.x - f.x) >= maxTD || Math.abs(o.y - f.y) >= maxTD || dTo(o) >= maxTD) return false;
         // Calm warden/bossTaunt fighters swimming peacefully at their cave don't trigger perpetual panic unless actively attacking
         const calmWarden = (combatCfg(o)?.targetPref === 'warden' || hasTrait(o, 'bossTaunt')) && !o.isFrenzy && !['dash','stalk','hunt','grudge','mob','nip','duel','bodyguard'].includes(o.intent);
         if (calmWarden) return false;
-        return dTo(o)<Math.min(sight,(o.intent==='dash'||o.dashLeft>0)?220:threatDistBase) && canSee(f,o);
+        if (window.EcoDynamics && !EcoDynamics.allowed(o, f, 'hunt')) return false;
+        return canSee(f,o);
       });
       const alarm=f.memory.alarm && others.find(o=>o.uid===f.memory.alarm.uid && dTo(o)<310 && (chasingMe(o) || canSee(f,o)) && (losingBadly || outmatched(o) || fishSize(o)>size*1.08 || f.p.group==='prey' || f.p.group==='support'));
       if(f.split && f.split.until<=world.timeSec) f.split=null;
@@ -843,7 +848,7 @@
       };
       // Utility candidates. Survival outranks ordinary food; desperation shifts the trade-off.
       const choices=[{mode:'wander',score:5}];
-      const offer=(mode,score,target=null)=>choices.push({mode,score,target});
+      const offer=(mode,score,target=null)=>{if(target&&['hunt','grudge','mob','nip','bodyguard','ecoFight','ecoGuard'].includes(mode)&&window.EcoDynamics&&!EcoDynamics.allowed(f,target,mode))return;choices.push({mode,score,target});};
       // Juveniles loosely trail a living mother only when survival/food do not demand otherwise.
       if(f.motherUid && world.timeSec < f.nurseryUntil && f.hunger>60 && !threat && !f.wounded && !f.exhausted){
         const mother=others.find(o=>o.uid===f.motherUid && !o.postSpawn && !o.onDryRock && dTo(o)<750);
@@ -872,7 +877,7 @@
       }
       if(f.wounded){const rf=getRefuge(); if(rf) offer('rest',hungry?72:145,rf);}
       if(f.exhausted){const rf=getRefuge(); if(rf) offer('rest',(hungry||f.huntTarget)?68:112,rf);}
-      if(hasTrait(f,'blindSonar') && !isNight) {
+      if(hasTrait(f,'blindSonar') && !window.EcoDynamics?.has(f,'open') && !(window.EcoDynamics?.effectiveNight(f,isNight)??isNight)) {
         const preyAtMouth = f.p.group==='predator' && f.hunger<45 && others.some(o=>o.id!==f.id && !o.hiddenInCave && fishSize(o)<size*1.1 && dTo(o)<150 && canSee(f,o));
         offer('hide',(hungry||preyAtMouth)?78:150,shelter(f,floorY,true));
       }
@@ -940,7 +945,7 @@
       const bloodMoon = !!(window.isBloodMoonActive?.() && (f.p.group==='predator'||f.p.group==='fighter'||f.ownerName||aggr>=18));
       const sirenPeace = !!window.isSirenPeaceActive?.();
       const truceActive = !bloodMoon && (bossThreat || stormDanger || window.isRaidEvent?.() || window.isMajorDangerEvent?.());
-      const aggrPct = clamp(f.genes.aggressionOffset || 0, -50, 60);
+      const aggrPct = clamp((f.genes.aggressionOffset || 0)+(window.EcoDynamics?.has(f,'tyrant')?28:0)-(window.EcoDynamics?.has(f,'gentle')?22:0)+(f.p.group==='fighter'||f.p.group==='predator'?(window.EcoDynamics?.stress(f)||0)*.16:0), -50, 85);
       // 3. 1v1 Arena Duel override: keeps both duelists locked on each other inside the Colosseum Ring!
       const duelOpp = window.getDuelOpponent?.(f);
       if (duelOpp) offer('duel', 240, duelOpp);
@@ -996,13 +1001,13 @@
       const isPredPair = f.p.group === 'predator' && !hasTrait(f, 'spawningFrenzy');
       const predCountNow = isPredPair ? world.fishes.filter(x => x.p.group === 'predator' && !x.postSpawn).length : 0;
       const breedThresh = isPredPair ? 85 : ((fastBreed ? 66 : (f.p.group === 'prey' ? 76 : 82)) + densityPad);
-      const canCourt = !f.postSpawn && f.breedCd <= 0 && f.growth >= (isPredPair ? .95 : .90) && f.hunger > breedThresh && hpRatio > (isPredPair ? .72 : .55) && world.nh3 < 58 && (window.FishEconomy?.active() ? FishEconomy.canAdd(f.id) : (world.fishes.length + world.eggs.length) < (isPredPair ? 40 : 38)) && (!isPredPair || predCountNow + pendingPredators() < 5) && !hasTrait(f, 'spawningFrenzy');
+      const canCourt = (window.EcoDynamics?.breeding(f)??true) && !f.postSpawn && f.breedCd <= 0 && f.growth >= (isPredPair ? .95 : .90) && f.hunger > breedThresh && hpRatio > (isPredPair ? .72 : .55) && world.nh3 < 58 && (window.FishEconomy?.active() ? FishEconomy.canAdd(f.id) : (world.fishes.length + world.eggs.length) < (isPredPair ? 40 : 38)) && (!isPredPair || predCountNow + pendingPredators() < 5) && !hasTrait(f, 'spawningFrenzy');
       if (canCourt) {
-        const mateCand = closest(others.filter(o => o.id === f.id && !o.postSpawn && o.growth >= (isPredPair ? .95 : .90) && o.breedCd <= 0 && o.hunger > breedThresh - 8 && o.hp / o.maxHp > (isPredPair ? .70 : .55) && (o.gender !== f.gender || hasTrait(f, 'genderFlip')) && (!isCrawler(f) || Math.abs(o.y - f.y) < 70) && dTo(o) < (isCrawler(f) ? 380 : 760)), dTo);
+        const mateCand = closest(others.filter(o => (window.EcoDynamics?.breeding(o)??true) && o.id === f.id && !o.postSpawn && o.growth >= (isPredPair ? .95 : .90) && o.breedCd <= 0 && o.hunger > breedThresh - 8 && o.hp / o.maxHp > (isPredPair ? .70 : .55) && (o.gender !== f.gender || hasTrait(f, 'genderFlip')) && (!isCrawler(f) || Math.abs(o.y - f.y) < 70) && dTo(o) < (isCrawler(f) ? 380 : 760)), dTo);
         if (mateCand) offer('court', isPredPair ? 76 : 72, mateCand);
       }
       // Species-specific & temperament-driven hunting/snapping: distinct per-species instincts while keeping fed tanks fair
-      const cNight = cAi?.nightBoost && isNight ? 24 : 0;
+      const cNight = cAi?.nightBoost && (window.EcoDynamics?.effectiveNight(f,isNight)??isNight) ? 24 : 0;
       const cCold = cAi?.coldBoost && env.temp <= 22 ? 10 : 0;
       const rankMod = speciesEnabled() && speciesProfile(f).style === 'hierarchy'
         ? (speciesState(f).rank === 1 ? 12 : -8) : 0;
@@ -1010,9 +1015,9 @@
         ? (hasTrait(f, 'bossTaunt') ? 54 : hasTrait(f, 'surfaceDash') ? 78 : hasTrait(f, 'spawningFrenzy') ? 62 : hasTrait(f, 'plantStealth') ? 66 : 74)
         : f.p.group === 'fighter'
           ? (hasTrait(f, 'territorial') ? 64 : hasTrait(f, 'finNip') ? 62 : 64)
-          : (hasTrait(f, 'blindSonar') && isNight ? 70 : 0);
+          : (hasTrait(f, 'blindSonar') && (window.EcoDynamics?.effectiveNight(f,isNight)??isNight) ? 70 : 0);
       const spHuntBase = Math.max(0, (cAi?.huntBase ?? defaultHuntBase) + cNight + cCold + rankMod);
-      const isSolitary = (speciesProfile(f).social ?? 0) <= 0.1 || (f.genes?.socialGene ?? 0.5) < 0.28;
+      const isSolitary = !window.EcoDynamics?.has(f,'social')&&((speciesProfile(f).social ?? 0) <= 0.1 || (f.genes?.socialGene ?? 0.5) < 0.28);
       const huntThreshold = Math.min(94, Math.max(0, spHuntBase + aggrPct * (aggrPct >= 12 ? 0.62 : 0.48) + (isSolitary && aggrPct > 0 ? 5 : 0)));
       const isFedSnap = f.hunger >= huntThreshold && !f.isFrenzy && !bloodMoon;
       const canAutoSnap = !hasTrait(f, 'bossTaunt') && f.p.group !== 'support' && aggrPct > -18 && (aggrPct >= 14 || f.p.group === 'predator' || f.p.group === 'fighter');
@@ -1028,16 +1033,21 @@
       const ambushDetectRange = activeAmbush ? (f.ambushLethal ? Math.max(sight, 430) : ambushPlayRange + 30) : (ambushHungry ? Math.min(Math.max(sight, 240), 295) : ambushPlayRange);
       const heldSight = Math.max(sight * 1.42, bloodMoon ? 620 : 400);
       const sizeCap = (bloodMoon ? 1.75 : hungry ? 1.58 : ambushReady ? (aggrPct >= 20 ? 1.32 : 1.20) : f.isFrenzy ? 1.22 : aggr >= 20 ? 1.16 : (f.p.group === 'fighter' ? 1.06 : 0.94)) + (cAi?.sizeCapBonus || 0);
-      const huntable=o=>(bloodMoon || o.id!==f.id) &&
-        !(f.giveUpUid === o.uid && world.timeSec < (f.giveUpUntil || 0)) &&
-        dTo(o)<((activeAmbush && f.huntTarget===o.uid) ? ambushDetectRange : ambushReady ? ambushDetectRange : (f.huntTarget===o.uid && !isFedSnap) ? heldSight : bloodMoon ? Math.max(sight, 560) : (isFedSnap ? snapRange : sight)) &&
-        fishSize(o)<size*sizeCap &&
-        (!hasTrait(o,'doctorFish') || hungry || bloodMoon) &&
-        (!hasTrait(f,'surfaceDash') || hungry || bloodMoon || o.y<WATER_TOP+340) &&
-        (!hasTrait(f,'caveAmbush') || f.homeCaveIdx<0 || !world.caves[f.homeCaveIdx] || hungry || bloodMoon || (activeAmbush && f.ambushLethal) || dist(o.x,o.y,world.caves[f.homeCaveIdx].x,world.caves[f.homeCaveIdx].y)<(ambushHungry?320:ambushPlayRange+55)) &&
-        (!isFedSnap || bloodMoon || cAi?.targetPref !== 'warden' || o.p.group === 'predator' || o.p.group === 'fighter' || o.huntTarget || fishSize(o) > size * 0.55) &&
-        !(o.rescueProtectUntil > world.timeSec) && !knowsPoison(f,o) && canSee(f,o);
-      if(wantsHunt && !f.exhausted && (!hasTrait(f,'blindSonar') || isNight || hungry || bloodMoon || dTo(closest(others.filter(huntable),dTo)||{x:1e9,y:1e9})<130)){
+      const huntable=o=>{
+        if (!(bloodMoon || o.id!==f.id)) return false;
+        if (f.giveUpUid === o.uid && world.timeSec < (f.giveUpUntil || 0)) return false;
+        const maxD = (activeAmbush && f.huntTarget===o.uid) ? ambushDetectRange : ambushReady ? ambushDetectRange : (f.huntTarget===o.uid && !isFedSnap) ? heldSight : bloodMoon ? Math.max(sight, 560) : (isFedSnap ? snapRange : sight);
+        if (Math.abs(o.x - f.x) >= maxD || Math.abs(o.y - f.y) >= maxD || dTo(o) >= maxD) return false;
+        if (fishSize(o) >= size * sizeCap) return false;
+        if (hasTrait(o,'doctorFish') && !hungry && !bloodMoon) return false;
+        if (hasTrait(f,'surfaceDash') && !hungry && !bloodMoon && o.y >= WATER_TOP + 340) return false;
+        if (hasTrait(f,'caveAmbush') && f.homeCaveIdx>=0 && world.caves[f.homeCaveIdx] && !hungry && !bloodMoon && !(activeAmbush && f.ambushLethal) && dist(o.x,o.y,world.caves[f.homeCaveIdx].x,world.caves[f.homeCaveIdx].y) >= (ambushHungry?320:ambushPlayRange+55)) return false;
+        if (isFedSnap && !bloodMoon && cAi?.targetPref === 'warden' && o.p.group !== 'predator' && o.p.group !== 'fighter' && !o.huntTarget && fishSize(o) <= size * 0.55) return false;
+        if (o.rescueProtectUntil > world.timeSec || knowsPoison(f,o)) return false;
+        if (window.EcoDynamics && !EcoDynamics.allowed(f,o,'hunt')) return false;
+        return canSee(f,o);
+      };
+      if(wantsHunt && !f.exhausted && (!hasTrait(f,'blindSonar') || (window.EcoDynamics?.effectiveNight(f,isNight)??isNight) || hungry || bloodMoon || dTo(closest(others.filter(huntable),dTo)||{x:1e9,y:1e9})<130)){
         const held=others.find(o=>o.uid===f.huntTarget && huntable(o));
         const prey=held || closest(others.filter(huntable),o=>{
           const hpFrac = o.hp / Math.max(1, o.maxHp);
@@ -1054,7 +1064,7 @@
       }
       // Solitary / low-social fish get genuinely irritated when crowded by unrelated fish (even when well-fed!)
       if (!truceActive && !sirenPeace && !f.exhausted && !f.postSpawn && isSolitary && !hasTrait(f, 'doctorFish') && !hasTrait(f, 'bossTaunt') && (f.p.group === 'fighter' || f.p.group === 'predator' || hasTrait(f, 'finNip') || aggrPct >= 14) && (f.crowdSnapCd || 0) <= world.timeSec) {
-        const crowdNear = others.filter(o => o.id !== f.id && !o.hiddenInCave && !o.onDryRock && !knowsPoison(f, o) && !hasTrait(o, 'doctorFish') && fishSize(o) < size * 1.18 && dTo(o) < 125 && canSee(f, o));
+        const crowdNear = others.filter(o => o.id !== f.id && !o.hiddenInCave && !o.onDryRock && Math.abs(o.x - f.x) < 125 && Math.abs(o.y - f.y) < 125 && dTo(o) < 125 && fishSize(o) < size * 1.18 && !knowsPoison(f, o) && !hasTrait(o, 'doctorFish') && (!window.EcoDynamics||EcoDynamics.allowed(f,o,'hunt')) && canSee(f, o));
         if (crowdNear.length >= 2) {
           const targetCrowd = closest(crowdNear, dTo);
           if (targetCrowd) {
@@ -1068,15 +1078,15 @@
         const guardEgg=world.eggs.some(e=>e.health>0&&(e.parent.uid===f.uid||e.mate.uid===f.uid)&&dist(e.x,e.y,cave.x,cave.y)<160);
         const strictGuard=guardEgg || aggrPct>=15 || f.hunger<78;
         const guardRadius=(strictGuard?126:86) + (cAi?.guardRadiusBonus || 0);
-        const intruder=closest(others.filter(o=>o.id!==f.id && !knowsPoison(f,o) && dist(o.x,o.y,cave.x,cave.y)<guardRadius && dTo(o)<210),dTo);
+        const intruder=closest(others.filter(o=>(!window.EcoDynamics||EcoDynamics.allowed(f,o,'hunt'))&&o.id!==f.id && !knowsPoison(f,o) && dist(o.x,o.y,cave.x,cave.y)<guardRadius && dTo(o)<210),dTo);
         if(intruder) offer('hunt',strictGuard?83:64,intruder);
       }
       if(!truceActive && hasTrait(f,'finNip') && aggrPct>-30 && f.hunger<(78+(cAi?.nipThreshBonus||0)+Math.max(-20,aggrPct*.35)) && !f.nipRetreat && !f.exhausted){
         const nipRange = 155 + (cAi?.nipRangeBonus || 0);
-        const victim=closest(others.filter(o=>o.id!==f.id && !knowsPoison(f,o) && canSee(f,o) && dTo(o)<nipRange && (hungry || o.intent!=='dash')),dTo);
+        const victim=closest(others.filter(o=>(!window.EcoDynamics||EcoDynamics.allowed(f,o,'nip'))&&o.id!==f.id && !knowsPoison(f,o) && canSee(f,o) && dTo(o)<nipRange && (hungry || o.intent!=='dash')),dTo);
         if(victim) offer('nip',hungry?100:68,victim);
       }
-      if(hasTrait(f,'plantGrazer') && f.hunger<65){
+      if((hasTrait(f,'plantGrazer')||window.EcoDynamics?.has(f,'omnivore')) && f.hunger<65){
         const plant=closest(world.kelps.filter(k=>k.hp>0&&(!window.Reef||Reef.isPlant(k))),k=>dist(f.x,f.y,k.x,k.y-kelpHeight(k)*.40));
         if(plant) offer('graze',hungry?110:85,plant);
       }
@@ -1088,13 +1098,13 @@
         }
       }
       if(f.hunger<90){
-        if(hasTrait(f,'scavenger') || hasTrait(f,'shrimpCleaner') || (hasTrait(f,'plantGrazer') && f.hunger<50)){
+        if(hasTrait(f,'scavenger') || hasTrait(f,'sandSifter') || hasTrait(f,'shrimpCleaner') || (hasTrait(f,'plantGrazer') && f.hunger<50)){
           const corpse=closest(world.corpses.filter(c=>c.mass>0),dTo);
           if(corpse) offer('corpse',hungry?112:hasTrait(f,'sandSifter')?92:77,corpse);
         }
         const thief=hasTrait(f,'thief');
         const eatR = fishRadius(f) * 0.72;
-        const food=closest(world.pellets.filter(p=>(!isCrawler(f) || p.onFloor || p.y > floorY - 45) && !blocked(p.x, p.y, eatR) && (p.type!=='meat'||f.p.diet!=='herbivore') && ((f.p.group!=='predator' && f.p.diet!=='carnivore') || p.type!=='pellet')),p=>{
+        const food=closest(world.pellets.filter(p=>(!isCrawler(f) || p.onFloor || p.y > floorY - 45) && !blocked(p.x, p.y, eatR) && (p.type!=='meat'||f.p.diet!=='herbivore') && ((f.p.group!=='predator' && f.p.diet!=='carnivore') || p.type!=='pellet'||window.EcoDynamics?.has(f,'omnivore'))),p=>{
           const d=dTo(p) - (p.type==='meat'?55:0) + (hungry ? 0 : speciesRisk(f, p.x, p.y) * 110);
           if(!thief) return d;
           // Prefer a contested pellet that can still be intercepted first.
@@ -1105,11 +1115,12 @@
         if(food) offer(thief?'steal':'feed',hungry?115:thief?96:88,food);
       }
       everydayChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
-      speciesChoices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
-      window.FishPersonality?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
+      speciesChoices(f,others,offer,{threat,hpRatio,floorY,isNight:window.EcoDynamics?.effectiveNight(f,isNight)??isNight,hungry,oldIntent});
+      window.FishPersonality?.choices(f,others,offer,{threat,hpRatio,floorY,isNight:window.EcoDynamics?.effectiveNight(f,isNight)??isNight,hungry,oldIntent});
       window.LivingWorld?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
       window.Ecosystem?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
-      const URGENT_INTENTS = new Set(['flee','shelter','air','o2','cool','dash','duel','raid','grudge','mob','bodyguard','guard','shell','hide','feed','steal','corpse','graze','hunt','nip','heal','seekDoc','court']);
+      window.EcoDynamics?.choices(f,others,offer,{threat,hpRatio,floorY,isNight,hungry,oldIntent});
+      const URGENT_INTENTS = new Set(['ecoFight','ecoGuard','ecoWarn','flee','shelter','air','o2','cool','dash','duel','raid','grudge','mob','bodyguard','guard','shell','hide','feed','steal','corpse','graze','hunt','nip','heal','seekDoc','court']);
       let choice=choices.reduce((a,b)=>b.score>a.score?b:a);
       if(oldIntent && oldIntent!=='wander' && !URGENT_INTENTS.has(choice.mode) && choice.mode!==oldIntent && choice.score<85){
         let kept=null;
@@ -1125,18 +1136,19 @@
       let spd=f.p.spd*f.speedMul*(f.buffTimer>0?1.35:1)*(bloodMoon?1.48:1);
       if(hasTrait(f,'coldLover')) spd*=env.temp<=20?1.38:env.temp>=27?.72:1;
       else spd*=metabolism(f, env.temp);
-      if(isNight && (hasTrait(f,'nocturnal')||hasTrait(f,'blindSonar'))) spd*=1.25;
+      if((window.EcoDynamics?.effectiveNight(f,isNight)??isNight) && (hasTrait(f,'nocturnal')||hasTrait(f,'blindSonar'))) spd*=1.25;
       if(f.isFrenzy)spd*=1.24;
       if(f.postSpawn)spd*=.58;
       if(f.ichTimer>0)spd*=.72;
       f.intent=mode;
       let staminaRate=9, arrive=false;
-      const attacking=['hunt','grudge','mob','nip','bodyguard','duel'].includes(mode);
+      const attacking=['hunt','grudge','mob','nip','bodyguard','duel','ecoFight','ecoGuard'].includes(mode);
       if(!attacking){f.huntTarget=null;f.dashLeft=0;f.ambushStrikeUntil=0;f.ambushLethal=false;f.ambushBitOnce=false;}
       if(mode!=='eggRaid' && f.everyday) f.everyday.raidEgg=null;
       f.burstTimer = Math.max(0, (f.burstTimer || 0) - dt);
       f.burstCd = Math.max(0, (f.burstCd || 0) - dt);
-      if(mode==='signature' && target && window.FishPersonality){({spd,staminaRate,arrive}=FishPersonality.execute(f,target,spd,dt));}
+      if(['ecoWarn','ecoYield','ecoFollow','ecoRest'].includes(mode)&&target){f.tx=target.x;f.ty=target.y;arrive=true;spd*=mode==='ecoRest'?.25:mode==='ecoYield'?1.15:.85;staminaRate=mode==='ecoRest'?22:9;}
+      else if(mode==='signature' && target && window.FishPersonality){({spd,staminaRate,arrive}=FishPersonality.execute(f,target,spd,dt));}
       else if(Object.hasOwn(SPECIES_MODES,mode) && target){({spd,staminaRate,arrive}=executeSpecies(f,mode,target,spd,dt));}
       else if(LIFE_MODES.has(mode) && target){({spd,staminaRate,arrive}=executeEveryday(f,mode,target,spd,dt));}
       else if(mode==='air' && target){f.tx=target.x;f.ty=target.y;f.intent='air';spd*=1.1;arrive=true;}
@@ -1299,7 +1311,7 @@
         const dashRange=mode==='duel'?260:(isAmbushKill||hungry||bloodMoon)?320:(hasTrait(f,'suctionStrike')?245:220);
         if(!f.dashLeft && d<dashRange && f.stamina>=(isAmbushKill||bloodMoon?14:22) && f.biteCd<=.45 && mode!=='nip' && !isAmbushPlay && allowFedDash && canStrike(f, target)){ f.dashLeft=(isAmbushKill||hungry||bloodMoon)?1.18:(isFedSnap?0.72:0.95);soundEffect('dash',f.x,f.y,size/100);}
         const dashing=f.dashLeft>0 && f.stamina>10;
-        f.intent=(mode==='grudge'||mode==='mob'||mode==='bodyguard'||mode==='duel')?mode:mode==='nip'?'nip':dashing?'dash':'stalk';
+        f.intent=(mode==='grudge'||mode==='mob'||mode==='bodyguard'||mode==='duel'||mode==='ecoFight'||mode==='ecoGuard')?mode:mode==='nip'?'nip':dashing?'dash':'stalk';
         const lead=dashing?clamp(d/(spd*2.25),.05,.45):clamp(d/(spd*1.4),.04,.26);
         if(mode==='duel' && f.biteCd > 0.35){
           // Circle dramatically for a split second after biting before lunging back in!
@@ -1351,6 +1363,7 @@
             addPopup(target.x, target.y - 24, '✨ Áo Choàng Né Đòn!', '#67e8f9');
           }
           if(target.intent==='shell'&&speciesEnabled())dmg*=.55;
+          if(window.EcoDynamics)dmg=EcoDynamics.allowed(f,target,mode)?EcoDynamics.damage(f,target,mode,dmg):0;
           if(mode==='duel' && window.handleDuelHit?.(f, target, dmg)){
             target.hitFlash=.28; spawnBiteVfx(f,target,dmg,false,false);
             // Crisp anime clash recoil so Duelists exchange dynamic lunges instead of rubbing noses!
@@ -1497,8 +1510,8 @@
       const predBreed = f.p.group === 'predator' && !hasTrait(f, 'spawningFrenzy');
       const predPop = predBreed ? world.fishes.filter(x => x.p.group === 'predator' && !x.postSpawn).length : 0;
       const threshold = predBreed ? 85 : ((fast?66:(f.p.group==='prey'?76:82))+(world.fishes.length>28?6:0));
-      if(!f.postSpawn && !hasTrait(f,'spawningFrenzy') && f.breedCd<=0 && f.growth>=(predBreed?.95:.90) && f.hunger>threshold && f.hp/f.maxHp>(predBreed?.70:.5) && world.nh3<58 && (window.FishEconomy?.active() ? FishEconomy.canAdd(f.id) : (world.fishes.length+world.eggs.length)<(predBreed?40:38)) && (!predBreed || predPop+pendingPredators()<5)){
-        const mates=others.filter(o=>o.id===f.id && !o.postSpawn && o.growth>=(predBreed?.95:.90) && o.breedCd<=0 && o.hunger>threshold-8 && o.hp/o.maxHp>(predBreed?.70:.5) && dTo(o)<155 && lineClear(f.x,f.y,o.x,o.y,0));
+      if((window.EcoDynamics?.breeding(f)??true) && !f.postSpawn && !hasTrait(f,'spawningFrenzy') && f.breedCd<=0 && f.growth>=(predBreed?.95:.90) && f.hunger>threshold && f.hp/f.maxHp>(predBreed?.70:.5) && world.nh3<58 && (window.FishEconomy?.active() ? FishEconomy.canAdd(f.id) : (world.fishes.length+world.eggs.length)<(predBreed?40:38)) && (!predBreed || predPop+pendingPredators()<5)){
+        const mates=others.filter(o=>(window.EcoDynamics?.breeding(o)??true)&&o.id===f.id && !o.postSpawn && o.growth>=(predBreed?.95:.90) && o.breedCd<=0 && o.hunger>threshold-8 && o.hp/o.maxHp>(predBreed?.70:.5) && dTo(o)<155 && lineClear(f.x,f.y,o.x,o.y,0));
         let mate=mates.find(o=>o.gender!==f.gender);
         if(!mate && mates.length && hasTrait(f,'genderFlip')){
           // Only the dominant adult switches when no eligible opposite sex exists locally.

@@ -515,7 +515,7 @@
     { label: 'Tím Dị', rgb: [0.88, 0.70, 1.24] },
   ];
 
-  function createFishGenes(parent = null, mate = null) {
+  function createFishGenes(parent = null, mate = null, profile = null) {
     let aggr, sizeG, spdG, immG, tint = [1, 1, 1], colorLabel = null;
     const mutations = [];
 
@@ -566,7 +566,7 @@
     }
 
     const inheritMind = key => parent ? clamp(((parent.genes[key]??.5)+(mate.genes[key]??.5))*.5+(Math.random()-.5)*.18,0,1) : Math.random();
-    return { ...window.Ecosystem?.inherited(parent,mate), aggressionOffset: aggr, sizeGene: sizeG, speedGene: spdG, immuneGene: immG, curiosityGene: inheritMind('curiosityGene'), socialGene: inheritMind('socialGene'), courageGene: inheritMind('courageGene'), tint, colorLabel, mutations };
+    return { ...window.Ecosystem?.inherited(parent,mate), instincts: window.EcoDynamics?.inherited(parent,mate,profile)||[], aggressionOffset: aggr, sizeGene: sizeG, speedGene: spdG, immuneGene: immG, curiosityGene: inheritMind('curiosityGene'), socialGene: inheritMind('socialGene'), courageGene: inheritMind('courageGene'), tint, colorLabel, mutations };
   }
 
   function describeTemperament(aggr) {
@@ -593,7 +593,7 @@
     const uid = world.nextFishUid++;
     const p = sp.profile;
     const facing = Math.random() < 0.5 ? 1 : -1;
-    const genes = createFishGenes(parent, mate);
+    const genes = createFishGenes(parent, mate, p);
 
     const waterSpan = world.h - WATER_TOP - SAND_H - 90;
     const isBottomCrawler = p.traits.includes('snailGrazer') || p.traits.includes('sandSifter');
@@ -661,7 +661,7 @@
       homeCaveIdx: -1,
     };
 
-    if ((p.traits.includes('territorial') || p.traits.includes('caveAmbush') || p.traits.includes('blindSonar')) && world.caves.length) {
+    if ((window.EcoDynamics?.caveNeed(fish) ?? (p.traits.includes('territorial') || p.traits.includes('caveAmbush') || p.traits.includes('blindSonar'))) && world.caves.length) {
       const r = fishRadius(fish);
       const validIdx = world.caves.map((c, idx) => ({ c, idx })).filter(({ c }) => r <= c.maxRadius);
       if (validIdx.length) fish.homeCaveIdx = validIdx[uid % validIdx.length].idx;
@@ -685,6 +685,7 @@
     if(parent && genes.mutations.length) soundEffect('mutation',fish.x,fish.y);
     if (!world.lineages.has(fish.lineage)) world.lineages.set(fish.lineage, {name: fish.name, started: world.timeSec});
     else delete world.lineages.get(fish.lineage).ended;
+    if (genes.instincts?.length) {addLog(`🧬 ${fish.name} · bản năng: ${window.EcoDynamics.labels(fish).join(', ')}.`,'birth');}
     if (genes.mutations.length) {
       addPopup(fish.x, fish.y - 24, `🧬 ${genes.mutations.join(', ')}!`, '#e879f9');
       addLog(`🧬 Cá con <b>${fish.name} · F${fish.generation} · ${p.vi}</b> đột biến: <b>${genes.mutations.join(', ')}</b> (${describeTemperament(genes.aggressionOffset)})!`, 'birth');
@@ -696,6 +697,7 @@
   }
 
   function hasTrait(fish, t) {
+    if(window.EcoDynamics?.has(fish,'open')&&['territorial','caveAmbush'].includes(t))return false;
     return fish.p.traits.includes(t);
   }
 
@@ -763,7 +765,7 @@
     if (killer) {
       killer.kills++;
       grantFishExp(killer, 48);
-      addLog(`<b>${killer.p.vi}</b> đã hạ <b>${victim.p.vi}</b>${killer.kills === 2 ? ' 👑 (Lên Vua Bể!)' : ''}`, 'kill');
+      addLog(`<b>${killer.p.vi}</b> đã hạ <b>${victim.p.vi}</b>${killer.kills === 2 ? ' ⚔️ (Chiến tích 2 mạng!)' : ''}`, 'kill');
       if (killer.kills === 2) addPopup(killer.x, killer.y - 34, '👑 VUA BỂ!', '#fbbf24');
       window.onLiveKill?.(killer, victim);
     } else {
@@ -888,11 +890,13 @@
   };
   function updateSidebarUI() {
     // Leaderboard
-    const sorted = [...world.fishes].sort((a, b) => (b.kills * 100 + b.age) - (a.kills * 100 + a.age)).slice(0, 5);
+    const apex=world.dynamics?.apex;
+    const sorted = [...world.fishes].sort((a, b) => Number(b.uid===apex)-Number(a.uid===apex)||(b.kills * 100 + b.age) - (a.kills * 100 + a.age)).slice(0, 5);
     const lb = document.getElementById('leaderList');
+    const ecoSummary=document.getElementById('dynamicsOverview');if(ecoSummary)ecoSummary.innerHTML=window.EcoDynamics?.overview()||'';
     lb.innerHTML = sorted.length ? sorted.map(f =>
       `<div class="leader-item" onclick="selectFish(${f.uid})">
-        <span>${f.kills >= 2 ? '👑 ' : ''}${escHtml(f.name)} · F${f.generation}</span>
+        <span>${f.uid===apex ? '👑 ' : ''}${escHtml(f.name)} · F${f.generation}</span>
         <span style="color:#94a3b8">💀${f.kills} · ${Math.floor(f.age)}s</span>
       </div>`
     ).join('') : '<div style="color:var(--muted)">Chưa có cá nào trong bể</div>';
@@ -924,7 +928,9 @@
       `<span class="insp-pill ${tempCls}">${tempTxt}</span>`,
       `<span class="insp-pill">📍 ${local.zone} · ${local.temp.toFixed(1)}°C · O₂ ${Math.round(local.o2)}%</span>`,
       `<span class="insp-pill">⚔️ Hạ ${f.kills} · ⏳ ${Math.floor(f.age)}s</span>`,
-      f.kills >= 2 ? '<span class="insp-pill is-gold">👑 Vua Bể</span>' : '',
+      f.uid===apex ? '<span class="insp-pill is-gold">👑 Bá Chủ</span>' : f.kills>=2 ? '<span class="insp-pill">⚔️ Chiến tích</span>' : '',
+      (window.EcoDynamics?.stress(f)||0)>=65?'<span class="insp-pill is-warn">Stress cao</span>':'',
+      window.EcoDynamics?.labels(f).length?`<span class="insp-pill is-gold">🧬 ${escHtml(EcoDynamics.labels(f).join(' · '))}</span>`:'',
       f.generation > 0 ? `<span class="insp-pill is-calm">🏡 Bản địa +${Math.round((nativeHpMul(f.generation) - 1) * 100)}% HP</span>` : '',
       f.genes.mutations.length ? `<span class="insp-pill is-gold">🧬 ${escHtml(f.genes.mutations.join(', '))}</span>` : '',
       f.motherUid && world.timeSec < f.nurseryUntil && world.fishes.some(o => o.uid === f.motherUid) ? `<span class="insp-pill">🍼 Theo mẹ #${f.motherUid}</span>` : '',
@@ -959,7 +965,7 @@
     const dailyTxt = everydayInfo(f);
     const socialTxt = window.LivingWorld?.info(f);
     const spTxt = speciesInfo(f);
-    const ecoHtml = window.Ecosystem?.info(f) || '';
+    const ecoHtml = (window.Ecosystem?.info(f) || '')+(window.EcoDynamics?.info(f)||'');
     const detailsHtml = `
       <div class="insp-gene-grid">
         <div class="insp-stat-cell"><small>Gen Cỡ</small><b>${Math.round(f.genes.sizeGene * 100)}%</b></div>
@@ -1539,7 +1545,7 @@
   window.clearTank = () => {
     if(window.FishEconomy?.active()&&FishEconomy.ready()&&!FishEconomy.restoring())return;
     soundEffect('ui');
-    world.fishes = []; window.LivingSurface?.reset(); window.Ecosystem?.reset(true); resetEveryday();
+    world.fishes = []; delete world.dynamics; window.EcoDynamics?.reset(); window.LivingSurface?.reset(); window.Ecosystem?.reset(true); resetEveryday();
     world.eggs = []; world.hatchRipples = [];
     world.pellets = [];
     world.corpses = [];

@@ -882,13 +882,16 @@
         const distBoss = Math.hypot(activeBoss.x - pet.x, activeBoss.y - pet.y);
         if (distBoss < 135 && pet.atkCd <= 0) {
           pet.atkCd = pet.id === 'dolphin' ? 1.9 : 2.5;
-          activeBoss.hp = Math.max(0, activeBoss.hp - def.atk);
-          activeBoss.hitFlash = 0.2;
-          pet.guardDmg += def.atk;
+          const atk = petAtk(pet.id);
+          pet.guardDmg += atk;
           soundEffect('hit', activeBoss.x, activeBoss.y);
           if (typeof addShockwave === 'function') addShockwave(pet.x, pet.y, '#38bdf8', 58);
-          addPopup(activeBoss.x, activeBoss.y - 42, `🛡️ ${def.name} -${def.atk}`, '#67e8f9');
-          // Boss retaliates! Pet can fall in battle and revive 1 day later
+          addPopup(activeBoss.x, activeBoss.y - 42, `🛡️ ${def.name} -${atk}`, '#67e8f9');
+          const bossSlain = typeof window.applyRaidHitToActor === 'function'
+            ? window.applyRaidHitToActor(activeBoss, atk, def.name, null, false)
+            : ((activeBoss.hp = Math.max(0, activeBoss.hp - atk)) <= 0);
+          if (bossSlain) continue;
+          // Boss retaliates! Pet can fall in battle and revive later
           const retal = Math.round((16 + Math.random() * 14) * (world.eventState?.bossDmgMul || 1));
           damagePet(pet, retal);
         }

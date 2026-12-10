@@ -140,7 +140,7 @@
     const gobyCount = world.fishes.filter(x => hasTrait(x, 'algaeCleaner')).length;
     const bioClean = (world.biofilter / 100) * 0.45;
     const crewClean = snailCount * 0.12 + shrimpCount * 0.08 + crabCount * 0.24 + gobyCount * 0.13 + algaeEaters * 0.08;
-    const kelpClean = (reefTotals?.clean ?? kelpTotal) * 0.12 + bioClean + crewClean + filterLv * 0.16;
+    const kelpClean = ((reefTotals?.clean ?? kelpTotal) + (window.LivingTerrain?.bioClean?.() || 0)) * 0.12 + bioClean + crewClean + filterLv * 0.16;
     const pelletRotLoad = Math.min(1.65, Math.max(0, staleLoad - 6) * 0.018);
     world.nh3 = Math.max(0, Math.min(100, world.nh3 + ((corpseTax + wasteTax + pelletRotLoad) * season.rot - kelpClean * (window.LivingWorld?.active()?LivingWorld.map().clean:1)) * dt));
 

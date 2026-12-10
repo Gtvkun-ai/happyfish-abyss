@@ -1424,7 +1424,7 @@ function updateEvents(dt) {
     world.nh3 = Math.min(100, world.nh3 + 0.16 * dt);
     for (const f of [...world.fishes]) {
       if (!world.fishes.includes(f) || f.hiddenInCave || f.onDryRock) continue;
-      const anchor = 1 - (window.Reef?.anchorAt?.(f.x, f.y) || 0);
+      const anchor = 1 - Math.max(window.Reef?.anchorAt?.(f.x, f.y) || 0, window.LivingTerrain?.windbreakAt?.(f.x, f.y) || 0);
       const dx = wp.x - f.x, dy = wp.y - f.y;
       const d = Math.hypot(dx, dy);
       if (d < wp.radius && d > 16) {

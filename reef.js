@@ -70,7 +70,7 @@
  function totals(){let photo=0,clean=0,capacity=0;for(const k of list()){if(k.hp<=0)continue;const d=def(k),v=k.hp/100;photo+=d.photo*v;clean+=d.clean*v;capacity+=v*(d.kind==='plant'?1.5:1);}return {photo,clean,capacity:Math.min(12,capacity)};}
  function near(x,y,k,r=55){return k.hp>25&&Math.abs(x-k.x)<k.width*.55+r&&y>k.y-height(k)-r&&y<k.y+r;}
  function shelter(f){let best=0;for(const k of list()){const d=def(k);if(!d.guard||!near(f.x,f.y,k,15))continue;if(d.kind==='anemone'&&!['prey','support'].includes(f.p.group)&&f.growth>=.75)continue;best=Math.max(best,d.guard*k.hp/100);}return best;}
- function nursery(e){let bonus=0;for(const k of list())if(near(e.x,e.y,k,35))bonus=Math.max(bonus,(def(k).nest||0)*k.hp/100);return bonus;}
+ function nursery(e){let bonus=window.LivingTerrain?.eggBonus?.(e)||0;for(const k of list())if(near(e.x,e.y,k,35))bonus=Math.max(bonus,(def(k).nest||0)*k.hp/100);return bonus;}
  function raidDamage(key){const dmg={boss_kraken:48,boss_dragon_rider:58,boss_naga:36,mushroom_plague:30,boss_angler:18,boss_shark:16,boss_witch:28,boss_judge:20,treasure_mimic:12}[key]||20;let hit=0;for(const k of list()){const d=def(k);const scale=k.reefType==='hard'?.42:d.kind==='coral'||d.kind==='anemone'?.60:k.reefType==='kelp'&&key==='boss_kraken'?1.35:1;k.hp=Math.max(0,k.hp-dmg*scale);hit++;}const lost=removeDead();if(hit)addLog('🌊 Raid phá rạn: '+hit+' cụm tổn thương · '+lost+' cụm mất.','env');return lost;}
  function drawSurface(ctx,k,alpha){
   const ratio=k.hp/100, h=Math.max(24,height(k)), w=k.width*(.48+.52*ratio), t=world.timeSec, isSarg=k.reefType==='sargassum';

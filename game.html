@@ -230,7 +230,7 @@
           <summary title="Công cụ nâng cao">Công cụ <span aria-hidden="true">▾</span></summary>
           <div class="tool-menu">
             <div class="menu-title">Môi trường &amp; tương tác</div>
-            <div class="menu-grid"><button onclick="toggleBubbler()" id="btnBubbler" class="good active">🫧 Sục Oxy: BẬT</button><button onclick="waterChange()">💧 Thay 40% Nước <span class="eco-only eco-cost">25 xu</span></button><button onclick="deepCleanTank()" title="Tổng vệ sinh toàn bể: xóa sạch xác cá, chất thải đáy, mồi thừa, mầm nấm &amp; đưa NH₃ về 0%">🧽 Dọn Sạch Hồ <span class="eco-only eco-cost">500 xu</span></button><button onclick="treatIch()" title="Rải thuốc trị nấm trắng cho cá trong bể">💊 Trị Nấm <span class="eco-only eco-cost">35 xu</span></button><button onclick="Reef.open()">🌱 Cửa hàng rạn</button><button onclick="rainInsects()">🌧️ Mưa Bọ <span class="eco-only eco-cost">20 xu</span></button><button onclick="setTool('poke')" id="tool-poke">👉 Chọc / Dọa</button>      <div class="temp-ctrl" title="Nhiệt độ nước (°C). Dưới 19°C cá nhiệt đới chậm và giảm trao đổi chất; cá Nam Cực được buff lạnh; nóng giảm O2.">
+            <div class="menu-grid"><button onclick="toggleBubbler()" id="btnBubbler" class="good active">🫧 Sục Oxy: BẬT</button><button onclick="Aeration.open()">🫧 Thiết bị O₂</button><button onclick="waterChange()">💧 Thay 40% Nước <span class="eco-only eco-cost">25 xu</span></button><button onclick="deepCleanTank()" title="Tổng vệ sinh toàn bể: xóa sạch xác cá, chất thải đáy, mồi thừa, mầm nấm &amp; đưa NH₃ về 0%">🧽 Dọn Sạch Hồ <span class="eco-only eco-cost">500 xu</span></button><button onclick="treatIch()" title="Rải thuốc trị nấm trắng cho cá trong bể">💊 Trị Nấm <span class="eco-only eco-cost">35 xu</span></button><button onclick="Reef.open()">🌱 Cửa hàng rạn</button><button onclick="rainInsects()">🌧️ Mưa Bọ <span class="eco-only eco-cost">20 xu</span></button><button onclick="setTool('poke')" id="tool-poke">👉 Chọc / Dọa</button>      <div class="temp-ctrl" title="Nhiệt độ nước (°C). Dưới 19°C cá nhiệt đới chậm và giảm trao đổi chất; cá Nam Cực được buff lạnh; nóng giảm O2.">
         <span>🌡️</span>
         <input type="range" id="tempSlider" min="16" max="32" value="23" step="1">
         <b id="tempVal">23°C</b>
@@ -340,7 +340,7 @@
 <div class="tooltip" id="tooltip"></div>
 
 <!-- Hidden Host Panel (Press H to open/close; NEVER shown to viewers on ?live=1!) -->
-<dialog id="ecoPanel" class="eco-panel hf-dialog" aria-labelledby="ecoTitle"><header><h2><img class="hf-title-ico" src="ui/hf/crown.png" alt=""><span id="ecoTitle">Tài chính &amp; Nâng cấp Bể</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="ecoStats"></p><p id="ecoBiome" class="lw-biome"></p><div id="ecoUpgrades" class="eco-upgrades"></div><div id="ecoSoulAltar" class="eco-soul-altar"></div><p>Sinh tồn: Tiệm Mira bán 4 cá giống lẻ mỗi ngày (đổi lúc 00:00). Tự gây giống, lặn tàu ngầm hoặc giao dịch Chợ Cá Online để săn cặp hiếm — cá sinh tại bể (F1+) nhận buff HP bản địa &amp; kháng bệnh cao hơn.</p><p>Chi phí: cám 5 · thịt 12 · thay nước 25 · thuốc 35 · rong 65 · mưa bọ 20 · đổi map 100 · sục O₂ 8 xu/30s mô phỏng.</p><div class="eco-actions"><button class="hf-btn hf-btn-green" onclick="FishEconomy.openSell()">Bán cá trong bể</button><button class="hf-btn hf-btn-blue" onclick="FishEconomy.manualSave()">Lưu ngay</button><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.download()">Xuất bể JSON</button><button class="hf-btn" onclick="document.getElementById('ecoFile').click()">Nhập bể JSON</button><input id="ecoFile" type="file" accept=".json,application/json" hidden onchange="FishEconomy.upload(this.files[0])"></div><small>Đóng trang không làm cá già hoặc đói. Dữ liệu bể tự động đồng bộ lên Cloud.</small></dialog>
+<dialog id="ecoPanel" class="eco-panel hf-dialog" aria-labelledby="ecoTitle"><header><h2><img class="hf-title-ico" src="ui/hf/crown.png" alt=""><span id="ecoTitle">Tài chính &amp; Nâng cấp Bể</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="ecoStats"></p><p id="ecoBiome" class="lw-biome"></p><div id="ecoUpgrades" class="eco-upgrades"></div><section id="aerationUpgrades" class="aeration-upgrades" aria-label="Nâng cấp oxy"></section><div id="ecoSoulAltar" class="eco-soul-altar"></div><p>Sinh tồn: Tiệm Mira bán 4 cá giống lẻ mỗi ngày (đổi lúc 00:00). Tự gây giống, lặn tàu ngầm hoặc giao dịch Chợ Cá Online để săn cặp hiếm — cá sinh tại bể (F1+) nhận buff HP bản địa &amp; kháng bệnh cao hơn.</p><p>Chi phí: cám 5 · thịt 12 · thay nước 25 · thuốc 35 · rong 65 · mưa bọ 20 · đổi map 100 · sục O₂ tính theo thiết bị/30s mô phỏng.</p><div class="eco-actions"><button class="hf-btn hf-btn-green" onclick="FishEconomy.openSell()">Bán cá trong bể</button><button class="hf-btn hf-btn-blue" onclick="FishEconomy.manualSave()">Lưu ngay</button><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.download()">Xuất bể JSON</button><button class="hf-btn" onclick="document.getElementById('ecoFile').click()">Nhập bể JSON</button><input id="ecoFile" type="file" accept=".json,application/json" hidden onchange="FishEconomy.upload(this.files[0])"></div><small>Đóng trang không làm cá già hoặc đói. Dữ liệu bể tự động đồng bộ lên Cloud.</small></dialog>
 <dialog id="abyssDex" aria-labelledby="dexTitle">
   <div class="dex-shell">
     <header class="dex-head"><div><div class="dex-kicker">SỔ TAY NHÀ THÁM HIỂM</div><h2 id="dexTitle">AbyssDex</h2><small>Bách khoa sinh vật sống · Ấn bản thực địa</small></div><button class="dex-close" type="button" onclick="closeAbyssDex()" aria-label="Đóng sổ">×</button></header>
@@ -370,30 +370,32 @@
 <link rel="stylesheet" href="online.css?v=20261209z77">
 <link rel="stylesheet" href="terrain_living.css?v=20261209z5">
 <link rel="stylesheet" href="reef.css?v=20261209z5">
-<link rel="stylesheet" href="economy.css?v=20261209z80">
+<link rel="stylesheet" href="economy.css?v=20261210oxy1">
 <link rel="stylesheet" href="living.css?v=20261209z5">
 <link rel="stylesheet" href="tides.css?v=20261209z5">
 <link rel="stylesheet" href="civilization.css?v=20261209z5">
 <dialog id="ecosystemPanel" class="eco-panel hf-dialog"><header><h2 id="ecosystemTitle">Biên niên sử đại dương</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p>Những câu chuyện do bể cá tự tạo ra. Giữ tối đa 140 sự kiện / 14 ký ức cá thể.</p><div id="ecosystemJournal"></div></dialog>
+<dialog id="aerationPanel" class="eco-panel hf-dialog"><header><h2>Thiết bị O₂</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><section id="aerationStandalone" class="aeration-upgrades"></section></dialog>
 <script src="vendor/spine-webgl.js"></script>
 <script src="fishes_bundle.js?v=20261209z45"></script>
 <script src="event_bundle.js?v=20261209z5"></script>
 <script src="food_bundle.js?v=20261209z5"></script>
-<script src="main.js?v=20261209z81"></script>
-<script src="maps.js?v=20261209z66"></script>
-<script src="ai.js?v=20261209z79"></script>
+<script src="main.js?v=20261210oxy1"></script>
+<script src="maps.js?v=20261210oxy1"></script>
+<script src="aeration.js?v=20261210oxy2"></script>
+<script src="ai.js?v=20261210oxy2"></script>
 <script src="behavior.js?v=20261209z68"></script>
 <script src="species_ai.js?v=20261209z68"></script>
-<script src="render.js?v=livingseasons1"></script>
+<script src="render.js?v=20261210oxy1"></script>
 <script src="life.js?v=20261209z21"></script>
 <script src="biome.js?v=20261209z5"></script>
-<script src="events.js?v=20261209z79"></script>
+<script src="events.js?v=20261210oxy1"></script>
 <script src="events_fun.js?v=20261209z5"></script>
 <script src="arena.js?v=20261209z37"></script>
 <script src="audio.js?v=20261209z5"></script>
 <script src="abyssdex_data.js?v=20261209z34"></script>
 <script src="abyssdex.js?v=20261209z43"></script>
-<script src="economy.js?v=20261209z58"></script>
+<script src="economy.js?v=20261210oxy2"></script>
 <script src="gems.js?v=20261209z5"></script>
 <script src="cast.js?v=20261209z80"></script>
 <script src="market.js?v=livingseasons1"></script>
@@ -403,13 +405,13 @@
 <script src="reef.js?v=20261209z44"></script>
 <script src="terrain_living.js?v=20261209z64"></script>
 <script src="surface.js?v=20261209z5"></script>
-<script src="eco_crew.js?v=20261209z75"></script>
+<script src="eco_crew.js?v=20261210oxy1"></script>
 <script src="ecosystem.js?v=20261209z68"></script>
 <script src="civilization.js?v=20261209z61"></script>
 <script src="npc_tanks.js?v=20261209z17"></script>
 <script src="festival_stage.js?v=20261209z60"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="online.js?v=20261209z81"></script>
+<script src="online.js?v=20261210oxy2"></script>
 
 </body>
 </html>

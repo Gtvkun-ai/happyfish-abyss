@@ -807,9 +807,7 @@
     addPopup(world.cam.x, WATER_TOP + 45, `🚨 ${def.title}!`, '#fbbf24');
     window.onLiveEcoEvent?.('disaster', def.title.replace(/^[^\s]+\s/, ''));
 
-    if (key === 'bubblerJam') {
-      world.bubbler = false;
-    } else if (key === 'ichOutbreak' && world.fishes.length > 0) {
+    if (key === 'ichOutbreak' && world.fishes.length > 0) {
       const infectN = Math.min(2, world.fishes.length);
       for (let k = 0; k < infectN; k++) {
         const host = world.fishes[Math.floor(Math.random() * world.fishes.length)];
@@ -1412,7 +1410,7 @@
     for (const k of ['feed', 'meat', 'inspect', 'poke']) document.getElementById('tool-' + k).classList.toggle('active', k === t);
   };
   window.toggleBubbler = () => {
-    if (world.disaster.active === 'bubblerJam') {
+    if (world.disaster.active === 'bubblerJam' && !window.Aeration?.device().natural) {
       addPopup(world.cam.x, WATER_TOP + 45, '🔧 Máy sục đang kẹt, chưa bật lại được!', '#fbbf24');
       return;
     }
@@ -1552,6 +1550,7 @@
     world.biofilter = 78;
     world.temp = world.userTemp;
     world.bubbler = true;
+    world.bubbles=[];window.Aeration?.reset();
     document.getElementById('btnBubbler').classList.add('active');
     document.getElementById('btnBubbler').textContent='🫧 Sục Oxy: BẬT';
     world.disaster.active = null;
@@ -1623,6 +1622,7 @@
     }
 
     window.FishEconomy?.frame();
+    if(!window.FishEconomy?.active?.()&&document.getElementById("aerationPanel")?.open)window.Aeration?.refresh();
     window.Reef?.frame();
     window.LivingTerrain?.frame();
     window.dexFrame?.();

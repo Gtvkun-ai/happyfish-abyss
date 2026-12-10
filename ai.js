@@ -27,15 +27,13 @@
       dis.timer -= dt;
       if (dis.active === 'heatwave') {
         world.temp = Math.min(31, world.temp + 4.5 * dt);
-      } else if (dis.active === 'bubblerJam') {
-        world.bubbler = false;
       } else if (dis.active === 'ichOutbreak' && world.nh3 > 45 && Math.random() < dt * 0.25 && world.fishes.length) {
         const hFish = world.fishes[Math.floor(Math.random() * world.fishes.length)];
         if (hFish && hFish.ichTimer <= 0) hFish.ichTimer = 22;
       }
       if (dis.timer <= 0) {
         const ended = DISASTER_DEFS[dis.active];
-        if (dis.active === 'bubblerJam') world.bubbler = true;
+        // Jam temporarily blocks mechanical aerators; keep the user power setting.
         dis.active = null;
         dis.cooldown = 115 + Math.random() * 45;
         addLog(`✅ Đã qua đợt <b>${ended.title}</b>.`, 'env');
@@ -73,7 +71,7 @@
         : `⏳ Sắp tới: <b>${nxt}</b> (${Math.max(0, Math.ceil(dis.cooldown))}s)`;
     }
     const bubBtn = document.getElementById('btnBubbler');
-    if (dis.active === 'bubblerJam') {
+    if (dis.active === 'bubblerJam' && !(window.Aeration?.device().natural)) {
       bubBtn.classList.remove('active');
       bubBtn.textContent = `🔧 KẸT SỤC OXY (${Math.ceil(dis.timer)}s)`;
     } else {
@@ -108,15 +106,21 @@
     // O2 balance (Algal bloom drains O2 at night; Algae Eater damselfish suppresses bloom!)
     const algaeEaters = world.fishes.filter(x => hasTrait(x, 'algaeEater')).length;
     const bloomSuppress = Math.max(0.25, 1 - algaeEaters * 0.38);
-    const bioMass = world.fishes.reduce((s, f) => s + (f.onDryRock ? 0 : fishSize(f) / 100 * metabolism(f, world.temp)), 0);
+    const bioMass = world.fishes.reduce((s, f) => {
+      if (f.onDryRock) return s;
+      const activeMul = ['dash', 'flee', 'raid', 'duel', 'grudge'].includes(f.intent) ? 1.20 : 1.0;
+      const roleMul = (f.p.group === 'predator' || hasTrait(f, 'surfaceDash')) ? 1.18
+        : ((f.p.group === 'bottom' || hasTrait(f, 'envHardy')) ? 0.80 : 1.0);
+      return s + (fishSize(f) / 100) * metabolism(f, world.temp) * activeMul * roleMul;
+    }, 0);
     const reefTotals=window.Reef?.totals();
     const kelpTotal = reefTotals?.photo ?? world.kelps.reduce((s, k) => s + (k.hp > 25 ? k.hp / 100 : 0), 0);
     const tempPenalty = Math.max(0, world.temp - 22) * 0.10;
     const bloomNightDrain = (dis.active === 'algalBloom' && !isDay) ? 2.8 * bloomSuppress : 0;
     const heatDrain = dis.active === 'heatwave' ? 0.65 : 0;
     const filterLv = window.FishEconomy?.upgradeLevel?.('filter') || 0;
-    const o2Prod = (world.bgId==='601120'?.75:0) + filterLv * 0.35 + (world.bubbler ? 2.65 : 1.05) + (isDay ? kelpTotal * 0.28 * sky.light * season.light + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.04);
-    const o2Cons = bioMass * (0.095 + tempPenalty * 0.07) + bloomNightDrain + heatDrain;
+    const o2Prod = (world.bgId==='601120'?.75:0) + filterLv * 0.35 + (0.55 + (window.Aeration?.production(kelpTotal) ?? (world.bubbler ? 1.6 : 0))) + (isDay ? kelpTotal * 0.28 * sky.light * season.light + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.04);
+    const o2Cons = bioMass * (0.135 + tempPenalty * 0.08) + bloomNightDrain + heatDrain;
     world.o2 = Math.max(5, Math.min(100, world.o2 + (o2Prod - o2Cons + sky.o2) * dt));
 
     // NH3 balance: food stays clean for a long time (90s+); only old excess leftovers slowly cloud the whole tank
@@ -146,16 +150,10 @@
     world.nh3 = Math.max(0, Math.min(100, world.nh3 + ((corpseTax + wasteTax + pelletRotLoad) * season.rot - kelpClean * (window.LivingWorld?.active()?LivingWorld.map().clean:1)) * dt));
 
     // Bubble emitters across wide tank (+ waterfall spray on 601120)
-    if (world.bubbler && Math.random() < dt * 18) {
-      const bubbleSound = Math.random() < 0.08;
-      const ax = Math.random() < 0.5 ? 120 : 1320;
-      if(bubbleSound) soundEffect('bubble',ax,world.h-SAND_H-50);
-      world.bubbles.push({
-        x: ax + (Math.random() - 0.5) * 20,
-        y: world.h - SAND_H - 12,
-        r: 2.2 + Math.random() * 3.8,
-        vy: -88 - Math.random() * 62
-      });
+    if (window.Aeration) Aeration.tick(dt);
+    else if (world.bubbler && Math.random() < dt * 18) {
+      const ax = Math.random() < .5 ? 120 : 1320;
+      world.bubbles.push({x:ax,y:world.h-SAND_H-12,r:3,vy:-110});
     }
     if (world.bgId === '601120' && Math.random() < dt * 16) {
       world.bubbles.push({
@@ -168,7 +166,7 @@
     for (let i = world.bubbles.length - 1; i >= 0; i--) {
       const b = world.bubbles[i];
       b.y += b.vy * dt;
-      b.x += Math.sin(world.timeSec * 4 + i) * 18 * dt;
+      b.x += ((b.vx||0)+Math.sin(world.timeSec * 4 + i) * 18) * dt;
       if (b.y <= WATER_TOP) world.bubbles.splice(i, 1);
     }
 
@@ -202,16 +200,9 @@
       const baseFloor = floorY - p.r + 3;
 
       // Bubbler stream & waterfall updrafts lift pellets dynamically
-      if (world.bubbler) {
-        for (const ax of [120, 1320]) {
-          if (Math.abs(p.x - ax) < 38 && p.y > WATER_TOP + 30) {
-            const lift = p.type === 'meat' ? 40 : 108;
-            p.vy -= lift * dt;
-            p.vx += Math.sin(world.timeSec * 6.5 + p.phase) * 70 * dt;
-            p.vr += (p.phase % 2 ? 4 : -4) * dt;
-            p.onFloor = false;
-          }
-        }
+      if (window.Aeration) Aeration.movePellet(p,dt);
+      else if (world.bubbler) {
+        for (const ax of [120,1320]) if(Math.abs(p.x-ax)<38 && p.y>WATER_TOP+30){p.vy-=108*dt;p.onFloor=false;}
       }
       if (world.bgId === '601120' && Math.abs(p.x - 240) < 95 && p.y < WATER_TOP + 220) {
         p.vx += ((p.x >= 240 ? 1 : -1) * 35 + Math.sin(world.timeSec * 5 + p.phase) * 28) * dt;
@@ -461,7 +452,9 @@
   function findO2Refuge(f, floorY) {
     const r = fishRadius(f);
     const spots = [{ x: clamp(f.x, 80, world.w - 80), y: WATER_TOP + 34 }];
-    if (world.bubbler) {
+    if (window.Aeration) {
+      for(const spot of Aeration.refuges(f.y)) spots.push(nearestFree(spot.x,spot.y,r));
+    } else if (world.bubbler) {
       spots.push(nearestFree(120, Math.min(floorY - 90, f.y), r));
       spots.push(nearestFree(1320, Math.min(floorY - 90, f.y), r));
     }

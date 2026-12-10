@@ -417,6 +417,7 @@
     for (let i = world.wastes.length - 1; i >= 0; i--) {
       const w = world.wastes[i];
       w.age += dt;
+      window.Aeration?.moveWaste(w,dt);
       if (w.y < floorY) {
         w.y = Math.min(floorY, w.y + w.vy * dt);
         w.x = clamp(w.x + Math.sin(w.age * 2.1 + i) * 6 * dt, 36, world.w - 36);

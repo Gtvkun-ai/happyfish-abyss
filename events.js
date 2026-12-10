@@ -406,7 +406,7 @@ function triggerEvent(key, customCaller = null) {
 
   stopActiveEvent(true);
   if (world.disaster.active) {
-    if (world.disaster.active === 'bubblerJam') world.bubbler = true;
+    // Do not overwrite the aerator power setting when a jam ends.
     world.disaster.active = null;
     world.disaster.timer = 0;
   }

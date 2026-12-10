@@ -138,15 +138,15 @@ function renderBackground() {
   renderEggs();
 
   // Air stone nozzles (left & right-center on wide tank) + rising bubbles
-  bg.fillStyle = 'rgba(100, 116, 139, 0.78)';
-  for (const ax of [120, 1320]) bg.fillRect(ax - 10, floorY - 4, 20, 8);
+  if (window.Aeration) Aeration.render(bg);
+  else {bg.fillStyle='rgba(100,116,139,.78)';for(const ax of [120,1320])bg.fillRect(ax-10,floorY-4,20,8);}
 
   bg.strokeStyle = 'rgba(224, 242, 254, 0.78)';
   bg.lineWidth = 1.3;
   for (const b of world.bubbles) {
     bg.beginPath();
     bg.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    bg.stroke();
+    bg.strokeStyle=b.color||'rgba(224,242,254,.78)';bg.stroke();
   }
 
   // Fishbone Corpses on bottom

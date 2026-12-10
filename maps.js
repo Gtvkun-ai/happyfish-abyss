@@ -146,6 +146,7 @@ function sampleEnv(x, y) {
     const d = Math.hypot(x - c.x, y - c.y) / Math.max(1, c.r);
     if (d < 1) { const a = 1 - d; t -= 1.6 * a; o -= 3 * a; light *= 1 - .85 * a; fx *= 1 - a; fy *= 1 - a; zone = c.label; }
   }
+  const air=window.Aeration?.sample(x,y);if(air){o+=air.o2;fx+=air.fx;fy+=air.fy;if(air.o2>5&&best<.5)zone=air.name;}
   const sky=window.Tides?.weather();if(sky){light*=sky.light;fx*=sky.flow;fy*=sky.flow;}
   const season=window.LivingSeasons?.factors();if(season){light*=season.light;fx*=season.flow;fy*=season.flow;}
   const land = world.dryRocks.some(r => Math.abs(x - r.x) < r.w * .42 && Math.abs(y - (r.y - 6)) < 16);

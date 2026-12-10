@@ -13,12 +13,11 @@
   const UPGRADE_COST = [600, 1800, 4500];
   const UPGRADE_DEFS = {
     cave: { name: '🪨 Gia cố Hang đá', desc: 'Giấy phép kỹ thuật chung: hồi +2.2 HP/s khi núp; giảm thêm sát thương. Gia cố từng hang ở menu Địa hình sống.' },
-    filter: { name: '🧪 Lọc & Sưởi Sinh Thái', desc: '+5 sức chứa/cấp, lọc NH₃ tốt hơn, tăng O₂ & giảm sốc nhiệt khi thiên tai' },
     nest: { name: '🥚 Lồng Ấp Bảo Vệ', desc: '+16% tốc độ ấp/cấp, giảm 25%/cấp sát thương lên trứng & cá con nở khỏe hơn' },
     net: { name: '🚢 Nâng cấp Tàu Ngầm', desc: 'Tăng O₂ lặn (16→38s), khoang chứa (1→4 món), đèn pha, giáp & mở Tầng Chạng Vạng (Lv.1) · Đáy Vực (Lv.2) · Đáy Siêu Sâu (Lv.3). Tối đa 1 chuyến/ngày.' },
   };
   const firstEvent = 'rescue_drifter';
-  const fresh = () => ({cash:1500, earned:0, spent:0, sold:0, bought:0, wins:0, defeats:0, recovery:0, nextBill:30, nextEvent:firstEvent, lastSupport:-100, lastCast:-999, castDay:1, castsToday:0, marketDay:1, upgrades:{cave:0,filter:0,nest:0,net:0}, soulPearls:0, fallenFavs:[], treasures:{}, ecoPets:[], aeration:{rank:0,equipped:0,heartWins:0,nextRescue:0}});
+  const fresh = () => ({cash:1500, earned:0, spent:0, sold:0, bought:0, wins:0, defeats:0, recovery:0, nextBill:30, nextEvent:firstEvent, lastSupport:-100, lastCast:-999, castDay:1, castsToday:0, marketDay:1, upgrades:{cave:0,nest:0,net:0}, soulPearls:0, fallenFavs:[], treasures:{}, ecoPets:[], aeration:{rank:0,equipped:0,heartWins:0,nextRescue:0}});
   let account = fresh(), ready = false, restoring = false, storageOK = true, lastSave = 0, noticeUntil = 0, statusUntil = 0, lastUI = -1000;
   let saveBlocked = false;
   const active = () => enabled && !world.live?.active;
@@ -71,12 +70,12 @@
   function upgradeLevel(k){if(!active()||!ready)return 0;return clamp(Number(account.upgrades?.[k])||0,0,UPGRADE_MAX);}
   function upgrade(k){
     if(!active()||!ready||!UPGRADE_DEFS[k])return false;
-    if(!account.upgrades||typeof account.upgrades!=='object')account.upgrades={cave:0,filter:0,nest:0};
+    if(!account.upgrades||typeof account.upgrades!=='object')account.upgrades={cave:0,nest:0,net:0};
     const cur=upgradeLevel(k);if(cur>=UPGRADE_MAX)return reject('Đã đạt cấp tối đa');
     const cost=UPGRADE_COST[cur];if(!spend(cost,UPGRADE_DEFS[k].name+' Lv.'+(cur+1)))return false;
     account.upgrades[k]=cur+1;if(k==='cave')window.LivingTerrain?.sync(true);addLog('🛠️ Nâng cấp <b>'+UPGRADE_DEFS[k].name+' Lv.'+(cur+1)+'</b>!','birth');soundEffect('birth');refresh();save();return true;
   }
-  function capacity(){return 48+(window.LivingWorld?.map().capacity??0)+(world.biofilter||0)*.18+((window.Aeration?.running()??world.bubbler)?8:0)+(window.Reef?.totals().capacity??Math.min(12,world.kelps.filter(k=>k.hp>25).length*1.5))+upgradeLevel('filter')*5;}
+  function capacity(){return 48+(window.LivingWorld?.map().capacity??0)+(world.biofilter||0)*.18+((window.Aeration?.running()??world.bubbler)?8:0)+(window.Reef?.totals().capacity??Math.min(12,world.kelps.filter(k=>k.hp>25).length*1.5));}
   function canAdd(id,growth=1){return !active()||restoring||((world.fishes.length+world.eggs.length<HARD_CAP)&&load()+weight(id,Math.max(1,growth))<=capacity()+.00001);}
   function notice(s){const now=performance.now(),n=el('ecoNotice');if(n){n.textContent=s;noticeUntil=now+5000;}statusUntil=Math.max(statusUntil,now+5000);el('ecoStatus')?.classList.remove('eco-idle-hide');}
   function reject(s){notice(s);addPopup(world.cam.x,WATER_TOP+48,s,'#fbbf24');return false;}

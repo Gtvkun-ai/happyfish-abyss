@@ -118,8 +118,7 @@
     const tempPenalty = Math.max(0, world.temp - 22) * 0.10;
     const bloomNightDrain = (dis.active === 'algalBloom' && !isDay) ? 2.8 * bloomSuppress : 0;
     const heatDrain = dis.active === 'heatwave' ? 0.65 : 0;
-    const filterLv = window.FishEconomy?.upgradeLevel?.('filter') || 0;
-    const o2Prod = (world.bgId==='601120'?.75:0) + filterLv * 0.35 + (0.55 + (window.Aeration?.production(kelpTotal) ?? (world.bubbler ? 1.6 : 0))) + (isDay ? kelpTotal * 0.28 * sky.light * season.light + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.04);
+    const o2Prod = (world.bgId==='601120'?.75:0) + (0.55 + (window.Aeration?.production(kelpTotal) ?? (world.bubbler ? 1.6 : 0))) + (isDay ? kelpTotal * 0.28 * sky.light * season.light + (dis.active === 'algalBloom' ? 0.6 : 0) : -kelpTotal * 0.04);
     const o2Cons = bioMass * (0.135 + tempPenalty * 0.08) + bloomNightDrain + heatDrain;
     world.o2 = Math.max(5, Math.min(100, world.o2 + (o2Prod - o2Cons + sky.o2) * dt));
 
@@ -145,7 +144,7 @@
     const gobyCount = world.fishes.filter(x => hasTrait(x, 'algaeCleaner')).length;
     const bioClean = (world.biofilter / 100) * 0.45;
     const crewClean = snailCount * 0.12 + shrimpCount * 0.08 + crabCount * 0.24 + gobyCount * 0.13 + algaeEaters * 0.08;
-    const kelpClean = (reefTotals?.clean ?? kelpTotal) * 0.12 + bioClean + crewClean + filterLv * 0.16;
+    const kelpClean = (reefTotals?.clean ?? kelpTotal) * 0.12 + bioClean + crewClean;
     const pelletRotLoad = Math.min(1.65, Math.max(0, staleLoad - 6) * 0.018);
     world.nh3 = Math.max(0, Math.min(100, world.nh3 + ((corpseTax + wasteTax + pelletRotLoad) * season.rot - kelpClean * (window.LivingWorld?.active()?LivingWorld.map().clean:1)) * dt));
 

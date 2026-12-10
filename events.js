@@ -1360,7 +1360,6 @@ function updateEvents(dt) {
     }
   } else if (key === 'deep_freeze') {
     world.temp = Math.max(10, world.temp - 4.5 * dt);
-    const heatResist = Math.max(0.4, 1 - (window.FishEconomy?.upgradeLevel?.('filter') || 0) * 0.2);
     for (const f of [...world.fishes]) {
       if (!world.fishes.includes(f) || hasTrait(f, 'coldLover')) continue;
       if (!(f.burstTimer > 0 && f.stamina > 8)) {
@@ -1372,11 +1371,11 @@ function updateEvents(dt) {
         if (f.y < WATER_TOP + 200) {
           f.vy += 36 * dt;
           if (f.hp > chillFloor) {
-            const raw = Math.min(f.hp - chillFloor, Math.max(0.8, f.maxHp * 0.015) * heatResist * dt);
+            const raw = Math.min(f.hp - chillFloor, Math.max(0.8, f.maxHp * 0.015) * dt);
             if (raw > 0) damageFishFromEvent(f, raw, { caveMult: 0.15, flash: 0.12, cause: 'Cóng lạnh gần mặt băng' });
           }
         } else if (world.temp < 14 && f.hp > f.maxHp * 0.32) {
-          const raw = Math.min(f.hp - f.maxHp * 0.32, Math.max(0.25, f.maxHp * 0.004) * heatResist * dt);
+          const raw = Math.min(f.hp - f.maxHp * 0.32, Math.max(0.25, f.maxHp * 0.004) * dt);
           if (raw > 0) damageFishFromEvent(f, raw, { caveMult: 0.15, silentFlash: true, cause: 'Tê cóng Kỷ Băng Hà' });
         }
       }
@@ -2128,14 +2127,13 @@ function updateEvents(dt) {
           pickLightningTargets(a, floorY);
         } else if (key === 'deep_freeze') {
           a.skillCd = 6.2;
-          const heatResist = Math.max(0.4, 1 - (window.FishEconomy?.upgradeLevel?.('filter') || 0) * 0.2);
           world.shockwaves.push({ x: a.x, y: a.y, r: 18, maxR: 240, life: 0.8, maxLife: 0.8, color: '#7dd3fc' });
           addPopup(a.x, a.y - 65, '❄️ HÀN KHÍ LẠNH BUỐT!', '#bae6fd');
           for (const f of [...world.fishes]) {
             if (!world.fishes.includes(f) || hasTrait(f, 'coldLover')) continue;
             if (Math.hypot(f.x - a.x, f.y - a.y) < 240) {
               const safeFloor = f.maxHp * 0.18;
-              const dmg = Math.max(3, f.maxHp * 0.06) * heatResist;
+              const dmg = Math.max(3, f.maxHp * 0.06);
               const capped = f.hp > safeFloor ? Math.min(dmg, Math.max(0, f.hp - safeFloor)) : 0;
               if (capped > 0) {
                 damageFishFromEvent(f, capped, {

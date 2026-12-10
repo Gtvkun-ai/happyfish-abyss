@@ -1052,11 +1052,13 @@
         const salmonMate = closest(others.filter(o => o.id === f.id && o.gender !== f.gender && o.growth >= 0.85 && !o.postSpawn && dTo(o) < 900), dTo);
         if (salmonMate) offer('court', 110, salmonMate);
       }
-      const fastBreed = hasTrait(f, 'fastBreed'), densityPad = world.fishes.length > 28 ? 6 : 0;
+      const fastBreed = hasTrait(f, 'fastBreed'), densityPad = world.fishes.length > 22 ? 8 : 0;
       const isPredPair = f.p.group === 'predator' && !hasTrait(f, 'spawningFrenzy');
       const predCountNow = isPredPair ? world.fishes.filter(x => x.p.group === 'predator' && !x.postSpawn).length : 0;
-      const breedThresh = isPredPair ? 85 : ((fastBreed ? 66 : (f.p.group === 'prey' ? 76 : 82)) + densityPad);
-      const canCourt = (window.EcoDynamics?.breeding(f)??true) && !f.postSpawn && f.breedCd <= 0 && f.growth >= (isPredPair ? .95 : .90) && f.hunger > breedThresh && hpRatio > (isPredPair ? .72 : .55) && world.nh3 < 58 && (window.FishEconomy?.active() ? FishEconomy.canAdd(f.id) : (world.fishes.length + world.eggs.length) < (isPredPair ? 40 : 38)) && (!isPredPair || predCountNow + pendingPredators() < 5) && !hasTrait(f, 'spawningFrenzy');
+      const survMode = !!window.FishEconomy?.active?.();
+      const sameSpCap = survMode && (world.fishes.filter(x => x.id === f.id).length + world.eggs.filter(e => e.id === f.id).length) >= 10;
+      const breedThresh = isPredPair ? 88 : ((fastBreed ? 74 : (f.p.group === 'prey' ? 82 : 86)) + densityPad);
+      const canCourt = !sameSpCap && (window.EcoDynamics?.breeding(f)??true) && !f.postSpawn && f.breedCd <= 0 && f.growth >= (isPredPair ? .95 : .90) && f.hunger > breedThresh && hpRatio > (isPredPair ? .72 : .55) && world.nh3 < 58 && (survMode ? FishEconomy.canAdd(f.id) : (world.fishes.length + world.eggs.length) < (isPredPair ? 40 : 38)) && (!isPredPair || predCountNow + pendingPredators() < 5) && !hasTrait(f, 'spawningFrenzy');
       if (canCourt) {
         const mateCand = closest(others.filter(o => (window.EcoDynamics?.breeding(o)??true) && o.id === f.id && !o.postSpawn && o.growth >= (isPredPair ? .95 : .90) && o.breedCd <= 0 && o.hunger > breedThresh - 8 && o.hp / o.maxHp > (isPredPair ? .70 : .55) && (o.gender !== f.gender || hasTrait(f, 'genderFlip')) && (!isCrawler(f) || Math.abs(o.y - f.y) < 70) && dTo(o) < (isCrawler(f) ? 380 : 760)), dTo);
         if (mateCand) offer('court', isPredPair ? 76 : 72, mateCand);
@@ -1564,8 +1566,9 @@
       const fast=hasTrait(f,'fastBreed');
       const predBreed = f.p.group === 'predator' && !hasTrait(f, 'spawningFrenzy');
       const predPop = predBreed ? world.fishes.filter(x => x.p.group === 'predator' && !x.postSpawn).length : 0;
-      const threshold = predBreed ? 85 : ((fast?66:(f.p.group==='prey'?76:82))+(world.fishes.length>28?6:0));
-      if((window.EcoDynamics?.breeding(f)??true) && !f.postSpawn && !hasTrait(f,'spawningFrenzy') && f.breedCd<=0 && f.growth>=(predBreed?.95:.90) && f.hunger>threshold && f.hp/f.maxHp>(predBreed?.70:.5) && world.nh3<58 && (window.FishEconomy?.active() ? FishEconomy.canAdd(f.id) : (world.fishes.length+world.eggs.length)<(predBreed?40:38)) && (!predBreed || predPop+pendingPredators()<5)){
+      const threshold = predBreed ? 88 : ((fast?74:(f.p.group==='prey'?82:86))+(world.fishes.length>22?8:0));
+      const spCrowded = !!window.FishEconomy?.active?.() && (world.fishes.filter(x => x.id === f.id).length + world.eggs.filter(e => e.id === f.id).length) >= 10;
+      if(!spCrowded && (window.EcoDynamics?.breeding(f)??true) && !f.postSpawn && !hasTrait(f,'spawningFrenzy') && f.breedCd<=0 && f.growth>=(predBreed?.95:.90) && f.hunger>threshold && f.hp/f.maxHp>(predBreed?.70:.5) && world.nh3<58 && (window.FishEconomy?.active() ? FishEconomy.canAdd(f.id) : (world.fishes.length+world.eggs.length)<(predBreed?40:38)) && (!predBreed || predPop+pendingPredators()<5)){
         const mates=others.filter(o=>(window.EcoDynamics?.breeding(o)??true)&&o.id===f.id && !o.postSpawn && o.growth>=(predBreed?.95:.90) && o.breedCd<=0 && o.hunger>threshold-8 && o.hp/o.maxHp>(predBreed?.70:.5) && dTo(o)<155 && lineClear(f.x,f.y,o.x,o.y,0));
         let mate=mates.find(o=>o.gender!==f.gender);
         if(!mate && mates.length && hasTrait(f,'genderFlip')){
@@ -1580,7 +1583,7 @@
           if(baby){
             const surv = !!window.FishEconomy?.active?.();
             f.breedCd=mate.breedCd=surv
-              ? ((predBreed?210:(fast?75:125))+Math.random()*(predBreed?60:(fast?30:40)))
+              ? ((predBreed?450:(fast?190:290))+Math.random()*(predBreed?110:(fast?60:80)))
               : ((predBreed?68:(fast?16:34))+Math.random()*(predBreed?20:(fast?6:14)));
             f.hunger-=predBreed?32:(fast?19:26);
             mate.hunger-=predBreed?22:(fast?10:14);

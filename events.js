@@ -1420,25 +1420,27 @@ function updateEvents(dt) {
     const wp = eventState.whirlpool;
     wp.angle += wp.dir * dt * 3.1;
     wp.x = clamp(wp.x + Math.sin(eventState.elapsed * 0.45) * 48 * dt, 480, world.w - 480);
-    world.o2 = Math.max(10, world.o2 - 1.9 * dt);
+    world.o2 = Math.max(10, world.o2 - 2.1 * dt);
+    world.nh3 = Math.min(100, world.nh3 + 0.16 * dt);
     for (const f of [...world.fishes]) {
       if (!world.fishes.includes(f) || f.hiddenInCave || f.onDryRock) continue;
+      const anchor = 1 - (window.Reef?.anchorAt?.(f.x, f.y) || 0);
       const dx = wp.x - f.x, dy = wp.y - f.y;
       const d = Math.hypot(dx, dy);
       if (d < wp.radius && d > 16) {
-        const factor = Math.pow(1 - d / wp.radius, 1.15);
+        const factor = Math.pow(1 - d / wp.radius, 1.10);
         const resist = clamp(fishSize(f) / 145, 0.32, 1.0);
         const curShield = hasTrait(f, 'currentShield') || world.fishes.some(b => b !== f && hasTrait(b, 'currentShield') && Math.hypot(b.x - f.x, b.y - f.y) < 150) ? 0.45 : 1.0;
-        const pull = (1 - resist * 0.46) * factor * curShield;
+        const pull = (1 - resist * 0.44) * factor * curShield * anchor;
         const nx = dx / d, ny = dy / d;
         const tx = -ny * wp.dir, ty = nx * wp.dir;
-        f.vx += (nx * 195 + tx * 315) * pull * dt;
-        f.vy += (ny * 145 + ty * 230) * pull * dt;
+        f.vx += (nx * 235 + tx * 365) * pull * dt;
+        f.vy += (ny * 175 + ty * 265) * pull * dt;
       }
-      if (d < 138) {
-        const coreStrength = 1 - d / 138;
-        f.stamina = Math.max(0, (f.stamina ?? 100) - 28 * coreStrength * dt);
-        damageFishFromEvent(f, Math.max(3.0, f.maxHp * 0.072) * coreStrength * dt, {
+      if (d < 148) {
+        const coreStrength = 1 - d / 148;
+        f.stamina = Math.max(0, (f.stamina ?? 100) - 34 * coreStrength * anchor * dt);
+        damageFishFromEvent(f, Math.max(4.2, f.maxHp * 0.10) * coreStrength * (0.55 + 0.45 * anchor) * dt, {
           caveMult: 0.2,
           flash: 0.16,
           cause: 'Bị mắt xoáy nước nghiền nát',

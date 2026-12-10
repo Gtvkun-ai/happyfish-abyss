@@ -670,14 +670,20 @@
         if (Math.random() < dt * 3) addPopup(f.x, f.y - 22, '☠️', '#a3e635');
       }
 
+      // Local bottom waste spore zone: unfiltered rotting waste spreads fungus; Grass & Fan Coral neutralize it
+      const inWasteSpores = !f.onDryRock && world.wastes && world.wastes.length > 0 && world.wastes.some(w => w.rotting && Math.abs(f.x - w.x) < 120 && Math.abs(f.y - w.y) < 110 && !window.Reef?.isFilteredAt?.(w.x, w.y));
+      if (inWasteSpores && f.ichTimer <= 0 && !hasTrait(f, 'doctorFish') && !hasTrait(f, 'envHardy') && Math.random() < (dt * 0.045) / (f.genes.immuneGene * natImmune)) {
+        f.ichTimer = 18;
+        addPopup(f.x, f.y - 20, '🍄 Nấm phân đáy!', '#f8fafc');
+      }
       // White Spot (Ich) Disease: mild debuff in healthy water, spreads slowly ONLY when water quality is poor
       if (f.ichTimer > 0) {
-        f.ichTimer -= dt * f.genes.immuneGene * natImmune * (env.nh3 < 25 ? 1.35 : 1);
+        f.ichTimer -= dt * f.genes.immuneGene * natImmune * (inWasteSpores ? 0.55 : (env.nh3 < 25 ? 1.35 : 1));
         const ichFloor = (env.nh3 >= 50 || f.hunger <= 10) ? 0 : f.maxHp * 0.22;
         if (f.hp > ichFloor) {
-          f.hp = Math.max(ichFloor, f.hp - (0.75 / (f.genes.immuneGene * natImmune)) * dt);
+          f.hp = Math.max(ichFloor, f.hp - ((inWasteSpores ? 1.15 : 0.75) / (f.genes.immuneGene * natImmune)) * dt);
         }
-        if (env.nh3 >= 28 || env.o2 < 60) {
+        if (env.nh3 >= 28 || env.o2 < 60 || inWasteSpores) {
           for (const other of world.fishes) {
             if (other !== f && other.ichTimer <= 0 && !other.onDryRock && !hasTrait(other, 'doctorFish') && dist(f.x, f.y, other.x, other.y) < 30) {
               if (Math.random() < (dt * 0.14) / other.genes.immuneGene) {
@@ -686,6 +692,19 @@
               }
             }
           }
+        }
+      }
+      // Anemone sting defense: repels large predators/fighters trying to raid small prey inside anemones
+      if (!f.isBoss && !f.onDryRock && fishSize(f) > 72 && (f.p.group === 'predator' || f.p.group === 'fighter') && (f._anemoneCd || 0) <= world.timeSec) {
+        const anem = window.Reef?.anemoneAt?.(f.x, f.y);
+        if (anem) {
+          f.vx += Math.sign(f.x - anem.x || 1) * 145;
+          f.vy -= 95;
+          f.shockStun = Math.max(f.shockStun || 0, 0.55);
+          f.huntTarget = null;
+          f.dashLeft = 0;
+          f._anemoneCd = world.timeSec + 3.2;
+          addPopup(f.x, f.y - 24, '⚡ Hải quỳ châm!', '#f472b6');
         }
       }
 

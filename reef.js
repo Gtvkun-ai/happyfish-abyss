@@ -2,16 +2,16 @@
 // Living reef: all records use the existing persisted kelps array; no separate save store.
 (() => {
  const defs={
-  soft:{name:'Rong mềm',price:120,w:112,h:175,grow:.68,photo:1.05,clean:1,kind:'plant',desc:'Mọc nhanh, làm thức ăn cho cá gặm rong.'},
-  kelp:{name:'Tảo bẹ cao',price:280,w:142,h:285,grow:.40,photo:1.65,clean:1.5,kind:'plant',guard:.15,desc:'Tạo O₂, tán trú ẩn giảm 15% sát thương, dễ gãy khi bão.'},
-  grass:{name:'Cỏ biển',price:160,w:145,h:115,grow:.55,photo:.85,clean:1.35,kind:'plant',nest:.16,wasteFilter:.60,desc:'Hút -60% độc NH₃ từ phân đáy & tự phân hủy phân quanh rễ; đồng thời là bãi ươm cá con.'},
-  hard:{name:'San hô cứng',price:1100,w:155,h:180,grow:.13,photo:0,clean:.12,kind:'coral',nest:.24,guard:.32,desc:'Nơi trú ẩn bền, giảm 32% sát thương Raid/Thiên tai và bảo vệ trứng.'},
-  fan:{name:'San hô quạt',price:550,w:170,h:175,grow:.24,photo:0,clean:.85,kind:'coral',nest:.13,wasteFilter:.45,desc:'Lọc nước & giảm -45% độc NH₃ từ phân đáy quanh rạn, tạo nơi ươm trứng; nhạy với bão.'},
-  glow:{name:'San hô phát quang',price:1800,w:145,h:170,grow:.12,photo:0,clean:.18,kind:'coral',nest:.20,guard:.20,desc:'Phát sáng ban đêm, giảm 20% sát thương và ươm trứng.'},
-  rose:{name:'Hải quỳ hồng',price:750,w:140,h:115,grow:.22,photo:0,clean:.12,kind:'anemone',nest:.26,guard:.26,desc:'Che chở cá đàn/cộng sinh nhỏ (-26% sát thương); nhạy với nước bẩn.'},
-  blue:{name:'Hải quỳ lam',price:1400,w:155,h:125,grow:.17,photo:0,clean:.15,kind:'anemone',nest:.18,guard:.38,desc:'Nơi trú cực tốt cho cá nhỏ (-38% sát thương), phục hồi chậm.'},
-  duckweed:{name:'Bèo tấm nổi',price:180,w:155,h:105,grow:0,photo:1.15,clean:1.1,kind:'plant',surface:true,guard:.18,nest:.14,drift:9,desc:'Trôi nhẹ tầng mặt, rễ ngắn tạo bóng mát & chỗ núp cho cá nhỏ/tầng mặt, hút nhẹ NH₃.'},
-  sargassum:{name:'Tảo nổi Sargassum',price:380,w:205,h:155,grow:0,photo:1.45,clean:1.3,kind:'plant',surface:true,guard:.30,nest:.24,drift:13,desc:'Tán tảo rộng trôi tầng mặt, rễ rủ sâu che chở cá đàn (-30% sát thương) & ươm trứng tầng trên.'}
+  soft:{name:'Rong mềm',price:120,w:112,h:175,grow:.68,photo:1.05,clean:1,kind:'plant',desc:'🌿 Trị đói cá ăn rong · mọc nhanh làm bãi thức ăn tự nhiên, giảm tốn cám.'},
+  kelp:{name:'Tảo bẹ cao',price:280,w:142,h:285,grow:.40,photo:1.85,clean:1.5,kind:'plant',guard:.15,desc:'🫧 Trị ngạt O₂ bể đông · bơm O₂ mạnh ban ngày & tạo tán núp tầng giữa.'},
+  grass:{name:'Cỏ biển',price:160,w:145,h:115,grow:.55,photo:.85,clean:1.55,kind:'plant',nest:.16,wasteFilter:.60,desc:'💩 Trị phân đáy & nấm · hút tan phân quanh rễ, triệt vùng bào tử nấm & ươm cá con.'},
+  hard:{name:'San hô cứng',price:1100,w:155,h:180,grow:.18,photo:0,clean:.12,kind:'coral',nest:.24,guard:.32,anchor:.65,desc:'🌀 Trị xoáy nước & Raid · mỏ neo giảm 65% lực hút xoáy & -32% sát thương Boss.'},
+  fan:{name:'San hô quạt',price:550,w:170,h:175,grow:.28,photo:0,clean:1.05,kind:'coral',nest:.13,wasteFilter:.50,desc:'💩 Trị nước bẩn & nấm · lọc NH₃ mạnh, tiêu hủy phân quanh rạn & bảo vệ trứng.'},
+  glow:{name:'San hô phát quang',price:1800,w:145,h:170,grow:.16,photo:0,clean:.18,kind:'coral',nest:.20,guard:.20,glow:260,desc:'🌙 Trị đêm tối & Boss Màn Đêm · soi sáng vùng đêm (260px), giảm Stress & phá ẩn thân Boss.'},
+  rose:{name:'Hải quỳ hồng',price:750,w:140,h:115,grow:.26,photo:0,clean:.12,kind:'anemone',nest:.26,guard:.26,sting:1,desc:'⚡ Trị cá lớn dí cá nhỏ · châm tê đẩy lùi cá săn mồi áp sát, che chở cá nhỏ (-26% dmg).'},
+  blue:{name:'Hải quỳ lam',price:1400,w:155,h:125,grow:.22,photo:0,clean:.15,kind:'anemone',nest:.18,guard:.38,sting:1,desc:'⚡ Trị cá dữ cực gắt · châm tê mạnh đuổi cá săn mồi, che chở cá nhỏ (-38% dmg).'},
+  duckweed:{name:'Bèo tấm nổi',price:180,w:155,h:105,grow:0,photo:1.15,clean:1.1,kind:'plant',surface:true,guard:.18,nest:.14,drift:9,desc:'☀️ Trị nắng nóng & trống tầng trên · trôi tầng mặt hạ -1.8°C & giấu cá nhỏ.'},
+  sargassum:{name:'Tảo nổi Sargassum',price:380,w:205,h:155,grow:0,photo:1.45,clean:1.3,kind:'plant',surface:true,guard:.30,nest:.24,drift:13,desc:'☀️ Trị đợt nóng & săn tầng mặt · hạ -2.6°C dưới tán, rễ sâu che cá đàn (-30% dmg).'}
  };
  const CAP=24, stages=['seed','adult','damaged','wilt'], art={};
  const SURF_ICONS={
@@ -61,12 +61,17 @@
    const grow=surf?0:d.grow*season.grow*(plant?(day?sky.light*season.light*(window.LivingSeasons?.active()?clamp(env.light+.35,.65,1.2):1):0.10):.8)*(env.nh3<48&&env.o2>40?1:.30)*(plant&&world.bgId==='201014'?1.3:1);
    k.hp=clamp(k.hp+(grow-bad-storm-hazard)*dt,0,100);if(k.hp>=75)k.reefMature=true;
   }removeDead();
+  if(Array.isArray(world.wastes)&&world.wastes.length){for(const w of world.wastes)if(isFilteredAt(w.x,w.y))w.age=(w.age||0)+dt*2.4;}
  }
+ function isFilteredAt(x,y){for(const k of list()){if(k.hp<=25)continue;const d=def(k);if(!d.wasteFilter)continue;if(Math.abs(x-k.x)<180&&Math.abs(y-k.y)<140)return true;}return false;}
+ function glowAt(x,y){const isNight=world.dayFloat<.25||world.dayFloat>19/24;if(!isNight)return 0;let best=0;for(const k of list()){if(k.hp<=25||k.reefType!=='glow')continue;const r=def(k).glow||260,d=Math.hypot(x-k.x,y-(k.y-height(k)*.5));if(d<r)best=Math.max(best,(1-d/r)*k.hp/100);}return best;}
+ function anchorAt(x,y){let best=0;for(const k of list()){if(k.hp<=25)continue;const d=def(k);if(!d.anchor)continue;const distK=Math.hypot(x-k.x,y-(k.y-height(k)*.45));if(distK<155)best=Math.max(best,d.anchor*(1-distK/155*.35)*k.hp/100);}return best;}
+ function anemoneAt(x,y){for(const k of list()){if(k.hp<=25)continue;const d=def(k);if(!d.sting)continue;if(Math.abs(x-k.x)<k.width*.55&&y>k.y-height(k)-18&&y<k.y+18)return k;}return null;}
  function totals(){let photo=0,clean=0,capacity=0;for(const k of list()){if(k.hp<=0)continue;const d=def(k),v=k.hp/100;photo+=d.photo*v;clean+=d.clean*v;capacity+=v*(d.kind==='plant'?1.5:1);}return {photo,clean,capacity:Math.min(12,capacity)};}
  function near(x,y,k,r=55){return k.hp>25&&Math.abs(x-k.x)<k.width*.55+r&&y>k.y-height(k)-r&&y<k.y+r;}
  function shelter(f){let best=0;for(const k of list()){const d=def(k);if(!d.guard||!near(f.x,f.y,k,15))continue;if(d.kind==='anemone'&&!['prey','support'].includes(f.p.group)&&f.growth>=.75)continue;best=Math.max(best,d.guard*k.hp/100);}return best;}
  function nursery(e){let bonus=0;for(const k of list())if(near(e.x,e.y,k,35))bonus=Math.max(bonus,(def(k).nest||0)*k.hp/100);return bonus;}
- function raidDamage(key){const dmg={boss_kraken:48,boss_dragon_rider:58,boss_naga:36,mushroom_plague:30,boss_angler:18,boss_shark:16,boss_witch:28,boss_judge:20,treasure_mimic:12}[key]||20;let hit=0;for(const k of list()){const scale=k.reefType==='hard'?.55:k.reefType==='kelp'&&key==='boss_kraken'?1.35:1;k.hp=Math.max(0,k.hp-dmg*scale);hit++;}const lost=removeDead();if(hit)addLog('🌊 Raid phá rạn: '+hit+' cụm tổn thương · '+lost+' cụm mất.','env');return lost;}
+ function raidDamage(key){const dmg={boss_kraken:48,boss_dragon_rider:58,boss_naga:36,mushroom_plague:30,boss_angler:18,boss_shark:16,boss_witch:28,boss_judge:20,treasure_mimic:12}[key]||20;let hit=0;for(const k of list()){const d=def(k);const scale=k.reefType==='hard'?.42:d.kind==='coral'||d.kind==='anemone'?.60:k.reefType==='kelp'&&key==='boss_kraken'?1.35:1;k.hp=Math.max(0,k.hp-dmg*scale);hit++;}const lost=removeDead();if(hit)addLog('🌊 Raid phá rạn: '+hit+' cụm tổn thương · '+lost+' cụm mất.','env');return lost;}
  function drawSurface(ctx,k,alpha){
   const ratio=k.hp/100, h=Math.max(24,height(k)), w=k.width*(.48+.52*ratio), t=world.timeSec, isSarg=k.reefType==='sargassum';
   const topY=(typeof WATER_TOP==='number'?WATER_TOP:48)+10+Math.sin(t*1.6+k.phase)*3.2;
@@ -112,5 +117,5 @@
  function open(){const p=document.getElementById('reefPanel');if(p&&!p.open)p.showModal();refresh(true);}
  function prune(i){if(!Number.isInteger(i)||!displayed[i])return false;const idx=list().indexOf(displayed[i]);if(idx<0)return false;if(window.FishEconomy?.active()&&!confirm('Dọn cụm này? Không hoàn tiền.'))return false;list().splice(idx,1);window.FishEconomy?.save();refresh(true);return true;}
  function liveCommand(raw){const id=({'!rong':'kelp','!sanho':'hard','!haiquy':'rose','!beo':'duckweed','!taonoi':'sargassum'})[raw];if(!id)return null;if(window.FishEconomy?.active()||world.timeSec-liveAt<3)return false;const k=plant(id);if(k)liveAt=world.timeSec;return !!k;}
- window.Reef={defs,CAP,canPlace,valid,normalize,stage,isPlant,isSurface,starter,move,plant,plantUI,focusIndex,bite,tick,totals,shelter,nursery,raidDamage,draw,frame,open,prune,liveCommand,reset};
+ window.Reef={defs,CAP,canPlace,valid,normalize,stage,isPlant,isSurface,isFilteredAt,glowAt,anchorAt,anemoneAt,starter,move,plant,plantUI,focusIndex,bite,tick,totals,shelter,nursery,raidDamage,draw,frame,open,prune,liveCommand,reset};
 })();

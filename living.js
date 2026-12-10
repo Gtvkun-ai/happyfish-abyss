@@ -57,7 +57,7 @@
   return raw*m;
  }
  function attack(a,d,f){if(!active()||!f||!world.fishes.includes(f))return d;const k=eventState.active,c=raidCache.get(f.uid)||{};let m=1;
-  if(k==='boss_angler'&&!hasTrait(f,'blindSonar')&&!hasTrait(f,'clearSight'))m*=c.sight?.9:.65;
+  if(k==='boss_angler'&&!hasTrait(f,'blindSonar')&&!hasTrait(f,'clearSight'))m*=(c.sight||(window.Reef?.glowAt?.(f.x,f.y)||0)>.2)?.92:.65;
   if(k==='boss_witch')m*=groups>=2?1.12:.72;
   if(k==='mushroom_plague'&&(hasTrait(f,'plantGrazer')||hasTrait(f,'stingAura')||hasTrait(f,'algaeEater')))m*=1.4;
   if(k==='treasure_mimic'&&(hasTrait(f,'armored')||f.p.group==='fighter'))m*=1.2;

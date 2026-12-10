@@ -3,7 +3,7 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
-  const CLIENT_BUILD = '20261210oxy5';
+  const CLIENT_BUILD = '20261210oxy6';
   const UPDATE_POLL_MS = 45000;
   let updateReloading = false;
   let updatePollTimer = null;
@@ -63,6 +63,7 @@
   let marketTab = 'browse';
   let marketSearch = '';
   let marketSort = 'recommended';
+  let flockQtyBySpecies = {};
   let cachedListings = [];
   let cachedMyListings = [];
   let cachedInbox = [];
@@ -321,7 +322,8 @@
 
       for (const item of (rows || [])) {
         if (item.kind === 'fish' && item.fish_json) {
-          if (!FishEconomy.canAdd(item.fish_json.id, item.fish_json.growth || 1)) continue;
+          const recs = unpackFishRecords(item.fish_json);
+          if (!canImportPack(recs)) continue;
         }
         const { data: claimed, error } = await sb.rpc('claim_inbox_item', { p_inbox_id: item.id });
         if (error || !claimed?.ok) continue;
@@ -334,10 +336,12 @@
           delivered++;
         } else if (claimed.kind === 'fish' && claimed.fish_json) {
           try {
-            const f = FishEconomy.importFishJson(claimed.fish_json);
-            if (f) {
-              window.addLog?.(`🎁 Đã thả tự động <b>${esc(f.name)}</b> (Lv.${f.level || 1}) vào bể!`, 'birth');
-              FishEconomy.notice(`🎁 Đã đưa ${f.name} vào bể của bạn!`);
+            const recs = unpackFishRecords(claimed.fish_json);
+            const spawned = importPackRecords(recs);
+            if (spawned?.length) {
+              const label = spawned.length > 1 ? `đàn ${spawned.length}× ${esc(spawned[0].p?.vi || spawned[0].name)}` : `<b>${esc(spawned[0].name)}</b> (Lv.${spawned[0].level || 1})`;
+              window.addLog?.(`🎁 Đã thả tự động ${label} vào bể!`, 'birth');
+              FishEconomy.notice(`🎁 Đã đưa ${spawned.length > 1 ? spawned.length + ' cá' : spawned[0].name} vào bể của bạn!`);
               delivered++;
             }
           } catch (err) {
@@ -591,8 +595,117 @@
     renderMarketBody();
   }
 
+  function setFlockQty(sid, qty) {
+    flockQtyBySpecies[Number(sid)] = Math.max(2, Math.min(10, Math.floor(Number(qty) || 2)));
+    renderMarketBody();
+  }
+
+  function isFlockJson(rec) {
+    return Array.isArray(rec?.packFishes) && rec.packFishes.length > 1;
+  }
+
+  function stripPackMeta(r) {
+    if (!r || typeof r !== 'object') return r;
+    const { packFishes, packCount, packMales, packFemales, packPowerAvg, ...clean } = r;
+    return clean;
+  }
+
+  function unpackFishRecords(raw) {
+    if (!raw || typeof raw !== 'object') return [];
+    if (isFlockJson(raw)) return raw.packFishes.map(stripPackMeta).filter(Boolean);
+    return [stripPackMeta(raw)];
+  }
+
+  function canImportPack(records) {
+    if (!Array.isArray(records) || !records.length) return false;
+    if (typeof FishEconomy?.canAddBatch === 'function') return FishEconomy.canAddBatch(records);
+    return records.every(r => FishEconomy?.canAdd?.(r.id, r.growth || 1));
+  }
+
+  function importPackRecords(records) {
+    if (!canImportPack(records)) return null;
+    const spawned = [];
+    for (const rec of records) {
+      const f = FishEconomy.importFishJson(stripPackMeta(rec));
+      if (!f) {
+        for (const prev of spawned) FishEconomy.escrowRemoveFish(prev.uid);
+        return null;
+      }
+      spawned.push(f);
+    }
+    return spawned;
+  }
+
+  function pickFlockMembers(list, qty) {
+    const target = Math.max(2, Math.min(10, Math.min(list.length, Math.floor(Number(qty) || 2))));
+    const ranked = [...list].sort((a, b) =>
+      evaluateFishScore(b, b.id, b.kingCrown).powerScore - evaluateFishScore(a, a.id, a.kingCrown).powerScore
+    );
+    const chosen = [];
+    const used = new Set();
+    const firstMale = ranked.find(f => f.gender !== 'F');
+    const firstFemale = ranked.find(f => f.gender === 'F');
+    if (firstMale && firstFemale) {
+      chosen.push(firstMale, firstFemale);
+      used.add(firstMale.uid);
+      used.add(firstFemale.uid);
+    }
+    for (const f of ranked) {
+      if (chosen.length >= target) break;
+      if (!used.has(f.uid)) {
+        chosen.push(f);
+        used.add(f.uid);
+      }
+    }
+    return chosen;
+  }
+
+  function calcFlockPricing(selected) {
+    const cleanTotal = selected.reduce((s, f) => s + Math.max(10, FishEconomy.sellPrice(f)), 0);
+    const tankTotal = typeof FishEconomy?.quoteBatch === 'function' ? FishEconomy.quoteBatch(selected) : cleanTotal;
+    const males = selected.filter(f => f.gender !== 'F').length;
+    const females = selected.filter(f => f.gender === 'F').length;
+    const pairs = Math.min(males, females);
+    const packMult = 1.15 + Math.min(0.25, pairs * 0.08 + (selected.length >= 4 ? 0.06 : 0));
+    const suggested = Math.max(40, Math.round((cleanTotal * packMult) / 10) * 10);
+    return { suggested, cleanTotal, tankTotal, males, females, pairs };
+  }
+
   function evaluateFishScore(rec, speciesId, hasCrown) {
-    const sid = Number(speciesId ?? rec?.id);
+    if (isFlockJson(rec)) {
+      const members = unpackFishRecords(rec);
+      const scores = members.map(m => evaluateSingleFishScore(m, m.id ?? speciesId, m.kingCrown));
+      const n = members.length;
+      const avgPower = Math.round(scores.reduce((s, x) => s + x.powerScore, 0) / n);
+      const pairs = Math.min(Number(rec.packMales) || 0, Number(rec.packFemales) || 0);
+      const packSynergy = Math.min(260, (n - 1) * 35 + pairs * 45);
+      const maxLv = Math.max(...scores.map(x => x.lv));
+      const maxGen = Math.max(...scores.map(x => x.gen));
+      const maxAtk = Math.max(...scores.map(x => x.realAtk));
+      const maxHp = Math.max(...scores.map(x => x.realHp));
+      const mutCount = scores.reduce((s, x) => s + x.mutCount, 0);
+      const fairVal = scores.reduce((s, x) => s + x.fairVal, 0);
+      return {
+        powerScore: avgPower + packSynergy,
+        realAtk: maxAtk,
+        realHp: maxHp,
+        mutCount,
+        hasColor: scores.some(x => x.hasColor),
+        crown: !!(hasCrown || scores.some(x => x.crown)),
+        gen: maxGen,
+        lv: maxLv,
+        fairVal,
+        group: scores[0]?.group || '',
+        packCount: n,
+        packMales: Number(rec.packMales) || members.filter(m => m.gender !== 'F').length,
+        packFemales: Number(rec.packFemales) || members.filter(m => m.gender === 'F').length,
+      };
+    }
+    return evaluateSingleFishScore(rec, speciesId, hasCrown);
+  }
+
+  function evaluateSingleFishScore(rec, speciesId, hasCrown) {
+    const sid = Number(speciesId || rec?.id) || 0;
     const sp = getSpecies()[sid];
     const p = sp?.profile || (typeof window !== 'undefined' && window.FISH_BUNDLE?.find?.(e => Number(e.id) === sid)?.profile) || {};
     const g = rec?.genes || {};
@@ -636,16 +749,24 @@
 
   function fishTagsHtml(rec, hasCrown, evalInfo) {
     const tags = [];
+    if (isFlockJson(rec)) {
+      const m = evalInfo?.packMales ?? Number(rec.packMales) ?? 0;
+      const fe = evalInfo?.packFemales ?? Number(rec.packFemales) ?? 0;
+      tags.push(`<span class="online-tag pack">📦 Đàn ×${rec.packFishes.length}${m + fe > 0 ? ` (${m}♂ ${fe}♀)` : ''}</span>`);
+    }
     if (hasCrown || rec?.kingCrown) tags.push('<span class="online-tag crown">👑 Vua Biển</span>');
     if (evalInfo) {
       tags.push(`<span class="online-tag power">⚔️ ${evalInfo.realAtk} · ❤️ ${evalInfo.realHp}</span>`);
     }
-    const muts = rec?.genes?.mutations;
+    const muts = isFlockJson(rec)
+      ? unpackFishRecords(rec).flatMap(r => Array.isArray(r?.genes?.mutations) ? r.genes.mutations : [])
+      : rec?.genes?.mutations;
     if (Array.isArray(muts) && muts.length) {
       tags.push(`<span class="online-tag">🧬 ${muts.length} đột biến</span>`);
     }
-    if (rec?.genes?.colorLabel) {
-      tags.push(`<span class="online-tag">🎨 ${esc(rec.genes.colorLabel)}</span>`);
+    const colorLbl = rec?.genes?.colorLabel || (isFlockJson(rec) && unpackFishRecords(rec).find(r => r?.genes?.colorLabel)?.genes?.colorLabel);
+    if (colorLbl) {
+      tags.push(`<span class="online-tag">🎨 ${esc(colorLbl)}</span>`);
     }
     return tags.join('');
   }
@@ -711,13 +832,15 @@
         ? `<button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.reclaimListing('${item.id}')">↩️ Gỡ chợ</button>`
         : `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" ${!canAfford || rem.expired ? 'disabled' : ''} onclick="HappyOnline.buyListing('${item.id}')">${canAfford ? '🛒 Mua ngay' : 'Thiếu xu'}</button>`;
 
+      const packN = ev.packCount || 1;
+      const unitInfo = packN > 1 ? ` · ~${fmtXu(Math.round(item.price / packN))}/con` : '';
       return `
         <div class="online-card ${isOwn ? 'is-own' : isTopRec ? 'is-featured' : ''}">
           <div class="online-card-top">
             <img class="online-card-ico" src="${esc(icon)}" alt="">
             <div class="online-card-meta">
               <b>${esc(item.fish_name)}</b>
-              <small>${esc(spVi)} · Lv.${item.fish_level} · F${item.fish_gen}</small>
+              <small>${esc(spVi)} · Lv.${item.fish_level} · F${item.fish_gen}${unitInfo}</small>
               <small>👤 ${esc(item.seller_name)}</small>
             </div>
           </div>
@@ -777,6 +900,56 @@
             `;
           }).join('');
 
+    const bySpecies = new Map();
+    for (const row of eligible) {
+      const sid = row.f.id;
+      if (!bySpecies.has(sid)) bySpecies.set(sid, []);
+      bySpecies.get(sid).push(row.f);
+    }
+    const flockGroups = [...bySpecies.entries()]
+      .filter(([, arr]) => arr.length >= 2)
+      .sort((a, b) => b[1].length - a[1].length);
+
+    const flockSection = inRaid || !flockGroups.length
+      ? ''
+      : `
+        <div class="online-section-title">📦 Gom đàn bán theo lô (né dội chợ bể · tự tính giá cặp/đàn)</div>
+        <div class="online-flock-wrap">
+          ${flockGroups.map(([sid, list]) => {
+            const sp = getSpecies()[sid];
+            const spVi = sp?.profile?.vi || ('Loài #' + sid);
+            const maxN = Math.min(10, list.length);
+            const curQty = Math.max(2, Math.min(maxN, Number(flockQtyBySpecies[sid]) || Math.min(4, maxN)));
+            flockQtyBySpecies[sid] = curQty;
+            const picked = pickFlockMembers(list, curQty);
+            const pricing = calcFlockPricing(picked);
+            const opts = [];
+            for (let k = 2; k <= maxN; k++) {
+              opts.push(`<option value="${k}" ${k === curQty ? 'selected' : ''}>${k} con</option>`);
+            }
+            const pairTag = pricing.pairs > 0 ? `${pricing.males}♂ ${pricing.females}♀ (${pricing.pairs} cặp)` : `${pricing.males}♂ ${pricing.females}♀`;
+            const gainPct = pricing.tankTotal > 0 ? Math.max(0, Math.round((pricing.suggested / pricing.tankTotal - 1) * 100)) : 0;
+            return `
+              <div class="online-flock-row">
+                <div class="online-card-top" style="flex:1;min-width:210px">
+                  <img class="online-card-ico" src="${esc(sp?.iconUrl || 'icons/pwa-192.png')}" alt="">
+                  <div class="online-card-meta">
+                    <b>📦 Đàn ${curQty}× ${esc(spVi)} <span class="online-tag pack">${pairTag}</span></b>
+                    <small>Có ${list.length} con dư · Bán bể ~${fmtXu(pricing.tankTotal)} → Chợ Online gợi ý <b>${fmtXu(pricing.suggested)}</b>${gainPct > 0 ? ` (+${gainPct}%)` : ''}</small>
+                  </div>
+                </div>
+                <div class="online-sell-ctrl">
+                  <select class="online-flock-qty" aria-label="Số lượng cá tách đàn" onchange="HappyOnline.setFlockQty(${sid}, this.value)">${opts.join('')}</select>
+                  <input id="flockPrice_${sid}" type="number" min="20" max="10000000" step="10" value="${pricing.suggested}" aria-label="Giá đàn">
+                  <span class="online-xu-unit">xu</span>
+                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.listFlock(${sid})">📦 Treo đàn</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
     const myRows = !cachedMyListings.length
       ? '<div class="online-empty">Bạn chưa treo bán con cá nào trên Chợ Cá Online.</div>'
       : `<div class="online-grid">${cachedMyListings.map(item => {
@@ -808,7 +981,8 @@
 
     return `
       <div class="online-msg" style="margin-bottom:8px">📌 Cá treo lên chợ sẽ tạm rời bể và hiển thị trong <b>3 ngày ngoài đời (72 giờ)</b>. Nếu không ai mua, cá tự động rớt về <b>Hộp Thư</b> để bạn thu hồi nguyên gen &amp; cấp. Phí giao dịch chợ: <b>5%</b> khi bán thành công.</div>
-      <div class="online-section-title">🐟 Chọn cá trong bể để ký gửi lên chợ <span class="online-tag rec" style="margin-left:auto">⭐ Đề xuất cá mạnh ngon lên đầu</span></div>
+      ${flockSection}
+      <div class="online-section-title">🐟 Treo từng cá lẻ trong bể <span class="online-tag rec" style="margin-left:auto">⭐ Đề xuất cá mạnh ngon lên đầu</span></div>
       <div class="online-sell-list">${tankSection}</div>
       <div class="online-section-title">📋 Lịch sử treo bán của tôi (${cachedMyListings.length})</div>
       ${myRows}
@@ -821,10 +995,16 @@
 
     return `<div class="online-inbox-list">${cachedInbox.map(item => {
       const isCoins = item.kind === 'coins';
-      const sp = !isCoins && item.fish_json ? getSpecies()[item.fish_json.id] : null;
+      const recs = !isCoins && item.fish_json ? unpackFishRecords(item.fish_json) : [];
+      const lead = recs[0] || item.fish_json;
+      const sp = !isCoins && lead ? getSpecies()[lead.id] : null;
       const icon = isCoins ? 'ui/hf/coins5.png' : (sp?.iconUrl || 'icons/pwa-192.png');
-      const title = isCoins ? `+${fmtXu(item.amount)}` : esc(item.fish_json?.name || sp?.profile?.vi || 'Cá');
-      const btnText = isCoins ? '💰 Nhận xu' : '🐟 Thả vào bể';
+      const title = isCoins
+        ? `+${fmtXu(item.amount)}`
+        : recs.length > 1
+          ? `📦 Đàn ${recs.length}× ${esc(sp?.profile?.vi || lead?.name || 'Cá')}`
+          : esc(lead?.name || sp?.profile?.vi || 'Cá');
+      const btnText = isCoins ? '💰 Nhận xu' : (recs.length > 1 ? `🐟 Thả cả đàn (${recs.length})` : '🐟 Thả vào bể');
       return `
         <div class="online-list-row">
           <div class="online-card-top" style="flex:1;min-width:200px">
@@ -897,6 +1077,78 @@
     await refreshMarketData();
   }
 
+  async function listFlock(speciesId) {
+    if (!sb || !user) return openAuthGate();
+    const sid = Number(speciesId);
+    const w = getWorld();
+    if (w?.eventState?.active && window.isRaidEvent?.()) {
+      FishEconomy.notice('⚔️ Đang có Raid Boss — không thể ký gửi đàn cá lúc này!');
+      return;
+    }
+    const input = el('flockPrice_' + sid);
+    const price = Math.floor(Number(input?.value) || 0);
+    if (!Number.isFinite(price) || price < 20 || price > 10000000) {
+      FishEconomy.notice('Giá treo đàn phải từ 20 đến 10.000.000 xu');
+      return;
+    }
+    const pool = (w?.fishes || []).filter(f => f.id === sid && !f.isBoss && !f.isKeeper && !f.favorite && f.hp > 0);
+    const wantQty = Math.max(2, Math.min(10, Math.min(pool.length, Number(flockQtyBySpecies[sid]) || 2)));
+    const selected = pickFlockMembers(pool, wantQty);
+    if (selected.length < 2) {
+      FishEconomy.notice('Cần ít nhất 2 cá cùng loài đủ điều kiện để tách bán theo đàn');
+      return;
+    }
+
+    const escrowed = [];
+    for (const f of selected) {
+      const rec = FishEconomy.escrowRemoveFish(f.uid);
+      if (!rec) {
+        for (const back of escrowed) FishEconomy.importFishJson(back);
+        FishEconomy.notice('Không thể tách đủ đàn cá lúc này');
+        return;
+      }
+      escrowed.push(rec);
+    }
+
+    const packMales = escrowed.filter(r => r.gender !== 'F').length;
+    const packFemales = escrowed.filter(r => r.gender === 'F').length;
+    const spVi = getSpecies()[sid]?.profile?.vi || 'Cá';
+    const pairTag = packMales > 0 && packFemales > 0 ? ` (${packMales}♂ ${packFemales}♀)` : '';
+    const fishName = `Đàn ${escrowed.length}× ${spVi}${pairTag}`.slice(0, 80);
+    const lead = escrowed[0];
+    const fishJson = {
+      ...lead,
+      packCount: escrowed.length,
+      packMales,
+      packFemales,
+      packFishes: escrowed,
+    };
+
+    const { error } = await sb.from('market_listings').insert({
+      seller_id: user.id,
+      seller_name: profile?.display_name || user.email?.split('@')[0] || 'Ngư Dân',
+      species_id: sid,
+      fish_name: fishName,
+      fish_level: Math.max(...escrowed.map(r => Math.max(1, Math.floor(Number(r.level) || 1)))),
+      fish_gen: Math.max(...escrowed.map(r => Math.max(1, Math.floor(Number(r.generation) || 1)))),
+      has_crown: escrowed.some(r => !!r.kingCrown),
+      fish_json: fishJson,
+      price,
+      status: 'active',
+    });
+
+    if (error) {
+      for (const back of escrowed) FishEconomy.importFishJson(back);
+      FishEconomy.notice('Lỗi treo đàn cá: ' + error.message);
+      return;
+    }
+
+    window.addLog?.(`📦 Đã treo <b>${esc(fishName)}</b> lên Chợ Cá Online với giá <b>${fmtXu(price)}</b> (hạn 3 ngày).`, 'birth');
+    FishEconomy.notice(`📦 Đã treo ${fishName} · ${fmtXu(price)}`);
+    await syncCloudSave(true);
+    await refreshMarketData();
+  }
+
   async function buyListing(listingId) {
     if (!sb || !user) return openAuthGate();
     const item = cachedListings.find(x => x.id === listingId);
@@ -916,18 +1168,18 @@
       return;
     }
 
-    // Try spawning straight into tank FIRST; only claim inbox row if import succeeded cleanly!
+    // Try spawning straight into tank FIRST; only claim inbox row if ALL fish in single/flock import succeeded!
     let spawnedDirect = false;
-    if (data.inbox_id && FishEconomy.canAdd(item.species_id, item.fish_json?.growth || 1)) {
+    const buyRecords = unpackFishRecords(data.fish_json || item.fish_json);
+    if (data.inbox_id && canImportPack(buyRecords)) {
       try {
-        const imported = FishEconomy.importFishJson(data.fish_json || item.fish_json);
-        if (imported) {
+        const importedList = importPackRecords(buyRecords);
+        if (importedList?.length) {
           const { data: claimed } = await sb.rpc('claim_inbox_item', { p_inbox_id: data.inbox_id });
           if (claimed?.ok) {
             spawnedDirect = true;
           } else {
-            // Rollback duplicate local spawn if server already claimed elsewhere
-            FishEconomy.escrowRemoveFish(imported.uid);
+            for (const f of importedList) FishEconomy.escrowRemoveFish(f.uid);
           }
         }
       } catch (e) {
@@ -967,8 +1219,11 @@
     if (!item) return refreshMarketData();
 
     if (item.kind === 'fish' && item.fish_json) {
-      if (!FishEconomy.canAdd(item.fish_json.id, item.fish_json.growth || 1)) {
-        FishEconomy.notice('⚠️ Bể đang đầy tải sinh học! Bán bớt cá hoặc nâng sức chứa rồi nhận cá.');
+      const recs = unpackFishRecords(item.fish_json);
+      if (!canImportPack(recs)) {
+        FishEconomy.notice(recs.length > 1
+          ? `⚠️ Bể cần đủ chỗ cho cả đàn ${recs.length} con! Hãy bán bớt cá hoặc nâng sức chứa.`
+          : '⚠️ Bể đang đầy tải sinh học! Bán bớt cá hoặc nâng sức chứa rồi nhận cá.');
         return;
       }
     }
@@ -985,10 +1240,14 @@
       window.addLog?.(`💰 Nhận <b>+${fmtXu(data.amount)}</b> từ Chợ Cá Online!`, 'birth');
     } else if (data.kind === 'fish' && data.fish_json) {
       try {
-        const f = FishEconomy.importFishJson(data.fish_json);
-        if (f) {
-          window.addLog?.(`🐟 Đã thả <b>${esc(f.name)}</b> từ Hộp Thư Chợ Cá vào bể!`, 'birth');
-          FishEconomy.notice(`🐟 Đã nhận ${f.name} vào bể!`);
+        const recs = unpackFishRecords(data.fish_json);
+        const importedList = importPackRecords(recs);
+        if (importedList?.length) {
+          const label = importedList.length > 1
+            ? `đàn ${importedList.length}× ${esc(importedList[0].p?.vi || importedList[0].name)}`
+            : `<b>${esc(importedList[0].name)}</b>`;
+          window.addLog?.(`🐟 Đã thả ${label} từ Hộp Thư Chợ Cá vào bể!`, 'birth');
+          FishEconomy.notice(`🐟 Đã nhận ${importedList.length > 1 ? importedList.length + ' cá' : importedList[0].name} vào bể!`);
         } else {
           FishEconomy.notice('⚠️ Không thể thả cá vào bể lúc này!');
         }
@@ -1723,7 +1982,9 @@
     setMarketTab,
     setMarketFilter,
     setMarketSort,
+    setFlockQty,
     listFish,
+    listFlock,
     buyListing,
     reclaimListing,
     claimInbox,

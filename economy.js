@@ -77,6 +77,14 @@
   }
   function capacity(){return 48+(window.LivingWorld?.map().capacity??0)+(world.biofilter||0)*.18+((window.Aeration?.running()??world.bubbler)?8:0)+(window.Reef?.totals().capacity??Math.min(12,world.kelps.filter(k=>k.hp>25).length*1.5));}
   function canAdd(id,growth=1){return !active()||restoring||((world.fishes.length+world.eggs.length<HARD_CAP)&&load()+weight(id,Math.max(1,growth))<=capacity()+.00001);}
+  function canAddBatch(records){
+    if(!active()||restoring)return true;
+    const arr=Array.isArray(records)?records.filter(Boolean):[];
+    if(!arr.length)return false;
+    if(world.fishes.length+world.eggs.length+arr.length>HARD_CAP)return false;
+    const addLoad=arr.reduce((s,r)=>s+weight(r.id,r.growth||1),0);
+    return load()+addLoad<=capacity()+.00001;
+  }
   function notice(s){const now=performance.now(),n=el('ecoNotice');if(n){n.textContent=s;noticeUntil=now+5000;}statusUntil=Math.max(statusUntil,now+5000);el('ecoStatus')?.classList.remove('eco-idle-hide');}
   function reject(s){notice(s);addPopup(world.cam.x,WATER_TOP+48,s,'#fbbf24');return false;}
   function spend(n,what){if(!active()||restoring)return true;if(!ready)return false;if(account.cash<n)return reject('Thiếu '+fmt(n)+' · '+what);account.cash-=n;account.spent+=n;notice('−'+fmt(n)+' · '+what);refresh();return true;}
@@ -892,5 +900,5 @@
   }
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>12000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-  window.FishEconomy={tradeBatch,quoteBatch:list=>simulateBatchSell(list).realTotal,active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,setKeepPairs,setSellSpecies,setSellBatch,updateSliderReadout,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot,serializeFish,escrowRemoveFish,importFishJson,loadCloudSnapshot};
+  window.FishEconomy={tradeBatch,quoteBatch:list=>simulateBatchSell(list).realTotal,active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,canAddBatch,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,setKeepPairs,setSellSpecies,setSellBatch,updateSliderReadout,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot,serializeFish,escrowRemoveFish,importFishJson,loadCloudSnapshot};
 })();

@@ -80,7 +80,11 @@
 .eco-upg-row small{font-size:11px;line-height:1.35;color:#356078}
 .hf-cast-dialog{width:min(580px,94vw)}
 .cast-stage{display:grid;gap:9px}
-#castCanvas{width:100%;height:auto;border-radius:12px;border:2px solid #59a6c4;background:#092436;touch-action:none;cursor:crosshair;box-shadow:inset 0 0 24px rgba(0,0,0,.4)}
+#castCanvas{width:100%;height:auto;border-radius:12px;border:2px solid #59a6c4;background:#092436;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;cursor:crosshair;box-shadow:inset 0 0 24px rgba(0,0,0,.4)}
+#castMobilePad{display:none;justify-content:space-between;align-items:center;gap:12px;width:100%;margin:4px 0;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#castDpadGrid{display:grid;grid-template-columns:repeat(3,48px);gap:5px;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;padding:4px;border-radius:14px;background:rgba(14,116,144,.12);border:1.5px solid rgba(56,189,248,.35)}
+#castDpadGrid .cast-dpad-btn{min-height:42px;padding:0!important;font-size:15px!important;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#castDpadGrid .cast-dpad-btn.is-held{filter:brightness(1.22);transform:scale(0.95);box-shadow:0 0 0 2px #fde047!important}
 .cast-status{margin:0!important;font-weight:700;color:#0e3d59!important;text-align:center}
 .cast-actions{display:flex;justify-content:center}
 .cast-actions .hf-btn{min-width:250px}

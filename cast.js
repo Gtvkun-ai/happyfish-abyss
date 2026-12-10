@@ -62,7 +62,23 @@
   let st = null;
   let selectedBait = 'basic';
   let lastBaitKey = '';
+  let lastUiState = { status: null, pad: null, sonarShow: null, sonarDis: null, sonarTxt: null, btnDis: null, btnTxt: null };
+  let canvasPtrId = null, dpadPtrId = null;
   const keys = { up: false, down: false, left: false, right: false };
+  const clearAllInput = () => {
+    keys.up = keys.down = keys.left = keys.right = false;
+    canvasPtrId = null; dpadPtrId = null;
+    if (st) st.ptrActive = false;
+    syncDpadVisuals();
+  };
+  const syncDpadVisuals = () => {
+    const grid = el('castDpadGrid');
+    if (!grid) return;
+    grid.querySelectorAll('.cast-dpad-btn[data-dir]').forEach(b => {
+      const d = b.dataset.dir;
+      b.classList.toggle('is-held', !!(d && d in keys && keys[d]));
+    });
+  };
 
   const el = id => document.getElementById(id);
   const active = () => !!window.FishEconomy?.active();
@@ -236,7 +252,10 @@
   }
 
   function setDir(dir, on) {
-    if (dir in keys) keys[dir] = !!on;
+    if (dir in keys) {
+      keys[dir] = !!on;
+      syncDpadVisuals();
+    }
   }
 
   function setBait(id) {
@@ -380,29 +399,42 @@
       }
     }
 
-    if (stEl) stEl.textContent = st.status;
-    if (padEl) padEl.style.display = st.phase === 'dive' ? 'flex' : 'none';
+    if (stEl && lastUiState.status !== st.status) {
+      lastUiState.status = st.status;
+      stEl.textContent = st.status;
+    }
+    const padDisp = st.phase === 'dive' ? 'flex' : 'none';
+    if (padEl && lastUiState.pad !== padDisp) {
+      lastUiState.pad = padDisp;
+      padEl.style.display = padDisp;
+    }
     if (sonarBtn) {
-      sonarBtn.style.display = st.phase === 'dive' ? '' : 'none';
-      sonarBtn.disabled = st.sonarCd > 0;
-      sonarBtn.textContent = st.sonarCd > 0 ? `📡 Sonar (${Math.ceil(st.sonarCd)}s)` : '📡 Quét Sonar (Space)';
+      const sShow = st.phase === 'dive' ? '' : 'none';
+      const sDis = st.sonarCd > 0;
+      const sTxt = st.sonarCd > 0 ? `📡 Sonar (${Math.ceil(st.sonarCd)}s)` : '📡 Quét Sonar (Space)';
+      if (lastUiState.sonarShow !== sShow) { lastUiState.sonarShow = sShow; sonarBtn.style.display = sShow; }
+      if (lastUiState.sonarDis !== sDis) { lastUiState.sonarDis = sDis; sonarBtn.disabled = sDis; }
+      if (lastUiState.sonarTxt !== sTxt) { lastUiState.sonarTxt = sTxt; sonarBtn.textContent = sTxt; }
     }
     if (!btn) return;
+    let bDis = false, bTxt = '';
     if (st.phase === 'dive') {
-      btn.disabled = st.cargo.length === 0;
-      btn.textContent = st.cargo.length > 0
+      bDis = st.cargo.length === 0;
+      bTxt = st.cargo.length > 0
         ? `⚓ Trồi lên chốt lời! (${st.cargo.length}/${st.maxCargo})`
         : `🚢 Đang thám hiểm (O₂ ${Math.ceil(st.o2)}s)`;
     } else {
       const noCash = !canAfford();
-      btn.disabled = (!free && left <= 0) || cd > 0 || noCash;
-      btn.textContent = free
+      bDis = (!free && left <= 0) || cd > 0 || noCash;
+      bTxt = free
         ? '🚢 Lặn cứu trợ miễn phí (Bể = 0)'
         : noCash ? `Không đủ ${cost} xu`
         : left <= 0 ? `Hết chuyến hôm nay (0/${maxD})`
         : cd > 0 ? `Nạp O₂ tàu · ${cd}s (${left}/${maxD})`
         : `🚢 Ra khơi thám hiểm · ${cost} xu (${left}/${maxD})`;
     }
+    if (lastUiState.btnDis !== bDis) { lastUiState.btnDis = bDis; btn.disabled = bDis; }
+    if (lastUiState.btnTxt !== bTxt) { lastUiState.btnTxt = bTxt; btn.textContent = bTxt; }
   }
 
   function step(dt) {
@@ -667,7 +699,7 @@
       ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(n.x + n.dir * 28, n.y, 110, 0, Math.PI * 2); ctx.fill();
 
       ctx.translate(n.x, n.y); ctx.scale(n.dir, 1);
-      if (subImgs.hull?.complete) ctx.drawImage(subImgs.hull, -26, -22, 52, 44);
+      if (subImgs.hull?.complete && subImgs.hull.naturalWidth > 0) ctx.drawImage(subImgs.hull, -26, -22, 52, 44);
       ctx.restore();
       ctx.fillStyle = n.helped ? '#94a3b8' : '#fde047';
       ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'center';
@@ -693,9 +725,24 @@
       ctx.save();
       ctx.translate(sub.x, sub.y); ctx.scale(sub.dir, 1);
       const prop = subImgs.props[Math.floor(sub.propT) % 4];
-      if (prop?.complete) ctx.drawImage(prop, -42, -7, 18, 18);
-      if (subImgs.hull?.complete) ctx.drawImage(subImgs.hull, -30, -25, 60, 50);
+      if (prop?.complete && prop.naturalWidth > 0) ctx.drawImage(prop, -42, -7, 18, 18);
+      if (subImgs.hull?.complete && subImgs.hull.naturalWidth > 0) ctx.drawImage(subImgs.hull, -30, -25, 60, 50);
       else { ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(0, 0, 24, 14, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+
+    // Touch / Mouse steering indicator so mobile drivers always see aim target cleanly
+    if (st.phase === 'dive' && st.ptrActive) {
+      const wx = st.camX + st.ptrScreenX, wy = st.camY + st.ptrScreenY;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(sub.x, sub.y); ctx.lineTo(wx, wy); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(wx, wy, 14, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
 
@@ -764,34 +811,101 @@
 
   function loop(ts) {
     const dlg = el('ecoCastModal');
-    if (!dlg?.open) { raf = 0; return; }
+    if (!dlg?.open) { raf = 0; clearAllInput(); return; }
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
-    step(dt);
-    render();
-    raf = requestAnimationFrame(loop);
+    try {
+      step(dt);
+      render();
+    } catch (err) {
+      console.warn('FishCast frame error:', err);
+    }
+    if (dlg.open) raf = requestAnimationFrame(loop);
+    else { raf = 0; clearAllInput(); }
   }
 
   function bindInputs() {
     if (bound) return;
     const cv = el('castCanvas');
     const btn = el('castActionBtn');
+    const dpad = el('castDpadGrid');
     if (!cv || !btn) return;
     bound = true;
     const toLocal = (e) => {
       const r = cv.getBoundingClientRect();
-      return { x: ((e.clientX - r.left) / Math.max(1, r.width)) * VW, y: ((e.clientY - r.top) / Math.max(1, r.height)) * VH };
+      return { x: clamp(((e.clientX - r.left) / Math.max(1, r.width)) * VW, 0, VW), y: clamp(((e.clientY - r.top) / Math.max(1, r.height)) * VH, 0, VH) };
     };
+    cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('pointerdown', (e) => {
       if (!st) return;
+      if (e.cancelable) e.preventDefault();
+      canvasPtrId = e.pointerId;
+      try { cv.setPointerCapture?.(e.pointerId); } catch {}
       const p = toLocal(e); st.ptrScreenX = p.x; st.ptrScreenY = p.y; st.ptrActive = true;
       if (st.phase !== 'dive') startDive();
     });
     cv.addEventListener('pointermove', (e) => {
-      if (!st || !st.ptrActive) return;
+      if (!st || !st.ptrActive || (canvasPtrId != null && e.pointerId !== canvasPtrId)) return;
+      if (e.cancelable) e.preventDefault();
       const p = toLocal(e); st.ptrScreenX = p.x; st.ptrScreenY = p.y;
     });
-    window.addEventListener('pointerup', () => { if (st) st.ptrActive = false; });
+    const endCanvasPtr = (e) => {
+      if (canvasPtrId != null && e?.pointerId != null && e.pointerId !== canvasPtrId) return;
+      canvasPtrId = null;
+      if (st) st.ptrActive = false;
+    };
+    cv.addEventListener('pointerup', endCanvasPtr);
+    cv.addEventListener('pointercancel', endCanvasPtr);
+    cv.addEventListener('lostpointercapture', () => endCanvasPtr(null));
+
+    if (dpad) {
+      const applyDpadPoint = (e) => {
+        const r = dpad.getBoundingClientRect();
+        const cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5;
+        const dx = e.clientX - cx, dy = e.clientY - cy;
+        const dead = Math.min(r.width, r.height) * 0.14;
+        keys.left = dx < -dead;
+        keys.right = dx > dead;
+        keys.up = dy < -dead;
+        keys.down = dy > dead;
+        syncDpadVisuals();
+      };
+      const endDpadPtr = (e) => {
+        if (dpadPtrId != null && e?.pointerId != null && e.pointerId !== dpadPtrId) return;
+        dpadPtrId = null;
+        keys.up = keys.down = keys.left = keys.right = false;
+        syncDpadVisuals();
+      };
+      dpad.addEventListener('contextmenu', e => e.preventDefault());
+      dpad.addEventListener('pointerdown', (e) => {
+        if (e.cancelable) e.preventDefault();
+        dpadPtrId = e.pointerId;
+        try { dpad.setPointerCapture?.(e.pointerId); } catch {}
+        applyDpadPoint(e);
+      });
+      dpad.addEventListener('pointermove', (e) => {
+        if (dpadPtrId == null || e.pointerId !== dpadPtrId) return;
+        if (e.cancelable) e.preventDefault();
+        applyDpadPoint(e);
+      });
+      dpad.addEventListener('pointerup', endDpadPtr);
+      dpad.addEventListener('pointercancel', endDpadPtr);
+      dpad.addEventListener('lostpointercapture', () => endDpadPtr(null));
+    }
+
+    window.addEventListener('pointerup', (e) => {
+      if (canvasPtrId == null || e.pointerId === canvasPtrId) { canvasPtrId = null; if (st) st.ptrActive = false; }
+      if (dpadPtrId == null || e.pointerId === dpadPtrId) { dpadPtrId = null; keys.up = keys.down = keys.left = keys.right = false; syncDpadVisuals(); }
+    });
+    window.addEventListener('pointercancel', clearAllInput);
+    window.addEventListener('blur', clearAllInput);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearAllInput();
+      else if (el('ecoCastModal')?.open) {
+        lastTs = performance.now();
+        if (!raf) raf = requestAnimationFrame(loop);
+      }
+    });
     btn.addEventListener('click', () => startDive());
 
     window.addEventListener('keydown', (e) => {
@@ -816,15 +930,18 @@
     bindInputs();
     ensureSubImgs();
     lastBaitKey = '';
+    lastUiState = { status: null, pad: null, sonarShow: null, sonarDis: null, sonarTxt: null, btnDis: null, btnTxt: null };
+    clearAllInput();
     resetState();
     if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal();
     updateUI();
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
     lastTs = performance.now();
-    if (!raf) raf = requestAnimationFrame(loop);
+    raf = requestAnimationFrame(loop);
   }
 
   function close() {
-    keys.up = keys.down = keys.left = keys.right = false;
+    clearAllInput();
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     const dlg = el('ecoCastModal');
     if (dlg?.open) dlg.close();

@@ -15,7 +15,7 @@ const WORLD_EVENT_DEFS = {
     kind: 'boss',
     dur: 46,
     accent: '#f43f5e',
-    msg: 'Kraken Vực Sâu trỗi dậy! Giết trong 46s — không hạ kịp nó sẽ nuốt cá và nhuộm độc NH₃ toàn bể!'
+    msg: 'Kraken Vực Sâu trỗi dậy! Nó phóng Xúc Tu Trói Bắt siết cá (dồn sát thương hoặc trốn hang để cắt đứt!) và phun Sóng Mực Độc giảm O₂!'
   },
   boss_angler: {
     title: '🏮 BOSS RAID: ĐÈN LỒNG BÓNG ĐÊM',
@@ -1152,6 +1152,19 @@ function applyRaidHitToActor(a, dmg, credit, attackerFish = null, isReflect = fa
     }
   }
 
+  // Kraken Vực Sâu: dealing 48 active damage snaps its constricting tentacles free!
+  if (!isReflect && a.kind === 'boss' && a.subKind === 'kraken' && Array.isArray(a.grabTargetUids) && a.grabTargetUids.length) {
+    a.grabDmgTaken = (a.grabDmgTaken || 0) + dmg;
+    if (a.grabDmgTaken >= 48) {
+      a.grabTargetUids = [];
+      a.grabTimer = 0;
+      a.grabDmgTaken = 0;
+      a.skillCd = Math.max(a.skillCd || 0, 2.2);
+      addPopup(a.x, a.y - 88, '💥 CẮT ĐỨT XÚC TU GIẢI CỨU!', '#6ee7b7');
+      world.shockwaves.push({ x: a.x, y: a.y, r: 16, maxR: 220, life: 0.5, maxLife: 0.5, color: '#6ee7b7' });
+    }
+  }
+
   // Enrage Boss / Awakened Mimic below 45% HP!
   if ((a.kind === 'boss' || a.chestPhase === 'mimic') && !a.enraged && a.hp > 0 && a.hp <= a.maxHp * 0.45) {
     a.enraged = true;
@@ -1804,6 +1817,54 @@ function updateEvents(dt) {
           }
         }
 
+        // Kraken Tentacle Grab & Constriction resolution!
+        if (a.subKind === 'kraken' && Array.isArray(a.grabTargetUids) && a.grabTargetUids.length) {
+          const stillHeld = [];
+          for (let gi = 0; gi < a.grabTargetUids.length; gi++) {
+            const gf = world.fishes.find(f => f.uid === a.grabTargetUids[gi]);
+            if (!gf || gf.onDryRock || gf.hiddenInCave || gf.intent === 'shell' || (gf.dazzleTimer || 0) > 0) continue;
+            stillHeld.push(gf);
+          }
+          a.grabTargetUids = stillHeld.map(f => f.uid);
+          if (stillHeld.length) {
+            for (let gi = 0; gi < stillHeld.length; gi++) {
+              const gf = stillHeld[gi];
+              const holdX = a.x + (gi === 0 ? -62 : 62), holdY = a.y + 34;
+              gf.vx += (holdX - gf.x) * 2.4 * dt;
+              gf.vy += (holdY - gf.y) * 2.4 * dt;
+              gf.stamina = Math.max(0, (gf.stamina ?? 100) - 18 * dt);
+              damageFishFromEvent(gf, Math.max(2, gf.maxHp * 0.04) * dt, {
+                caveMult: 0.2,
+                silentFlash: true,
+                cause: 'Bị xúc tu Kraken siết chặt',
+              });
+            }
+            a.grabTimer -= dt;
+            if (a.grabTimer <= 0) {
+              playActorAnim(a, 'eat', false);
+              world.shake = Math.max(world.shake, 11);
+              soundEffect('bite', a.x, a.y);
+              for (const gf of stillHeld) {
+                if (!world.fishes.includes(gf)) continue;
+                world.shockwaves.push({ x: gf.x, y: gf.y, r: 12, maxR: 150, life: 0.45, maxLife: 0.45, color: '#f43f5e' });
+                damageFishFromEvent(gf, Math.max(18, gf.maxHp * 0.34) * enrageMul, {
+                  caveMult: 0.2,
+                  blind: 4.0,
+                  flash: 0.5,
+                  cause: 'Bị xúc tu Kraken siết nát',
+                  killPopup: '🐙 XÚC TU SIẾT NÁT!',
+                });
+              }
+              a.grabTargetUids = [];
+              a.grabTimer = 0;
+              a.grabDmgTaken = 0;
+            }
+          } else {
+            a.grabTimer = 0;
+            a.grabDmgTaken = 0;
+          }
+        }
+
         // Subtle passive hypnotic pull for Angler even between bursts
         if (a.subKind === 'angler') {
           const lx = a.x + a.facing * 75, ly = a.y - 28;
@@ -1961,27 +2022,46 @@ function updateEvents(dt) {
               }
             }
           } else {
-            // Kraken Tentacle Slam + Ink Blindness + Tank Pollution!
-            world.shockwaves.push({ x: a.x, y: a.y, r: 28, maxR: 350, life: 0.75, maxLife: 0.75, color: '#f43f5e' });
-            world.nh3 = Math.min(100, world.nh3 + 3.5);
-            world.o2 = Math.max(8, world.o2 - 7);
-            addPopup(a.x, a.y - 95, '🐙 XÚC TU NGHIỀN & MỰC ĐỘC!', '#fb7185');
-            soundEffect('alert');
-            for (const f of [...world.fishes]) {
-              if (!world.fishes.includes(f) || f.onDryRock) continue;
-              const d = Math.hypot(f.x - a.x, f.y - a.y);
-              if (d < 340) {
-                const k = 0.45 + 0.55 * (1 - d / 340);
-                f.vx += ((f.x - a.x) / (d || 1)) * 260 * k;
-                f.vy += ((f.y - a.y) / (d || 1)) * 200 * k;
-                const dmg = Math.max(12, f.maxHp * 0.17) * k * enrageMul;
-                damageFishFromEvent(f, dmg, {
-                  caveMult: 0.22,
-                  blind: 3.5,
-                  flash: 0.45,
-                  cause: 'Bị xúc tu Kraken nghiền nát',
-                  killPopup: '🐙 XÚC TU NGHIỀN!',
-                });
+            // Kraken alternates: (1) Tentacle Grab & Constriction vs (2) Abyssal Ink Wave + Slam!
+            a.skillPhase = ((a.skillPhase || 0) + 1) % 2;
+            const exposed = world.fishes.filter(f => !f.hiddenInCave && !f.onDryRock && !f.isBoss && f.intent !== 'shell' && Math.hypot(f.x - a.x, f.y - a.y) < 480);
+            if (a.skillPhase === 1 && exposed.length && !(a.grabTargetUids && a.grabTargetUids.length)) {
+              const taunters = exposed.filter(f => hasTrait(f, 'bossTaunt'));
+              const pool = [...taunters, ...exposed.filter(f => !taunters.includes(f))];
+              const picked = pool.slice(0, Math.min(2, pool.length));
+              a.grabTargetUids = picked.map(f => f.uid);
+              a.grabTimer = a.enraged ? 3.2 : 4.0;
+              a.grabDmgTaken = 0;
+              world.shockwaves.push({ x: a.x, y: a.y, r: 20, maxR: 280, life: 0.55, maxLife: 0.55, color: '#a855f7' });
+              addPopup(a.x, a.y - 95, '🐙 XÚC TU TRÓI BẮT! DỒN SÁT THƯƠNG CẮT ĐỨT!', '#e879f9');
+              for (const gf of picked) addPopup(gf.x, gf.y - 28, '🐙 BỊ TRÓI!', '#fb7185');
+              soundEffect('alert');
+            } else {
+              world.shockwaves.push({ x: a.x, y: a.y, r: 28, maxR: 365, life: 0.75, maxLife: 0.75, color: '#f43f5e' });
+              world.nh3 = Math.min(100, world.nh3 + 4.5);
+              world.o2 = Math.max(8, world.o2 - 9);
+              addPopup(a.x, a.y - 95, '🖤 SÓNG MỰC VỰC THẲM & XÚC TU NGHIỀN!', '#fb7185');
+              soundEffect('alert');
+              for (let p = 0; p < 14; p++) {
+                const ang = Math.random() * Math.PI * 2, spd = 65 + Math.random() * 140;
+                world.particles.push({ x: a.x, y: a.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 4 + Math.random() * 4, kind: 'spore', life: 0.65 });
+              }
+              for (const f of [...world.fishes]) {
+                if (!world.fishes.includes(f) || f.onDryRock) continue;
+                const d = Math.hypot(f.x - a.x, f.y - a.y);
+                if (d < 360) {
+                  const k = 0.45 + 0.55 * (1 - d / 360);
+                  f.vx += ((f.x - a.x) / (d || 1)) * 270 * k;
+                  f.vy += ((f.y - a.y) / (d || 1)) * 210 * k;
+                  const dmg = Math.max(13, f.maxHp * 0.19) * k * enrageMul;
+                  damageFishFromEvent(f, dmg, {
+                    caveMult: 0.22,
+                    blind: 4.0,
+                    flash: 0.45,
+                    cause: 'Bị sóng mực & xúc tu Kraken nghiền nát',
+                    killPopup: '🐙 XÚC TU NGHIỀN!',
+                  });
+                }
               }
             }
           }
@@ -2270,6 +2350,10 @@ function updateEvents(dt) {
   }
 
   if (eventState.timer <= 0) {
+    if (window.FunEvents?.onExpire?.(key)) {
+      stopActiveEvent(true);
+      return;
+    }
     if (key === 'rescue_drifter' && !eventState.rescueSaved) {
       const rf = world.fishes.find(f => f.uid === eventState.rescueUid);
       if (rf) {
@@ -2733,6 +2817,26 @@ function renderEventsFront(ctx) {
           ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(target.x, target.y); ctx.stroke();
           ctx.setLineDash([]);
           ctx.beginPath(); ctx.arc(target.x, target.y, 28, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+      }
+      if (b.subKind === 'kraken' && Array.isArray(b.grabTargetUids) && b.grabTargetUids.length) {
+        for (const gid of b.grabTargetUids) {
+          const target = world.fishes.find(f => f.uid === gid) || null;
+          if (!target) continue;
+          const mx = (b.x + target.x) * 0.5 + Math.sin(eventState.elapsed * 9 + gid) * 24;
+          const my = (b.y + target.y) * 0.5 + Math.cos(eventState.elapsed * 8 + gid) * 20;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(217, 70, 239, 0.85)';
+          ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(mx, my, target.x, target.y); ctx.stroke();
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath(); ctx.arc(target.x, target.y, 26 + Math.sin(eventState.elapsed * 12) * 3, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#fbcfe8';
+          ctx.font = 'bold 12px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`🐙 SIẾT ${Math.max(0, b.grabTimer).toFixed(1)}s`, target.x, target.y - 34);
           ctx.restore();
         }
       }

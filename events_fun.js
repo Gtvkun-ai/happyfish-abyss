@@ -8,20 +8,20 @@
 (() => {
   const FUN_DEFS = {
     diver_thief: {
-      title: '🤿 HẢI CẨU THỢ LẶN TRỘM ĐỒ',
+      title: '🤿 HẢI CẨU THỢ LẶN ĐẠO CHÍCH',
       short: 'Hải Cẩu Trộm Đồ',
       kind: 'disaster',
-      dur: 26,
+      dur: 30,
       accent: '#f59e0b',
-      msg: 'Hải Cẩu siêu tốc lẻn vào bể rình cướp ngọc! Không thể đập chết nó — hãy canh me nhanh tay nhặt đồ trước khi nó vọt tới chôm mất!'
+      msg: 'Hải Cẩu siêu đạo chích lẻn vào bể rình chôm Ngọc, Trứng cá, Cá con & cả Xu! Nhanh tay nhặt đồ và CHẠM LIÊN TỤC vào Hải Cẩu để đập choáng, cướp lại cả bao kho báu!'
     },
     ink_octopus: {
       title: '🐙 BẠCH TUỘC PHUN MỰC ĐEN',
       short: 'Bạch Tuộc Phun Mực',
       kind: 'disaster',
-      dur: 30,
+      dur: 32,
       accent: '#a855f7',
-      msg: 'Bạch Tuộc Phù Thủy đang bơi khắp bể phun từng đám mực đen kịt ngay chỗ nó đứng! Hãy vuốt/quẹt qua đám mực để lau sạch trước khi nước bị ô nhiễm!'
+      msg: 'Bạch Tuộc Phù Thủy phun mây mực độc làm mù cá, tụt O₂ & tăng NH₃! Hãy vuốt lau sạch đám mực để phá giáp rồi chạm đánh đuổi Bạch Tuộc nhận thưởng lớn!'
     },
     reef_crab: {
       title: '🦀 QUÁI ĐỎ PHÁ SAN HÔ',
@@ -114,7 +114,16 @@
     bottles: null,
   };
 
-  function clearState() {
+  function clearState(reason = 'stop') {
+    if (st.diver && !st.diver.escaped && !st.diver.defeated && st.diver.stolenPacks?.length) {
+      // Interrupted mid-event (reset / override): safely restore live fish & eggs so nothing vanishes silently.
+      if (reason === 'expire') {
+        for (const item of st.diver.stolenPacks) finalizeStolenLoss(item);
+      } else {
+        for (const item of st.diver.stolenPacks) releaseDiverLoot(item, st.diver.x, st.diver.y, false);
+      }
+      st.diver.stolenPacks = [];
+    }
     st.diver = null;
     st.octo = null;
     st.crab = null;
@@ -123,14 +132,66 @@
     stopBandMusic();
   }
 
+  function releaseDiverLoot(item, x, y, showPopup = true) {
+    if (!item) return;
+    const floorY = world.h - SAND_H - 22;
+    const dx = clamp(x + (Math.random() - 0.5) * 48, 60, world.w - 60);
+    const dy = clamp(y + (Math.random() - 0.5) * 28, WATER_TOP + 45, floorY - 18);
+    if (item.kind === 'treasure') {
+      window.spawnTreasureDrop?.(dx, dy, item.id, 'Rớt từ Hải Cẩu');
+      if (showPopup) addPopup(dx, dy - 22, `💎 Rớt ${item.name || 'Ngọc'}!`, '#fde047');
+    } else if (item.kind === 'egg' && item.egg) {
+      if (!Array.isArray(world.eggs)) world.eggs = [];
+      const egg = { ...item.egg, x: dx, y: Math.min(floorY - 10, Math.max(WATER_TOP + 80, dy)) };
+      world.eggs.push(egg);
+      if (showPopup) addPopup(dx, dy - 22, `🥚 Cứu lại ${item.label || 'Trứng'}!`, '#6ee7b7');
+    } else if (item.kind === 'fish' && item.fishRef) {
+      const f = item.fishRef;
+      if (!world.fishes.includes(f)) {
+        f.x = dx;
+        f.y = clamp(dy, WATER_TOP + 55, floorY - 28);
+        f.tx = dx;
+        f.ty = f.y;
+        f.vx = (Math.random() < 0.5 ? -1 : 1) * 95;
+        f.vy = -42;
+        f.hiddenInCave = false;
+        f.homeCaveIdx = -1;
+        f.panicTimer = 1.6;
+        world.fishes.push(f);
+      }
+      if (showPopup) addPopup(dx, dy - 24, `🐟 Cứu lại ${item.label || f.p?.vi || 'cá con'}!`, '#6ee7b7');
+    } else if (item.kind === 'coins' && item.amount > 0) {
+      if (window.FishEconomy?.active?.()) FishEconomy.credit(item.amount, 'Đòi lại xu từ Hải Cẩu');
+      if (showPopup) addPopup(dx, dy - 22, `💰 +${item.amount} xu!`, '#fde047');
+    }
+  }
+
+  function finalizeStolenLoss(item) {
+    if (!item) return;
+    if (item.kind === 'egg' && item.egg?.parent?.lineage) {
+      const lin = item.egg.parent.lineage;
+      if (!world.fishes.some(a => a.lineage === lin) && !world.eggs.some(e => e.parent.lineage === lin)) {
+        const line = world.lineages.get(lin);
+        if (line && line.ended == null) line.ended = world.timeSec;
+      }
+    } else if (item.kind === 'fish' && item.fishRef) {
+      const f = item.fishRef;
+      window.Ecosystem?.lost?.(f, null, 'bị Hải Cẩu Thợ Lặn bắt mất');
+      if (!world.fishes.some(a => a.lineage === f.lineage) && !world.eggs.some(e => e.parent.lineage === f.lineage)) {
+        const line = world.lineages.get(f.lineage);
+        if (line && line.ended == null) line.ended = world.timeSec;
+      }
+    }
+  }
+
   function makeWorldInkCloud(wx, wy) {
     const blobs = [];
     for (let b = 0; b < 9; b++) {
       const ang = (b / 9) * Math.PI * 2 + Math.random() * 0.45;
-      const dist = b === 0 ? 0 : (36 + Math.random() * 68);
-      blobs.push({ ox: Math.cos(ang) * dist, oy: Math.sin(ang) * dist, r: b === 0 ? 84 : (34 + Math.random() * 38) });
+      const dist = b === 0 ? 0 : (40 + Math.random() * 72);
+      blobs.push({ ox: Math.cos(ang) * dist, oy: Math.sin(ang) * dist, r: b === 0 ? 92 : (38 + Math.random() * 40) });
     }
-    return { x: wx, y: wy, r: 148, dirty: 1.0, blobs, age: 0 };
+    return { x: wx, y: wy, r: 160, dirty: 1.0, blobs, age: 0 };
   }
 
   function pickOctoTarget(camX, floorY, prevX) {
@@ -151,8 +212,9 @@
       st.diver = {
         x: dir > 0 ? 110 : world.w - 110,
         y: clamp(WATER_TOP + 220 + Math.random() * 200, WATER_TOP + 120, floorY - 120),
-        dir, speed: 235, dashT: 0, dodgeCd: 0, frameT: 0,
-        stolen: [], shakeCd: 1.8, fishHitCd: 0, fleeing: false, taunts: 0
+        dir, speed: 255, dashT: 0, staggerT: 0, hitFlash: 0, hp: 6, maxHp: 6, bagCap: 5,
+        frameT: 0, stolenPacks: [], shakeCd: 1.8, pickpocketCd: 4.0, coinSteals: 0,
+        fishHitCd: 0, fleeing: false, taunts: 0, hitCount: 0, escaped: false, defeated: false
       };
       // Spawn 2 tempting starter gems right away so the race starts immediately!
       const sf = world.fishes.find(f => !f.isBoss);
@@ -169,8 +231,9 @@
       const tgt = pickOctoTarget(camX, floorY, startX);
       st.octo = {
         x: startX, y: startY, tx: tgt.tx, ty: tgt.ty, dir: tgt.tx >= startX ? 1 : -1,
-        mode: 'swim', sprayT: 0, spraySpawned: false, sprayedCount: 0, maxSprays: 3,
-        frameT: 0, splats: [], soap: [], waitCd: 0.4
+        mode: 'swim', sprayT: 0, spraySpawned: false, sprayedCount: 0, maxSprays: 4,
+        hp: 4, maxHp: 4, hitFlash: 0, staggerT: 0,
+        frameT: 0, splats: [], soap: [], waitCd: 0.4, defeated: false
       };
       soundEffect('splash');
       return true;
@@ -219,35 +282,63 @@
     return false;
   }
 
-  function dodgeDiver(fromX, fromY) {
+  function defeatDiver() {
     const d = st.diver;
-    if (!d) return false;
-    // Player CANNOT kill the thief — tapping only makes it cheekily juke & speed-burst away!
-    if (d.dodgeCd > 0) return true;
-    d.dodgeCd = 0.75;
-    d.dashT = 1.1;
+    if (!d || d.defeated) return;
+    d.defeated = true;
+    const totalReleased = d.stolenPacks.length;
+    while (d.stolenPacks.length) {
+      releaseDiverLoot(d.stolenPacks.pop(), d.x, d.y, false);
+    }
+    const bonusXu = Math.min(200, 140 + totalReleased * 15);
+    if (window.FishEconomy?.active?.()) FishEconomy.credit(bonusXu, 'Đập gục Hải Cẩu Đạo Chích');
+    const sf = world.fishes.find(f => !f.isBoss);
+    window.spawnTreasureDrop?.(clamp(d.x - 36, 60, world.w - 60), d.y, 'pearl', 'Bao Hải Cẩu');
+    window.spawnTreasureDrop?.(clamp(d.x + 36, 60, world.w - 60), d.y, window.pickFishTreasure?.(sf) || 'chest', 'Bao Hải Cẩu');
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2, s = 70 + Math.random() * 170;
+      world.particles.push({ x: d.x, y: d.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.65, r: 3.2, kind: 'spark' });
+    }
+    if (typeof addShockwave === 'function') addShockwave(d.x, d.y, '#fbbf24', 150);
+    soundEffect('victory', d.x, d.y);
+    addPopup(d.x, d.y - 56, `💥 ĐẬP GỤC HẢI CẨU! Rớt ${totalReleased} đồ & +${bonusXu} xu!`, '#6ee7b7');
+    addLog(`🤿 <b>Đã đập gục Hải Cẩu Thợ Lặn!</b> Rớt toàn bộ bao đồ trộm, thưởng nóng <b>+${bonusXu} xu</b> & 2 báu vật!`, 'birth');
+    window.FishEconomy?.save?.();
+    stopActiveEvent(true);
+  }
+
+  function hitDiver(fromX, fromY, byFish = false, guardFish = null) {
+    const d = st.diver;
+    if (!d || d.hp <= 0 || d.defeated) return false;
+    d.hp = Math.max(0, d.hp - 1);
+    d.hitCount++;
+    d.hitFlash = 0.22;
+    d.staggerT = byFish ? 0.85 : 0.48;
+    d.dashT = 0.65;
     d.dir = d.x >= fromX ? 1 : -1;
-    d.x = clamp(d.x + d.dir * 64, 90, world.w - 90);
-    d.y = clamp(d.y + (d.y >= fromY ? 42 : -42), WATER_TOP + 95, (world.h - SAND_H - 22) - 55);
-    d.taunts++;
-    soundEffect('splash', d.x, d.y);
-    const lines = ['😜 Hụt rồi nhé!', '💨 Nhanh tay lên!', '🤿 Không bắt được đâu!', '😈 Lo mà nhặt đồ đi!'];
-    addPopup(d.x, d.y - 44, lines[d.taunts % lines.length], '#fde047');
+    d.x = clamp(d.x + d.dir * (byFish ? 36 : 20), 80, world.w - 80);
+    soundEffect('hit', d.x, d.y);
+    if (typeof addShockwave === 'function') addShockwave(d.x, d.y, '#fbbf24', 76);
+
+    if (d.hp <= 0) {
+      defeatDiver();
+      return true;
+    }
+
+    let dropped = false;
+    if (d.stolenPacks.length > 0 && (byFish || d.hitCount % 2 === 0)) {
+      releaseDiverLoot(d.stolenPacks.pop(), d.x, d.y + 10, true);
+      dropped = true;
+    }
+    const label = byFish && guardFish
+      ? `🦈 ${guardFish.p.vi} cắn choáng! (${d.hp}/${d.maxHp})`
+      : (dropped ? `💥 Rớt đồ trộm! (${d.hp}/${d.maxHp})` : `👊 Đập choáng Hải Cẩu! (${d.hp}/${d.maxHp})`);
+    addPopup(d.x, d.y - 46, label, dropped ? '#6ee7b7' : '#fde047');
     return true;
   }
 
   function biteDiverByFish(guard) {
-    const d = st.diver;
-    if (!d || !d.stolen.length) return false;
-    // Only fierce predators/fighters catching up can knock 1 stolen item loose
-    const droppedId = d.stolen.pop();
-    window.spawnTreasureDrop?.(d.x, d.y + 12, droppedId, 'Rớt từ Hải Cẩu');
-    d.dashT = 1.25;
-    d.dir = d.x >= guard.x ? 1 : -1;
-    soundEffect('hit', d.x, d.y);
-    if (typeof addShockwave === 'function') addShockwave(d.x, d.y, '#fbbf24', 72);
-    addPopup(d.x, d.y - 48, `🦈 ${guard.p.vi} cắn rớt 1 đồ!`, '#6ee7b7');
-    return true;
+    return hitDiver(guard.x, guard.y, true, guard);
   }
 
   function hitCrab(byFish = false) {
@@ -277,6 +368,47 @@
     return true;
   }
 
+  function defeatOctopus() {
+    const o = st.octo;
+    if (!o || o.defeated) return;
+    o.defeated = true;
+    o.splats.length = 0;
+    world.nh3 = Math.max(0, world.nh3 - 12);
+    world.o2 = Math.min(100, world.o2 + 16);
+    for (const f of world.fishes) if (!f.isBoss) f.inkBlind = 0;
+    if (window.FishEconomy?.active?.()) FishEconomy.credit(140, 'Đánh đuổi Bạch Tuộc Phun Mực');
+    const sf = world.fishes.find(f => !f.isBoss);
+    window.spawnTreasureDrop?.(o.x - 24, o.y + 20, 'pearl', 'Bạch Tuộc Mực');
+    window.spawnTreasureDrop?.(o.x + 24, o.y + 20, window.pickFishTreasure?.(sf) || 'shell', 'Bạch Tuộc Mực');
+    if (typeof addShockwave === 'function') addShockwave(o.x, o.y, '#67e8f9', 165);
+    soundEffect('victory', o.x, o.y);
+    addPopup(o.x, o.y - 52, '✨ ĐÁNH BẠI BẠCH TUỘC! +140 xu & 2 Ngọc!', '#6ee7b7');
+    addLog('🐙 <b>Đã phá tan mực độc & đánh đuổi Bạch Tuộc Phù Thủy!</b> Nước sạch bóng (-12 NH₃, +16% O₂), thưởng <b>+140 xu</b> & 2 Ngọc!', 'birth');
+    window.FishEconomy?.save?.();
+    stopActiveEvent(true);
+  }
+
+  function hitOctopus() {
+    const o = st.octo;
+    if (!o || o.defeated) return false;
+    if (o.splats.length > 0) {
+      addPopup(o.x, o.y - 52, `🛡️ Lau sạch ${o.splats.length} đám mực để phá giáp!`, '#e9d5ff');
+      soundEffect('ui', o.x, o.y);
+      return true;
+    }
+    o.hp = Math.max(0, o.hp - 1);
+    o.hitFlash = 0.24;
+    o.staggerT = 0.7;
+    soundEffect('hit', o.x, o.y);
+    if (typeof addShockwave === 'function') addShockwave(o.x, o.y, '#c084fc', 88);
+    if (o.hp <= 0) {
+      defeatOctopus();
+      return true;
+    }
+    addPopup(o.x, o.y - 52, `💥 Đánh Bạch Tuộc! (${o.hp}/${o.maxHp})`, '#fde047');
+    return true;
+  }
+
   function scrubInk(sx, sy, amount = 0.24) {
     if (eventState.active !== 'ink_octopus' || !st.octo) return false;
     const wp = typeof screenToWorld === 'function' ? screenToWorld(sx, sy) : { x: sx, y: sy };
@@ -291,20 +423,18 @@
         }
         if (sp.dirty <= 0.08) {
           st.octo.splats.splice(i, 1);
+          st.octo.hp = Math.max(0, st.octo.hp - 1);
+          st.octo.staggerT = Math.max(st.octo.staggerT, 1.5);
+          st.octo.hitFlash = 0.22;
+          world.nh3 = Math.max(0, world.nh3 - 3);
+          if (window.FishEconomy?.active?.()) FishEconomy.credit(15, 'Lau sạch mây mực');
           soundEffect('ui');
-          addPopup(sp.x, sp.y - 20, '✨ Lau sạch đám mực!', '#67e8f9');
+          addPopup(sp.x, sp.y - 20, '✨ Lau sạch mây mực! +15 xu', '#67e8f9');
         }
       }
     }
-    if (touched && st.octo.sprayedCount >= st.octo.maxSprays && st.octo.splats.length === 0) {
-      world.nh3 = Math.max(0, world.nh3 - 8);
-      if (window.FishEconomy?.active?.()) FishEconomy.credit(85, 'Lau sạch mực Bạch Tuộc');
-      const sf = world.fishes.find(f => !f.isBoss);
-      window.spawnTreasureDrop?.(st.octo.x, st.octo.y + 30, window.pickFishTreasure?.(sf) || 'pearl', 'Bạch Tuộc Mực');
-      addPopup(st.octo.x, st.octo.y - 48, '✨ BỂ SẠCH BÓNG! +85 xu & Ngọc!', '#6ee7b7');
-      addLog('🐙 <b>Lau sạch toàn bộ mực đen!</b> Bạch Tuộc bỏ chạy, giảm -8 NH₃ và thưởng <b>+85 xu</b> + Ngọc!', 'birth');
-      soundEffect('birth', st.octo.x, st.octo.y);
-      stopActiveEvent(true);
+    if (touched && (st.octo.hp <= 0 || (st.octo.sprayedCount >= st.octo.maxSprays && st.octo.splats.length === 0))) {
+      defeatOctopus();
     }
     return touched;
   }
@@ -313,14 +443,18 @@
     const key = eventState.active;
     if (!key) return false;
     if (key === 'diver_thief' && st.diver) {
-      // Let player grab treasures FIRST if a treasure is right under their finger!
-      const nearTreasure = Array.isArray(world.treasures) && world.treasures.some(t => Math.hypot(t.x - wx, t.y - wy) <= 52);
-      if (!nearTreasure && Math.hypot(wx - st.diver.x, wy - st.diver.y) <= 72) return dodgeDiver(wx, wy);
+      // Grab a loose treasure directly under finger if closer than hitting the diver
+      const exactTreasure = Array.isArray(world.treasures) && world.treasures.some(t => Math.hypot(t.x - wx, t.y - wy) <= 34);
+      if (!exactTreasure && Math.hypot(wx - st.diver.x, wy - st.diver.y) <= 78) return hitDiver(wx, wy, false);
     }
     if (key === 'reef_crab' && st.crab) {
       if (Math.hypot(wx - st.crab.x, wy - st.crab.y) <= 78) return hitCrab(false);
     }
     if (key === 'ink_octopus' && st.octo) {
+      if (Math.hypot(wx - st.octo.x, wy - st.octo.y) <= 84) {
+        if (st.octo.splats.length > 0) scrubInk(sx, sy, 0.34);
+        return hitOctopus();
+      }
       if (scrubInk(sx, sy, 0.34)) return true;
     }
     if (key === 'bottle_drift' && st.bottles) {
@@ -356,57 +490,122 @@
     if (key === 'diver_thief') {
       if (!st.diver) onTrigger(key, world.cam.x || world.w * 0.5, floorY);
       const d = st.diver;
+      if (d.defeated || d.escaped) return;
       d.frameT += dt * (d.dashT > 0 ? 13 : 9);
       if (d.dashT > 0) d.dashT = Math.max(0, d.dashT - dt);
-      if (d.dodgeCd > 0) d.dodgeCd = Math.max(0, d.dodgeCd - dt);
+      if (d.staggerT > 0) d.staggerT = Math.max(0, d.staggerT - dt);
+      if (d.hitFlash > 0) d.hitFlash = Math.max(0, d.hitFlash - dt);
       if (d.fishHitCd > 0) d.fishHitCd = Math.max(0, d.fishHitCd - dt);
-      if (d.stolen.length >= 4 || eventState.timer <= 3.8) d.fleeing = true;
+      if (d.pickpocketCd > 0) d.pickpocketCd = Math.max(0, d.pickpocketCd - dt);
+      if (d.stolenPacks.length >= d.bagCap || eventState.timer <= 4.8) d.fleeing = true;
 
       let tx = d.fleeing ? (d.x < world.w * 0.5 ? 36 : world.w - 36) : null;
       let ty = d.y;
-      let huntingGem = false;
-      if (!d.fleeing && Array.isArray(world.treasures) && world.treasures.length) {
-        // Smart targeting: prioritize highest value / closest treasure drop!
-        let best = null, bestScore = -Infinity;
-        for (const tr of world.treasures) {
+      let targetKind = '';
+      let targetRef = null;
+      let bestScore = -Infinity;
+
+      if (!d.fleeing && d.stolenPacks.length < d.bagCap) {
+        // 1. High-value dropped treasures
+        for (const tr of (world.treasures || [])) {
           const dist = Math.hypot(tr.x - d.x, tr.y - d.y);
           const price = window.getTreasureDef?.(tr.id)?.price || 25;
-          const score = price * 3.2 - dist * 0.55;
-          if (score > bestScore) { bestScore = score; best = tr; }
+          const score = 115 + Math.min(200, price * 2.2) - dist * 0.55;
+          if (score > bestScore) { bestScore = score; targetKind = 'treasure'; targetRef = tr; }
         }
-        if (best) {
-          huntingGem = true;
-          tx = best.x; ty = best.y;
-          if (Math.hypot(best.x - d.x, best.y - d.y) < 52) {
-            const idx = world.treasures.indexOf(best);
+        // 2. Unattended or high-gen eggs on seabed
+        for (const egg of (world.eggs || [])) {
+          if ((egg.health ?? 100) <= 0) continue;
+          const dist = Math.hypot(egg.x - d.x, egg.y - d.y);
+          const guarded = world.fishes.some(g => !g.isBoss && g.hp > g.maxHp * 0.4 && (g.uid === egg.motherUid || g.uid === egg.parent?.uid || hasTrait(g, 'territorial')) && Math.hypot(g.x - egg.x, g.y - egg.y) < 110);
+          const score = 185 + (egg.generation || 0) * 28 - dist * 0.50 - (guarded ? 75 : 0);
+          if (score > bestScore) { bestScore = score; targetKind = 'egg'; targetRef = egg; }
+        }
+        // 3. Vulnerable young fish / small prey (never steal favorite, boss, keeper, or last 3 tank fish!)
+        if (world.fishes.length > 3) {
+          for (const f of world.fishes) {
+            if (!f || f.isBoss || f.isKeeper || f.isArenaNpc || f.favorite || f.hiddenInCave || f.onDryRock || f.hp <= 0) continue;
+            const isSmallOrYoung = f.growth < 0.72 || f.p?.group === 'prey' || f.p?.group === 'support';
+            if (!isSmallOrYoung) continue;
+            const dist = Math.hypot(f.x - d.x, f.y - d.y);
+            const score = 170 + (f.generation || 0) * 22 + (f.growth < 0.65 ? 35 : 0) - dist * 0.50;
+            if (score > bestScore) { bestScore = score; targetKind = 'fish'; targetRef = f; }
+          }
+        }
+      }
+
+      if (!d.fleeing && targetRef) {
+        tx = targetRef.x;
+        ty = targetRef.y;
+        if (d.staggerT <= 0 && Math.hypot(tx - d.x, ty - d.y) < 52) {
+          if (targetKind === 'treasure') {
+            const idx = (world.treasures || []).indexOf(targetRef);
             if (idx >= 0) {
               world.treasures.splice(idx, 1);
-              d.stolen.push(best.id);
-              d.dashT = 0.85;
-              const def = window.getTreasureDef?.(best.id);
-              addPopup(d.x, d.y - 42, `🎒 Cướp mất ${def?.name || 'Ngọc'}!`, '#fb923c');
+              const def = window.getTreasureDef?.(targetRef.id);
+              d.stolenPacks.push({ kind: 'treasure', id: targetRef.id, name: def?.name || 'Ngọc', label: `💎 ${def?.name || 'Ngọc'}` });
+              d.dashT = 0.75;
+              addPopup(d.x, d.y - 42, `🎒 Trộm mất ${def?.name || 'Ngọc'}!`, '#fb923c');
               soundEffect('ui');
+            }
+          } else if (targetKind === 'egg') {
+            const idx = (world.eggs || []).indexOf(targetRef);
+            if (idx >= 0) {
+              world.eggs.splice(idx, 1);
+              const spName = SPECIES[targetRef.id]?.profile?.vi || 'cá';
+              d.stolenPacks.push({ kind: 'egg', egg: { ...targetRef }, label: `🥚 Trứng ${spName}` });
+              d.dashT = 0.85;
+              addPopup(d.x, d.y - 44, `🎒 Trộm Trứng ${spName}! Đập ngay!`, '#fb7185');
+              soundEffect('alert');
+            }
+          } else if (targetKind === 'fish') {
+            const idx = world.fishes.indexOf(targetRef);
+            if (idx >= 0 && world.fishes.length > 3) {
+              world.fishes.splice(idx, 1);
+              for (const c of world.caves) if (c.ownerUid === targetRef.uid) c.ownerUid = null;
+              if (world.selectedUid === targetRef.uid) world.selectedUid = null;
+              if (world.cam.followUid === targetRef.uid) world.cam.followUid = null;
+              const fLabel = targetRef.name || targetRef.p?.vi || 'Cá con';
+              d.stolenPacks.push({ kind: 'fish', fishRef: targetRef, label: `🐟 ${fLabel}` });
+              d.dashT = 0.90;
+              addPopup(d.x, d.y - 46, `🎒 Bắt mất ${fLabel}! Đập cứu ngay!`, '#f43f5e');
+              soundEffect('alert');
             }
           }
         }
       }
-      // If no gems on the floor, sprint toward a healthy fish & shake a gem loose to race the player!
-      if (!d.fleeing && !huntingGem) {
+
+      // 4. Fallback: pickpocket coins & shake rare gems loose from adult fish!
+      if (!d.fleeing && !targetRef) {
         d.shakeCd -= dt;
         const preyFish = world.fishes.find(f => !f.isBoss && !f.hiddenInCave && !f.onDryRock);
         if (preyFish) {
           tx = preyFish.x; ty = preyFish.y;
-          if (d.shakeCd <= 0 && Math.hypot(preyFish.x - d.x, preyFish.y - d.y) < 95) {
-            d.shakeCd = 3.4;
-            const gx = clamp(preyFish.x + (Math.random() < 0.5 ? -130 : 130), 120, world.w - 120);
-            const gy = clamp(preyFish.y - 25, WATER_TOP + 60, floorY - 60);
-            window.spawnTreasureDrop?.(gx, gy, window.pickFishTreasure?.(preyFish) || 'pearl', 'Rơi vì giật mình');
-            addPopup(preyFish.x, preyFish.y - 34, '⚡ Rơi ngọc! Nhặt lẹ!', '#fde047');
-            soundEffect('splash', preyFish.x, preyFish.y);
+          if (d.staggerT <= 0 && Math.hypot(preyFish.x - d.x, preyFish.y - d.y) < 95) {
+            if (d.pickpocketCd <= 0 && d.coinSteals < 2 && d.stolenPacks.length < d.bagCap && window.FishEconomy?.active?.() && FishEconomy.account().cash >= 80) {
+              const stealAmt = Math.min(45, Math.max(20, Math.round(FishEconomy.account().cash * 0.04)));
+              if (FishEconomy.spend(stealAmt, 'Hải Cẩu móc túi xu')) {
+                d.coinSteals++;
+                d.pickpocketCd = 5.5;
+                d.stolenPacks.push({ kind: 'coins', amount: stealAmt, label: `💰 ${stealAmt} xu` });
+                d.dashT = 0.85;
+                addPopup(d.x, d.y - 42, `💸 Móc túi −${stealAmt} xu! Đập lấy lại!`, '#fbbf24');
+                soundEffect('ui');
+              }
+            } else if (d.shakeCd <= 0) {
+              d.shakeCd = 2.8;
+              const gx = clamp(preyFish.x + (Math.random() < 0.5 ? -120 : 120), 120, world.w - 120);
+              const gy = clamp(preyFish.y - 25, WATER_TOP + 60, floorY - 60);
+              window.spawnTreasureDrop?.(gx, gy, window.pickFishTreasure?.(preyFish) || 'pearl', 'Rơi vì giật mình');
+              addPopup(preyFish.x, preyFish.y - 34, '⚡ Rơi ngọc! Nhặt hoặc đập Hải Cẩu!', '#fde047');
+              soundEffect('splash', preyFish.x, preyFish.y);
+            }
           }
         }
       }
-      const spd = d.fleeing ? d.speed * 1.48 : (d.dashT > 0 ? d.speed * 1.38 : (huntingGem ? d.speed * 1.24 : d.speed));
+
+      const stunMul = d.staggerT > 0 ? 0.52 : 1.0;
+      const spd = (d.fleeing ? d.speed * 1.28 : (d.dashT > 0 ? d.speed * 1.25 : (targetRef ? d.speed * 1.15 : d.speed))) * stunMul;
       if (tx !== null) {
         const dx = tx - d.x, dy = ty - d.y, len = Math.max(1, Math.hypot(dx, dy));
         d.dir = dx >= 0 ? 1 : -1;
@@ -418,18 +617,32 @@
         else if (d.x > world.w - 120) { d.x = world.w - 120; d.dir = -1; }
         d.y = clamp(d.y + Math.sin(eventState.elapsed * 3.1) * 52 * dt, WATER_TOP + 100, floorY - 65);
       }
-      // Only big predators/fighters catching it can knock 1 stolen item loose
-      if (d.fishHitCd <= 0 && d.stolen.length > 0) {
-        const guard = world.fishes.find(f => !f.isBoss && (f.p.group === 'predator' || f.p.group === 'fighter') && Math.hypot(f.x - d.x, f.y - d.y) < 58);
-        if (guard) { d.fishHitCd = 4.2; biteDiverByFish(guard); }
+      // Tank Fighters & Predators pursue and bite Hải Cẩu!
+      for (const f of world.fishes) {
+        if (f.isBoss || f.hiddenInCave || f.onDryRock || f.hp <= f.maxHp * 0.42) continue;
+        if (f.p.group !== 'predator' && f.p.group !== 'fighter') continue;
+        const distF = Math.hypot(f.x - d.x, f.y - d.y);
+        if (distF < 260 && f.intent !== 'flee' && f.intent !== 'shelter') {
+          f.tx = d.x; f.ty = d.y;
+        }
+        if (d.fishHitCd <= 0 && distF < 72) {
+          d.fishHitCd = 2.4;
+          biteDiverByFish(f);
+          if (d.defeated) return;
+          break;
+        }
       }
       if (d.fleeing && (d.x <= 55 || d.x >= world.w - 55)) {
-        if (d.stolen.length === 0) {
-          if (window.FishEconomy?.active?.()) FishEconomy.credit(60, 'Giữ sạch đồ trước Hải Cẩu Trộm');
-          addPopup(world.cam.x || world.w * 0.5, WATER_TOP + 90, '🏆 Giữ sạch kho báu! +60 xu', '#6ee7b7');
-          addLog('🤿 <b>Hải Cẩu Thợ Lặn tay trắng bỏ chạy!</b> Bạn đã canh nhặt sạch đồ, thưởng <b>+60 xu</b>!', 'birth');
+        d.escaped = true;
+        if (d.stolenPacks.length === 0) {
+          if (window.FishEconomy?.active?.()) FishEconomy.credit(90, 'Bảo vệ sạch bể trước Hải Cẩu');
+          addPopup(world.cam.x || world.w * 0.5, WATER_TOP + 90, '🏆 Giữ sạch kho báu! +90 xu', '#6ee7b7');
+          addLog('🤿 <b>Hải Cẩu Thợ Lặn tay trắng bỏ chạy!</b> Bạn giữ nguyên bể, thưởng <b>+90 xu</b>!', 'birth');
         } else {
-          addLog(`🤿 Hải Cẩu Thợ Lặn đã chuồn mất cùng <b>${d.stolen.length} báu vật</b>! Lần sau nhớ canh nhặt lẹ hơn nhé!`, 'env');
+          const summary = d.stolenPacks.map(p => p.label).slice(0, 4).join(', ');
+          for (const item of d.stolenPacks) finalizeStolenLoss(item);
+          addLog(`🤿 <b>Hải Cẩu Thợ Lặn đã chuồn mất</b> cùng <b>${d.stolenPacks.length} món</b> (${summary})! Lần sau nhớ chạm liên tục để đập rớt bao!`, 'kill');
+          d.stolenPacks = [];
         }
         stopActiveEvent(true);
       }
@@ -439,33 +652,36 @@
     if (key === 'ink_octopus') {
       if (!st.octo) onTrigger(key, world.cam.x || world.w * 0.5, floorY);
       const o = st.octo;
-      o.frameT += dt * 7;
+      if (o.defeated) return;
+      if (o.hitFlash > 0) o.hitFlash = Math.max(0, o.hitFlash - dt);
+      if (o.staggerT > 0) o.staggerT = Math.max(0, o.staggerT - dt);
+      o.frameT += dt * 7.5;
+      const moveMul = o.staggerT > 0 ? 0.35 : 1.0;
       if (o.mode === 'swim') {
         const dx = o.tx - o.x, dy = o.ty - o.y, len = Math.hypot(dx, dy);
         if (len > 18) {
-          const spd = o.sprayedCount >= o.maxSprays ? 165 : 145;
+          const spd = (o.sprayedCount >= o.maxSprays ? 180 : 165) * moveMul;
           o.dir = dx >= 0 ? 1 : -1;
           o.x = clamp(o.x + (dx / len) * spd * dt, 160, world.w - 160);
           o.y = clamp(o.y + (dy / len) * spd * dt, WATER_TOP + 130, floorY - 160);
-        } else if (o.sprayedCount < o.maxSprays) {
+        } else if (o.sprayedCount < o.maxSprays && o.staggerT <= 0) {
           o.mode = 'spray';
           o.sprayT = 0;
           o.spraySpawned = false;
         } else {
-          // Done spraying — cruise around playfully while waiting for player to finish scrubbing
           const tgt = pickOctoTarget(world.cam.x || world.w * 0.5, floorY, o.x);
           o.tx = tgt.tx; o.ty = tgt.ty;
         }
       } else if (o.mode === 'spray') {
         o.sprayT += dt;
-        const dur = 1.25;
+        const dur = 1.15;
         if (!o.spraySpawned && o.sprayT >= dur * 0.42) {
           o.spraySpawned = true;
           o.sprayedCount++;
           o.splats.push(makeWorldInkCloud(o.x, o.y));
           soundEffect('splash', o.x, o.y);
-          if (typeof addShockwave === 'function') addShockwave(o.x, o.y, '#9333ea', 120);
-          addPopup(o.x, o.y - 68, '💨 PHỤT MỰC ĐEN!', '#c084fc');
+          if (typeof addShockwave === 'function') addShockwave(o.x, o.y, '#9333ea', 135);
+          addPopup(o.x, o.y - 68, `💨 PHỤT MỰC ĐỘC (${o.sprayedCount}/${o.maxSprays})!`, '#c084fc');
         }
         if (o.sprayT >= dur) {
           o.mode = 'swim';
@@ -474,8 +690,25 @@
         }
       }
       if (o.splats.length > 0) {
-        for (const sp of o.splats) sp.age += dt;
-        world.nh3 = Math.min(100, world.nh3 + 0.16 * o.splats.length * dt);
+        world.nh3 = Math.min(100, world.nh3 + 0.28 * o.splats.length * dt);
+        world.o2 = Math.max(8, world.o2 - 0.30 * o.splats.length * dt);
+        for (const sp of o.splats) {
+          sp.age += dt;
+          if (sp.age > 9 && sp.dirty > 0.35) sp.dirty = Math.min(1.0, sp.dirty + 0.04 * dt);
+        }
+        for (const f of [...world.fishes]) {
+          if (!world.fishes.includes(f) || f.isBoss || f.hiddenInCave || f.onDryRock) continue;
+          const inside = o.splats.some(sp => sp.dirty > 0.25 && Math.hypot(f.x - sp.x, f.y - sp.y) < sp.r * 0.90);
+          if (inside) {
+            f.inkBlind = Math.max(f.inkBlind || 0, 1.35);
+            f.stamina = Math.max(0, (f.stamina ?? 100) - 8 * dt);
+            if (f.hp > f.maxHp * 0.16 && typeof damageFishFromEvent === 'function') {
+              damageFishFromEvent(f, Math.min(f.hp - f.maxHp * 0.16, Math.max(0.8, f.maxHp * 0.014) * dt), {
+                caveMult: 0.2, silentFlash: true, cause: 'Ngạt trong mực Bạch Tuộc',
+              });
+            }
+          }
+        }
       }
       for (let i = o.soap.length - 1; i >= 0; i--) {
         const sb = o.soap[i];
@@ -589,18 +822,22 @@
       ctx.save();
       ctx.translate(d.x, d.y);
       ctx.scale(d.dir < 0 ? -1 : 1, 1); // pure Normal sprite faces right (+x)
-      if (d.dashT > 0) ctx.rotate(-0.14);
+      if (d.hitFlash > 0) ctx.globalAlpha = 0.55;
+      if (d.staggerT > 0) ctx.rotate(0.22);
+      else if (d.dashT > 0) ctx.rotate(-0.14);
       if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -58, -52, 116, 104);
       else { ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
       ctx.save();
       ctx.font = 'bold 12px system-ui,sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = d.fleeing ? '#fca5a5' : '#fde047';
+      ctx.fillStyle = d.fleeing ? '#fca5a5' : (d.staggerT > 0 ? '#6ee7b7' : '#fde047');
+      const pips = '●'.repeat(d.hp) + '○'.repeat(Math.max(0, d.maxHp - d.hp));
+      const icons = d.stolenPacks.map(p => p.kind === 'egg' ? '🥚' : p.kind === 'fish' ? '🐟' : p.kind === 'coins' ? '💰' : '💎').join('');
       const status = d.fleeing
-        ? `💨 Đang chuồn! (🎒${d.stolen.length})`
-        : `🤿 Rình cướp ngọc! (🎒${d.stolen.length}/4)`;
-      ctx.fillText(status, d.x, d.y - 54);
+        ? `💨 Sắp chuồn! 🎒${d.stolenPacks.length}/${d.bagCap} ${icons} · Đập ${pips}`
+        : `🤿 Đạo chích 🎒${d.stolenPacks.length}/${d.bagCap} ${icons} · Chạm đập ${pips}`;
+      ctx.fillText(status, d.x, d.y - 56);
       ctx.restore();
       return;
     }
@@ -654,8 +891,17 @@
       ctx.save();
       ctx.translate(o.x, o.y);
       if (!isSpraying && o.dir < 0) ctx.scale(-1, 1);
+      if (o.hitFlash > 0) ctx.globalAlpha = 0.55;
+      if (o.staggerT > 0) ctx.rotate(0.18);
       if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -sw * 0.5, -sh * 0.5, sw, sh);
       else { ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+      ctx.save();
+      ctx.font = 'bold 12px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      const oPips = '●'.repeat(o.hp) + '○'.repeat(Math.max(0, o.maxHp - o.hp));
+      ctx.fillStyle = o.splats.length > 0 ? '#e9d5ff' : '#6ee7b7';
+      ctx.fillText(o.splats.length > 0 ? `🛡️ Giáp mực (${o.splats.length}) · ${oPips}` : `💥 Mất giáp — Chạm đánh! ${oPips}`, o.x, o.y - 68);
       ctx.restore();
       return;
     }
@@ -740,10 +986,40 @@
     return;
   }
 
+  function onExpire(key) {
+    if (key === 'diver_thief' && st.diver && !st.diver.defeated && !st.diver.escaped) {
+      st.diver.escaped = true;
+      if (st.diver.stolenPacks.length === 0) {
+        if (window.FishEconomy?.active?.()) FishEconomy.credit(90, 'Bảo vệ sạch bể trước Hải Cẩu');
+        addPopup(world.cam.x || world.w * 0.5, WATER_TOP + 90, '🏆 Giữ sạch kho báu! +90 xu', '#6ee7b7');
+        addLog('🤿 <b>Hải Cẩu Thợ Lặn hết giờ phải rút lui tay trắng!</b> Bạn giữ nguyên bể, thưởng <b>+90 xu</b>!', 'birth');
+      } else {
+        const summary = st.diver.stolenPacks.map(p => p.label).slice(0, 4).join(', ');
+        for (const item of st.diver.stolenPacks) finalizeStolenLoss(item);
+        addLog(`🤿 <b>Hải Cẩu Thợ Lặn đã tẩu thoát</b> cùng <b>${st.diver.stolenPacks.length} món</b> (${summary})!`, 'kill');
+        st.diver.stolenPacks = [];
+      }
+      clearState('stop');
+      return true;
+    }
+    if (key === 'ink_octopus' && st.octo && !st.octo.defeated) {
+      if (st.octo.splats.length > 0) {
+        world.nh3 = Math.min(100, world.nh3 + st.octo.splats.length * 4);
+        addLog(`🐙 <b>Bạch Tuộc Phun Mực</b> rút lui để lại ${st.octo.splats.length} đám mực đục nước (+${st.octo.splats.length * 4} NH₃).`, 'env');
+      } else {
+        addLog('🐙 <b>Bạch Tuộc Phù Thủy</b> đã bỏ đi.', 'env');
+      }
+      clearState('stop');
+      return true;
+    }
+    return false;
+  }
+
   window.FunEvents = {
     KEYS: Object.keys(FUN_DEFS),
     isPeaceActive: () => eventState.active === 'ocean_band',
     onTrigger,
+    onExpire,
     onStop: clearState,
     update,
     renderWorld,

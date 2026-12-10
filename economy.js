@@ -777,6 +777,7 @@
     if(a.fallenFavs!=null&&(!Array.isArray(a.fallenFavs)||a.fallenFavs.length>6||a.fallenFavs.some(r=>!r||!SPECIES[r.id]||typeof r.name!=='string')))throw Error('Dữ liệu linh hồn không hợp lệ');
     if(a.ecoPets!=null&&window.EcoCrew&&!EcoCrew.validPets(a.ecoPets))throw Error('Dữ liệu Pet hệ sinh thái không hợp lệ');
     if(a.ecoPetRevive!=null&&window.EcoCrew&&!EcoCrew.validRevive(a.ecoPetRevive))throw Error('Dữ liệu hồi sinh Pet không hợp lệ');
+    if(a.ecoPetLevels!=null&&window.EcoCrew&&!EcoCrew.validLevels?.(a.ecoPetLevels))throw Error('Dữ liệu cấp Pet không hợp lệ');
     if(!Number.isFinite(a.cash)||a.cash<0||a.cash>1e12||!Array.isArray(t.fishes)||!Array.isArray(t.eggs)||t.fishes.length+t.eggs.length>HARD_CAP||!MAPS[t.bgId]||!(t.lineages instanceof Map)||!t.disaster||!t.cam||!Number.isFinite(t.timeSec)||!Array.isArray(t.kelps)||!Array.isArray(t.pellets)||!Array.isArray(t.corpses))throw Error('Dữ liệu bể không hợp lệ');
     if(window.EcoDynamics&&!EcoDynamics.valid(t.dynamics,t.fishes,t.eggs))throw Error('Dữ liệu sinh thái động không hợp lệ');
     if(window.Ecosystem&&!Ecosystem.valid(t.ecosystem,t.fishes))throw Error('Dữ liệu hệ sinh thái không hợp lệ');

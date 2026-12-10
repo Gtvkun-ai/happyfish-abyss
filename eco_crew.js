@@ -84,6 +84,90 @@
   let fxPuffs = [];
   let lastWasteWarnAt = -999;
 
+  const PET_UPG_COSTS = [0, 1800, 5200]; // Lv.1->2: 1.800 xu, Lv.2->3: 5.200 xu
+  const PET_REVIVE_DAYS = [2.0, 1.3, 0.7]; // Lv.1: 2.0d, Lv.2: 1.3d (-35%), Lv.3: 0.7d (-65%)
+  const PET_SKILLS = {
+    starfish: ['Bón rạn gấp đôi (+8 HP rạn)', 'Hút phân siêu tốc & khử NH₃ gấp đôi'],
+    seahorse: ['+15% xu thưởng khi nhặt ngọc', '+30% xu thưởng & tốc độ bay +38%'],
+    dolphin: ['Bơm O₂ 1.6× & giảm Stress đàn cá', 'Bơm O₂ 2.2×, giảm Stress mạnh & húc chậm Hải Cẩu Trộm'],
+    maid_meat: ['Giảm 20% tiền rải thịt & rải nhanh hơn', 'Giảm 35% tiền rải thịt & làm dịu Stress cá ăn'],
+    maid_pellet: ['Giảm 20% tiền rải cám & rải nhanh hơn', 'Giảm 35% tiền rải cám & làm dịu Stress cá ăn'],
+    reindeer: ['Mỗi ngày bể sạch tặng +120 xu', 'Mỗi ngày tặng +260 xu & hồi thể lực/Stress đàn cá'],
+  };
+  let sandboxLevels = {};
+  let lastReindeerGiftDay = 0;
+
+  function levelMap() {
+    if (isSurvival()) {
+      const acc = window.FishEconomy?._rawAccount?.();
+      if (!acc) return {};
+      if (!acc.ecoPetLevels || typeof acc.ecoPetLevels !== 'object' || Array.isArray(acc.ecoPetLevels)) acc.ecoPetLevels = {};
+      return acc.ecoPetLevels;
+    }
+    return sandboxLevels;
+  }
+  function petLevel(id) {
+    const lv = Number(levelMap()[id]);
+    return Number.isInteger(lv) && lv >= 1 && lv <= 3 ? lv : 1;
+  }
+  function petMaxHp(id) {
+    const lv = petLevel(id);
+    return Math.round(PET_DEFS[id].maxHp * (lv === 3 ? 1.55 : lv === 2 ? 1.25 : 1));
+  }
+  function petAtk(id) {
+    const lv = petLevel(id);
+    return Math.round(PET_DEFS[id].atk * (lv === 3 ? 1.70 : lv === 2 ? 1.30 : 1));
+  }
+  function petSpdMul(id) {
+    const lv = petLevel(id);
+    return lv === 3 ? 1.38 : lv === 2 ? 1.18 : 1;
+  }
+  function petReviveDays(id) { return PET_REVIVE_DAYS[petLevel(id) - 1] ?? 2.0; }
+  function instantReviveCost(id) { return 2500 + petLevel(id) * 1000; }
+  function validLevels(obj) {
+    if (obj == null) return true;
+    return typeof obj === 'object' && !Array.isArray(obj) && Object.entries(obj).every(([k, v]) => PET_IDS.includes(k) && Number.isInteger(v) && v >= 1 && v <= 3);
+  }
+  function upgradePet(id) {
+    if (!PET_DEFS[id] || !hasPet(id)) return false;
+    const lv = petLevel(id);
+    if (lv >= 3) return false;
+    const cost = PET_UPG_COSTS[lv];
+    if (isSurvival()) {
+      if (!window.FishEconomy?.spend?.(cost, `Nâng cấp ${PET_DEFS[id].name} Lv.${lv + 1}`)) return false;
+    }
+    levelMap()[id] = lv + 1;
+    const actor = petActors.get(id);
+    if (actor) {
+      actor.maxHp = petMaxHp(id);
+      actor.hp = actor.maxHp;
+      actor.stamina = 100;
+      addPopup(actor.x, actor.y - 42, `⭐ ${PET_DEFS[id].name} Lv.${lv + 1}!`, '#fde047');
+    }
+    window.addLog?.(`⭐ Đã nâng cấp <b>${PET_DEFS[id].name}</b> lên <b>Lv.${lv + 1}</b> · Mở năng lực: ${PET_SKILLS[id][lv - 1]}!`, 'birth');
+    window.FishEconomy?.notice?.(`⭐ ${PET_DEFS[id].name} lên Lv.${lv + 1}!`);
+    window.FishEconomy?.save?.();
+    window.FishEconomy?.refresh?.();
+    window.updateSidebarUI?.();
+    return true;
+  }
+  function instantRevivePet(id) {
+    if (!PET_DEFS[id] || !hasPet(id) || !isReviving(id)) return false;
+    const cost = instantReviveCost(id);
+    if (isSurvival()) {
+      if (!window.FishEconomy?.spend?.(cost, `Hồi sinh khẩn cấp ${PET_DEFS[id].name}`)) return false;
+    }
+    delete reviveMap()[id];
+    const actor = spawnPetActor(id);
+    addPopup(actor.x, actor.y - 40, `⚡ Hồi sinh khẩn cấp!`, '#fde047');
+    window.addLog?.(`⚡ Đã chi <b>${window.FishEconomy?.fmt?.(cost) || cost + ' xu'}</b> hồi sinh khẩn cấp <b>${PET_DEFS[id].name}</b>!`, 'birth');
+    window.FishEconomy?.notice?.(`⚡ ${PET_DEFS[id].name} đã hồi sinh ngay lập tức!`);
+    window.FishEconomy?.save?.();
+    window.FishEconomy?.refresh?.();
+    window.updateSidebarUI?.();
+    return true;
+  }
+
   function nowDayFloat() { return (world.dayCount || 1) + (world.dayFloat || 0); }
   function reviveMap() {
     if (isSurvival()) {
@@ -135,10 +219,11 @@
       : (id === 'dolphin'
         ? clamp(WATER_TOP + 220, WATER_TOP + 120, floorY - 220)
         : clamp(world.h * (id.startsWith('maid_') || id === 'reindeer' ? 0.48 : 0.55), WATER_TOP + 140, floorY - 120));
+    const mHp = petMaxHp(id);
     const actor = {
       id, x: cx + (Math.random() - 0.5) * 260, y, vx: 0, vy: 0, dir: Math.random() < 0.5 ? 1 : -1,
       frameT: 0, cd: 0.4, atkCd: 0.8, grazeCd: 0, phase: Math.random() * 6.28,
-      hp: def.maxHp, maxHp: def.maxHp, hunger: 85, stamina: 95, resting: false,
+      hp: mHp, maxHp: mHp, hunger: 85, stamina: 95, resting: false,
       order: 'auto', sheltered: false,
       hitFlash: 0, guardDmg: 0, workCount: 0,
       patrolGoal: null, foodTarget: null, gemTarget: null, cleanTarget: null, maidTargetUid: null
@@ -175,7 +260,8 @@
     if (pet.hp <= 0) {
       const def = PET_DEFS[pet.id];
       const rmap = reviveMap();
-      rmap[pet.id] = +(nowDayFloat() + 2.0).toFixed(4); // Revives automatically 2 full days later!
+      const waitDays = petReviveDays(pet.id);
+      rmap[pet.id] = +(nowDayFloat() + waitDays).toFixed(4); // Shorter revive time at higher Pet levels!
       petActors.delete(pet.id);
       addPopup(pet.x, pet.y - 30, `💔 ${def.name} hy sinh! (Hồi sinh sau 2 ngày)`, '#fca5a5');
       addLog(`💔 <b>${def.name}</b> đã hy sinh khi bảo vệ tổ! Sẽ tự động hồi sinh sau <b>2 ngày</b>.`, 'kill');
@@ -276,9 +362,13 @@
     const hint = document.getElementById('inspHint');
     if (hint) hint.textContent = '🐾 Pet Hộ Vệ';
     body.className = 'inspector-card';
+    const lv = petLevel(selectedPetId);
+    const nextCost = lv < 3 ? PET_UPG_COSTS[lv] : 0;
+    const cash = isSurvival() ? (window.FishEconomy?.account?.().cash || 0) : Infinity;
+    const revCost = instantReviveCost(selectedPetId);
     if (!pet) {
       const rev = isReviving(selectedPetId);
-      body.innerHTML = `<div class="insp-head"><img src="${def.icon}" alt="" style="width:48px;height:48px;object-fit:contain"><div><b>${def.name}</b><small style="color:#fca5a5">${rev ? `⏳ Đang hồi sinh (còn ~${reviveLeftPct(selectedPetId)}% ngày)` : 'Chưa có trong bể'}</small></div></div><p style="font-size:12px;color:#cbd5e1;margin:8px 0 0">${def.role}</p>`;
+      body.innerHTML = `<div class="insp-head"><img src="${def.icon}" alt="" style="width:48px;height:48px;object-fit:contain"><div><b>${def.name} · Lv.${lv}</b><small style="color:#fca5a5">${rev ? `⏳ Đang hồi sinh (còn ~${reviveLeftPct(selectedPetId)}% ngày)` : 'Chưa có trong bể'}</small></div></div>${rev ? `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" style="width:100%;margin-top:8px" onclick="EcoCrew.instantRevivePet('${selectedPetId}')" ${cash < revCost ? 'disabled' : ''}>⚡ Hồi sinh ngay (${window.FishEconomy?.fmt?.(revCost) || revCost + ' xu'})</button>` : ''}<p style="font-size:12px;color:#cbd5e1;margin:8px 0 0">${def.role}</p>`;
       return true;
     }
     const hpPct = Math.round(clamp((pet.hp / pet.maxHp) * 100, 0, 100));
@@ -292,11 +382,15 @@
           ? (pet.hunger < 25 ? '🍽️ Đang đi tìm cỏ/thức ăn!' : '💤 Đang nghỉ hồi thể lực')
           : (typeof isRaidEvent === 'function' && isRaidEvent() ? '⚔️ Đang bảo vệ tổ & chiến đấu!' : '✨ Đang tuần tra & làm việc');
     const ord = pet.order || 'auto';
+    const skills = PET_SKILLS[pet.id] || [];
+    const upgBtn = lv < 3
+      ? `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" style="width:100%;margin-top:6px" onclick="EcoCrew.upgradePet('${pet.id}')" ${cash < nextCost ? 'disabled' : ''}>⭐ Nâng cấp Lv.${lv + 1} (${window.FishEconomy?.fmt?.(nextCost) || nextCost + ' xu'}) · ${skills[lv - 1]}</button>`
+      : `<div style="margin-top:6px;padding:5px 8px;border-radius:8px;background:rgba(250,204,21,.12);color:#fde047;font-size:11.5px;font-weight:700">👑 Đã đạt cấp Tối Thượng (Lv.3) · Hồi sinh chỉ ${petReviveDays(pet.id)} ngày</div>`;
     body.innerHTML = `
       <div class="insp-head">
         <img src="${def.icon}" alt="" style="width:52px;height:52px;object-fit:contain">
         <div>
-          <b>${def.name}</b>
+          <b>${def.name} · Lv.${lv}</b>
           <span class="role-badge role-support">🐾 Pet Hộ Vệ</span>
           <small style="display:block;color:#bae6fd;margin-top:2px">${statusTxt}</small>
         </div>
@@ -312,9 +406,12 @@
         <button type="button" class="hf-chip ${ord === 'come' ? 'active' : ''}" onclick="EcoCrew.setPetOrder('${pet.id}','come')">📍 Gọi lại ăn</button>
         <button type="button" class="hf-chip ${ord === 'shelter' ? 'active' : ''}" onclick="EcoCrew.setPetOrder('${pet.id}','shelter')">🛡️ Trú hang</button>
       </div>
+      ${upgBtn}
       <div style="margin-top:8px;font-size:11.5px;color:#cbd5e1;display:grid;gap:3px">
-        <div>⚔️ Sức hộ vệ: <b>${def.atk} ATK</b> · Đã gây <b>${Math.round(pet.guardDmg)}</b> sát thương bảo vệ bể</div>
-        <div>📋 Thành tích: <b>${pet.workCount}</b> lần dọn/gom · Chết tự hồi sinh sau <b>2 ngày</b></div>
+        <div>⚔️ Sức hộ vệ: <b>${petAtk(pet.id)} ATK</b> · Đã gây <b>${Math.round(pet.guardDmg)}</b> sát thương bảo vệ bể</div>
+        <div>📋 Thành tích: <b>${pet.workCount}</b> lần dọn/gom · Hồi sinh tự động sau <b>${petReviveDays(pet.id)} ngày</b></div>
+        ${lv >= 2 ? `<div style="color:#86efac">✨ Lv.2: ${skills[0]}</div>` : ''}
+        ${lv >= 3 ? `<div style="color:#fde047">👑 Lv.3: ${skills[1]}</div>` : ''}
         <div style="color:#94a3b8">${def.role}</div>
       </div>`;
     return true;
@@ -847,18 +944,20 @@
           pet.stamina = Math.max(0, pet.stamina - 1.5 * dt);
           if (d < 44) {
             const idx = world.wastes.indexOf(targetW);
+            const lv = petLevel(pet.id);
             if (idx >= 0) world.wastes.splice(idx, 1);
             pet.cleanTarget = null;
-            world.nh3 = Math.max(0, world.nh3 - 0.9);
+            world.nh3 = Math.max(0, world.nh3 - (lv >= 3 ? 1.8 : 0.9));
             pet.hunger = Math.min(100, pet.hunger + 14);
             pet.workCount++;
-            fertilizeNearestReef(pet.x, 4, 0.025);
+            fertilizeNearestReef(pet.x, lv >= 2 ? 8 : 4, lv >= 2 ? 0.05 : 0.025);
           }
         } else {
           pet.stamina = Math.min(100, pet.stamina + 2.5 * dt);
-          patrolPet(pet, 32, floorY - 16, floorY - 12, dt, 180, 380);
+          patrolPet(pet, 32 * petSpdMul(pet.id), floorY - 16, floorY - 12, dt, 180, 380);
         }
       } else if (pet.id === 'seahorse') {
+        const lv = petLevel(pet.id);
         const trList = Array.isArray(world.treasures) ? world.treasures : [];
         let target = pet.gemTarget && trList.includes(pet.gemTarget) ? pet.gemTarget : null;
         if (!target) {
@@ -871,21 +970,47 @@
           pet.gemTarget = target;
         }
         if (target) {
-          const len = steerPet(pet, target.x, target.y, 188, dt, 5.5);
+          const len = steerPet(pet, target.x, target.y, 188 * petSpdMul(pet.id), dt, 5.5);
           pet.stamina = Math.max(0, pet.stamina - 2.6 * dt);
           pet.hunger = Math.max(0, pet.hunger - 0.55 * dt);
           if (len < 42) {
             const idx = world.treasures.indexOf(target);
-            if (idx >= 0) { window.collectTreasure?.(idx, 'Cá Ngựa Lam'); pet.workCount++; }
+            if (idx >= 0) {
+              const bonusPct = lv >= 3 ? 0.30 : lv >= 2 ? 0.15 : 0;
+              const trVal = target.value || 40;
+              window.collectTreasure?.(idx, 'Cá Ngựa Lam');
+              if (bonusPct > 0 && isSurvival()) {
+                const extra = Math.max(5, Math.round(trVal * bonusPct));
+                window.FishEconomy?.credit?.(extra, 'Thưởng Cá Ngựa Lv.' + lv);
+                addPopup(pet.x, pet.y - 26, `+${extra} xu!`, '#fde047');
+              }
+              pet.workCount++;
+            }
             pet.gemTarget = null;
           }
         } else {
           pet.stamina = Math.min(100, pet.stamina + 3.2 * dt);
-          patrolPet(pet, 68, WATER_TOP + 120, floorY - 100, dt);
+          patrolPet(pet, 68 * petSpdMul(pet.id), WATER_TOP + 120, floorY - 100, dt);
         }
       } else if (pet.id === 'dolphin') {
-        patrolPet(pet, 138, WATER_TOP + 120, Math.max(WATER_TOP + 220, floorY - 220), dt, 320, 620);
-        world.o2 = Math.min(100, world.o2 + 0.35 * dt);
+        const lv = petLevel(pet.id);
+        patrolPet(pet, 138 * petSpdMul(pet.id), WATER_TOP + 120, Math.max(WATER_TOP + 220, floorY - 220), dt, 320, 620);
+        world.o2 = Math.min(100, world.o2 + (lv >= 3 ? 0.78 : lv >= 2 ? 0.56 : 0.35) * dt);
+        if (lv >= 2) {
+          const calmRate = (lv >= 3 ? 6.0 : 3.5) * dt;
+          for (const f of world.fishes) {
+            if (f.dynamics && f.dynamics.stress > 0 && Math.abs(f.x - pet.x) < 230 && Math.abs(f.y - pet.y) < 180) {
+              f.dynamics.stress = Math.max(0, f.dynamics.stress - calmRate);
+            }
+          }
+          if (lv >= 3 && world.eventState?.active === 'diver_thief' && Array.isArray(world.eventState.actors)) {
+            for (const a of world.eventState.actors) {
+              if (a && a.hp > 0 && Math.hypot(a.x - pet.x, a.y - pet.y) < 220) {
+                a.vx = (a.vx || 0) * 0.72; a.vy = (a.vy || 0) * 0.72;
+              }
+            }
+          }
+        }
         pet.stamina = Math.max(0, pet.stamina - 1.9 * dt);
         pet.hunger = Math.max(0, pet.hunger - 0.45 * dt);
         if (pet.cd <= 0) {
@@ -904,9 +1029,11 @@
           pet.y = clamp(pet.y + pet.vy * dt + Math.sin(world.timeSec * 2.2 + pet.phase) * 6 * dt, WATER_TOP + 58, floorY - 28);
           continue;
         }
+        const lv = petLevel(pet.id);
         const foodType = pet.id === 'maid_meat' ? 'meat' : 'pellet';
         const isMeat = foodType === 'meat';
-        const cost = isMeat ? (window.FishEconomy?.COST?.meat || 12) : (window.FishEconomy?.COST?.feed || 5);
+        const rawCost = isMeat ? (window.FishEconomy?.COST?.meat || 12) : (window.FishEconomy?.COST?.feed || 5);
+        const cost = Math.max(1, Math.round(rawCost * (lv >= 3 ? 0.65 : lv >= 2 ? 0.80 : 1)));
         const allowFighterMeat = pet.id === 'maid_meat' && !hasPet('maid_pellet');
         const maidEligible = f => {
           if (!f || f.isBoss || f.isArenaNpc || f.isKeeper || f.onDryRock || f.hiddenInCave || f.hp <= 0) return false;
@@ -956,10 +1083,11 @@
                 }
               }
               target._maidFedAt = world.timeSec;
+              if (lv >= 3 && target.dynamics) target.dynamics.stress = Math.max(0, target.dynamics.stress - 10);
               pet.maidTargetUid = null;
               pet.workCount++;
-              pet.pauseUntil = world.timeSec + 4.0;
-              pet.cd = 4.5;
+              pet.pauseUntil = world.timeSec + (lv >= 3 ? 2.4 : lv >= 2 ? 3.2 : 4.0);
+              pet.cd = lv >= 3 ? 2.6 : lv >= 2 ? 3.5 : 4.5;
               fxPuffs.push({ x: dropX, y: dropY, col: isMeat ? '#fca5a5' : '#fde047', r: 6.5, life: 0.7, max: 0.7 });
               addPopup(pet.x, pet.y - 36, isMeat ? '🍖 Rải thịt từ trên cao!' : '🥣 Rải cám từ trên cao!', isMeat ? '#fda4af' : '#fde047');
               soundEffect(isMeat ? 'meat' : 'feed', dropX, dropY);
@@ -974,8 +1102,24 @@
           patrolPet(pet, 74, WATER_TOP + 95, Math.min(floorY - 260, WATER_TOP + 360), dt);
         }
       } else if (pet.id === 'reindeer') {
+        const lv = petLevel(pet.id);
         pet.stamina = Math.min(100, pet.stamina + 3.2 * dt);
-        patrolPet(pet, 94, WATER_TOP + 115, floorY - 115, dt);
+        patrolPet(pet, 94 * petSpdMul(pet.id), WATER_TOP + 115, floorY - 115, dt);
+        if (lv >= 2 && isSurvival() && world.nh3 < 35 && (world.dayCount || 1) > lastReindeerGiftDay && world.dayFloat > 0.35) {
+          lastReindeerGiftDay = world.dayCount || 1;
+          const gift = lv >= 3 ? 260 : 120;
+          window.FishEconomy?.credit?.(gift, 'Quà hàng ngày Tuần Lộc Lv.' + lv);
+          addPopup(pet.x, pet.y - 34, `🎁 +${gift} xu!`, '#fde047');
+          window.addLog?.(`🦌 Tuần Lộc Lv.${lv} tặng quà bể sạch <b>+${gift} xu</b>!`, 'birth');
+        }
+        if (lv >= 3) {
+          for (const f of world.fishes) {
+            if (Math.abs(f.x - pet.x) < 220 && Math.abs(f.y - pet.y) < 180) {
+              f.stamina = Math.min(100, (f.stamina ?? 100) + 4 * dt);
+              if (f.dynamics && f.dynamics.stress > 0) f.dynamics.stress = Math.max(0, f.dynamics.stress - 3 * dt);
+            }
+          }
+        }
         if (pet.cd <= 0) {
           pet.cd = 0.85;
           fxPuffs.push({ x: pet.x - pet.dir * 26, y: pet.y - 6, col: '#fde047', r: 3.4, life: 0.55, max: 0.55 });
@@ -1108,18 +1252,26 @@
 
   function shopHtml(cash) {
     const owned = new Set(ownedList());
-    return `<div class="tide-bm-head" style="margin-top:12px"><h3>🐾 Pet Hệ Sinh Thái (Vĩnh Viễn · Tối đa 1/loài)</h3><small>Tự dọn chất thải đáy, rải cám/thịt cho cá đói, gom ngọc, sục O₂ &amp; Tuần Lộc miễn phí tặng quà bạn bè</small></div><div class="tide-stock">${PET_IDS.map(id => {
+    return `<div class="tide-bm-head" style="margin-top:12px"><h3>🐾 Pet Hệ Sinh Thái (Vĩnh Viễn · Nâng cấp tới Lv.3)</h3><small>Tự dọn đáy, rải cám/thịt từ trên cao, gom ngọc, sục O₂, Tuần Lộc tặng quà &amp; mở khóa kỹ năng mới bằng xu</small></div><div class="tide-stock">${PET_IDS.map(id => {
       const d = PET_DEFS[id];
       const has = owned.has(id);
       const rev = has && isReviving(id);
-      const btnText = rev
-        ? `⏳ Hồi sinh (~${reviveLeftPct(id)}% ngày)`
-        : d.free
-          ? '🎁 Miễn phí · Sẵn trong bể'
-          : has
-            ? '✅ Đang nuôi trong bể'
-            : `<img src="ui/hf/coin.png" alt="">${window.FishEconomy?.fmt?.(d.price) || d.price + ' xu'} · Mua`;
-      return `<article><img src="${d.icon}" alt="${d.name}"><div><b>${d.name}</b><small>${d.role}</small><button class="hf-btn ${has ? 'hf-btn-blue' : 'hf-btn-green'}" onclick="EcoCrew.buyPet('${id}')" ${has || (isSurvival() && cash < d.price) ? 'disabled' : ''}>${btnText}</button></div></article>`;
+      const lv = petLevel(id);
+      const nextCost = lv < 3 ? PET_UPG_COSTS[lv] : 0;
+      const revCost = instantReviveCost(id);
+      const skills = PET_SKILLS[id] || [];
+      let actionBtn = '';
+      if (!has) {
+        actionBtn = `<button class="hf-btn hf-btn-green" onclick="EcoCrew.buyPet('${id}')" ${isSurvival() && cash < d.price ? 'disabled' : ''}><img src="ui/hf/coin.png" alt="">${window.FishEconomy?.fmt?.(d.price) || d.price + ' xu'} · Mua</button>`;
+      } else if (rev) {
+        actionBtn = `<button class="hf-btn hf-btn-yellow" onclick="EcoCrew.instantRevivePet('${id}')" ${isSurvival() && cash < revCost ? 'disabled' : ''}>⚡ Hồi sinh ngay (${window.FishEconomy?.fmt?.(revCost) || revCost + ' xu'})</button>`;
+      } else if (lv < 3) {
+        actionBtn = `<button class="hf-btn hf-btn-yellow" onclick="EcoCrew.upgradePet('${id}')" ${isSurvival() && cash < nextCost ? 'disabled' : ''}>⭐ Lên Lv.${lv + 1} · ${window.FishEconomy?.fmt?.(nextCost) || nextCost + ' xu'}</button>`;
+      } else {
+        actionBtn = `<button class="hf-btn hf-btn-blue" disabled>👑 Tối thượng (Lv.3)</button>`;
+      }
+      const extraHint = has && lv < 3 ? `<small style="color:#fde047">⭐ Lv.${lv + 1}: ${skills[lv - 1]}</small>` : (has && lv >= 3 ? `<small style="color:#86efac">👑 ${skills[1]}</small>` : '');
+      return `<article><img src="${d.icon}" alt="${d.name}"><div><b>${d.name}${has ? ' · Lv.' + lv : ''}</b><small>${d.role}</small>${extraHint}${actionBtn}</div></article>`;
     }).join('')}</div>`;
   }
 
@@ -1128,10 +1280,14 @@
     PET_IDS,
     hasPet,
     ownedList,
+    petLevel,
     validPets,
     validRevive,
+    validLevels,
     isReviving,
     buyPet,
+    upgradePet,
+    instantRevivePet,
     toggleSandboxPet,
     setPetOrder,
     damagePet,

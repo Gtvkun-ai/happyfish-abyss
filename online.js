@@ -3,7 +3,7 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
-  const CLIENT_BUILD = '20261209z76';
+  const CLIENT_BUILD = '20261209z77';
   const UPDATE_POLL_MS = 45000;
   let updateReloading = false;
   let updatePollTimer = null;
@@ -62,7 +62,7 @@
   let authMode = 'login';
   let marketTab = 'browse';
   let marketSearch = '';
-  let marketSort = 'newest';
+  let marketSort = 'recommended';
   let cachedListings = [];
   let cachedMyListings = [];
   let cachedInbox = [];
@@ -587,13 +587,59 @@
   }
 
   function setMarketSort(s) {
-    marketSort = s || 'newest';
+    marketSort = s || 'recommended';
     renderMarketBody();
   }
 
-  function fishTagsHtml(rec, hasCrown) {
+  function evaluateFishScore(rec, speciesId, hasCrown) {
+    const sid = Number(speciesId ?? rec?.id);
+    const sp = getSpecies()[sid];
+    const p = sp?.profile || (typeof window !== 'undefined' && window.FISH_BUNDLE?.find?.(e => Number(e.id) === sid)?.profile) || {};
+    const g = rec?.genes || {};
+    const lv = Math.max(1, Math.min(5, Math.floor(Number(rec?.level) || 1)));
+    const gen = Math.max(0, Math.floor(Number(rec?.generation) || 0));
+    const growth = Math.max(0.25, Math.min(1.4, Number(rec?.growth) || 1));
+    const sizeG = Number(g.sizeGene) || 1;
+    const speedG = Number(g.speedGene) || 1;
+    const immG = Number(g.immuneGene) || 1;
+    const evo = typeof window !== 'undefined' && window.getEvoTier ? window.getEvoTier(lv) : null;
+    const dmgMul = evo?.dmgMul ?? (1 + (lv - 1) * 0.35);
+    const hpMul = evo?.hpMul ?? (1 + (lv - 1) * 0.4);
+    const realAtk = Math.round((p.atk || 10) * growth * sizeG * dmgMul);
+    const realHp = Math.round((p.hp || 90) * growth * sizeG * hpMul);
+    const groupBonus = p.group === 'predator' ? 190 : p.group === 'fighter' ? 120 : p.group === 'bottom' ? 65 : p.group === 'support' ? 35 : 0;
+    const mutCount = Array.isArray(g.mutations) ? g.mutations.length : 0;
+    const hasColor = !!g.colorLabel;
+    const crown = !!(hasCrown || rec?.kingCrown);
+    const kills = Math.min(10, Math.max(0, Number(rec?.kills) || 0));
+    const baseSpecPrice = typeof FishEconomy?.price === 'function' ? FishEconomy.price(sid) : 90;
+    const safePrice = Number.isFinite(baseSpecPrice) ? baseSpecPrice : 90;
+    const geneScore = (sizeG - 1) * 280 + (speedG - 1) * 200 + (immG - 1) * 140;
+    const powerScore = Math.round(
+      ((p.hp || 90) * 0.45 + (p.atk || 10) * 4.2 + groupBonus) * (1 + (lv - 1) * 0.32)
+      + realAtk * 3
+      + realHp * 0.25
+      + geneScore
+      + (crown ? 340 : 0)
+      + mutCount * 115
+      + (hasColor ? 150 : 0)
+      + (gen > 0 ? 60 + Math.min(8, gen) * 18 : 0)
+      + kills * 24
+      + (rec?.stunted ? -160 : 0)
+    );
+    const fairVal = Math.max(25, Math.round(
+      safePrice * 0.55 * (1 + (lv - 1) * 0.4) * (1 + mutCount * 0.25 + (hasColor ? 0.65 : 0))
+      * (gen > 0 ? 1.2 : 1) * (crown ? 1.45 : 1)
+    ));
+    return { powerScore, realAtk, realHp, mutCount, hasColor, crown, gen, lv, fairVal, group: p.group || '' };
+  }
+
+  function fishTagsHtml(rec, hasCrown, evalInfo) {
     const tags = [];
     if (hasCrown || rec?.kingCrown) tags.push('<span class="online-tag crown">👑 Vua Biển</span>');
+    if (evalInfo) {
+      tags.push(`<span class="online-tag power">⚔️ ${evalInfo.realAtk} · ❤️ ${evalInfo.realHp}</span>`);
+    }
     const muts = rec?.genes?.mutations;
     if (Array.isArray(muts) && muts.length) {
       tags.push(`<span class="online-tag">🧬 ${muts.length} đột biến</span>`);
@@ -605,47 +651,68 @@
   }
 
   function renderBrowseTab() {
-    let list = cachedListings.slice();
+    let entries = cachedListings.map(item => {
+      const ev = evaluateFishScore(item.fish_json, item.species_id, item.has_crown);
+      const rem = formatRemaining(item.expires_at);
+      const dealRatio = ev.fairVal / Math.max(1, Number(item.price) || 1);
+      const markupPenalty = dealRatio < 0.25 ? -260 : dealRatio < 0.45 ? -90 : 0;
+      const dealBonus = !rem.expired && dealRatio >= 0.85 ? Math.min(180, Math.round((dealRatio - 0.7) * 220)) : 0;
+      const recScore = (rem.expired ? -100000 : 0) + ev.powerScore + dealBonus + markupPenalty;
+      return { item, ev, rem, dealRatio, recScore };
+    });
     if (marketSearch) {
-      list = list.filter(x => {
-        const spName = getSpecies()[x.species_id]?.profile?.vi || '';
-        return (x.fish_name + ' ' + spName + ' ' + x.seller_name).toLowerCase().includes(marketSearch);
+      entries = entries.filter(({ item }) => {
+        const spName = getSpecies()[item.species_id]?.profile?.vi || '';
+        return (item.fish_name + ' ' + spName + ' ' + item.seller_name).toLowerCase().includes(marketSearch);
       });
     }
-    if (marketSort === 'price_asc') list.sort((a, b) => a.price - b.price);
-    else if (marketSort === 'price_desc') list.sort((a, b) => b.price - a.price);
-    else if (marketSort === 'expiring') list.sort((a, b) => new Date(a.expires_at) - new Date(b.expires_at));
+    if (marketSort === 'recommended') {
+      entries.sort((a, b) => b.recScore - a.recScore || a.item.price - b.item.price);
+    } else if (marketSort === 'power_desc') {
+      entries.sort((a, b) => Number(a.rem.expired) - Number(b.rem.expired) || b.ev.powerScore - a.ev.powerScore || a.item.price - b.item.price);
+    } else if (marketSort === 'price_asc') {
+      entries.sort((a, b) => a.item.price - b.item.price);
+    } else if (marketSort === 'price_desc') {
+      entries.sort((a, b) => b.item.price - a.item.price);
+    } else if (marketSort === 'expiring') {
+      entries.sort((a, b) => new Date(a.item.expires_at) - new Date(b.item.expires_at));
+    }
 
     const cash = FishEconomy.account().cash;
     const controls = `
       <div class="online-filters">
         <input type="text" placeholder="🔍 Tìm tên cá, loài hoặc người bán..." value="${esc(marketSearch)}" oninput="HappyOnline.setMarketFilter(this.value)">
         <select onchange="HappyOnline.setMarketSort(this.value)">
-          <option value="newest" ${marketSort === 'newest' ? 'selected' : ''}>Mới đăng nhất</option>
-          <option value="price_asc" ${marketSort === 'price_asc' ? 'selected' : ''}>Giá thấp → cao</option>
-          <option value="price_desc" ${marketSort === 'price_desc' ? 'selected' : ''}>Giá cao → thấp</option>
-          <option value="expiring" ${marketSort === 'expiring' ? 'selected' : ''}>Sắp hết hạn 3 ngày</option>
+          <option value="recommended" ${marketSort === 'recommended' ? 'selected' : ''}>⭐ Đề xuất cá mạnh ngon</option>
+          <option value="power_desc" ${marketSort === 'power_desc' ? 'selected' : ''}>💪 Cá mạnh nhất</option>
+          <option value="newest" ${marketSort === 'newest' ? 'selected' : ''}>🆕 Mới đăng nhất</option>
+          <option value="price_asc" ${marketSort === 'price_asc' ? 'selected' : ''}>💰 Giá thấp → cao</option>
+          <option value="price_desc" ${marketSort === 'price_desc' ? 'selected' : ''}>💎 Giá cao → thấp</option>
+          <option value="expiring" ${marketSort === 'expiring' ? 'selected' : ''}>⏳ Sắp hết hạn 3 ngày</option>
         </select>
         <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.refreshMarketData()">🔄 Làm mới</button>
       </div>
     `;
 
     if (loadingMarket) return controls + '<div class="online-empty">⏳ Đang tải Chợ Cá Online...</div>';
-    if (!list.length) return controls + '<div class="online-empty">Chưa có cá nào đang treo bán. Hãy sang tab <b>📤 Treo Bán Cá</b> để đăng bán cá hiếm của bạn!</div>';
+    if (!entries.length) return controls + '<div class="online-empty">Chưa có cá nào đang treo bán. Hãy sang tab <b>📤 Treo Bán Cá</b> để đăng bán cá hiếm của bạn!</div>';
 
-    const cards = list.map(item => {
+    const cards = entries.map(({ item, ev, rem, dealRatio }, idx) => {
       const sp = getSpecies()[item.species_id];
       const icon = sp?.iconUrl || 'icons/pwa-192.png';
       const spVi = sp?.profile?.vi || ('Loài #' + item.species_id);
-      const rem = formatRemaining(item.expires_at);
       const isOwn = item.seller_id === user.id;
       const canAfford = cash >= item.price;
+      const isTopRec = !rem.expired && (ev.crown || ev.mutCount >= 2 || ev.powerScore >= 680 || ((marketSort === 'recommended' || marketSort === 'power_desc') && idx < 3 && ev.powerScore >= 320));
+      const isGoodDeal = !rem.expired && dealRatio >= 0.9 && ev.powerScore >= 300;
+      const recPill = isTopRec ? '<span class="online-tag rec">⭐ Cá mạnh ngon</span>' : '';
+      const dealPill = isGoodDeal ? '<span class="online-tag deal">💎 Giá hời</span>' : '';
       const btn = isOwn
         ? `<button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.reclaimListing('${item.id}')">↩️ Gỡ chợ</button>`
         : `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" ${!canAfford || rem.expired ? 'disabled' : ''} onclick="HappyOnline.buyListing('${item.id}')">${canAfford ? '🛒 Mua ngay' : 'Thiếu xu'}</button>`;
 
       return `
-        <div class="online-card ${isOwn ? 'is-own' : ''}">
+        <div class="online-card ${isOwn ? 'is-own' : isTopRec ? 'is-featured' : ''}">
           <div class="online-card-top">
             <img class="online-card-ico" src="${esc(icon)}" alt="">
             <div class="online-card-meta">
@@ -655,7 +722,7 @@
             </div>
           </div>
           <div class="online-tags">
-            ${fishTagsHtml(item.fish_json, item.has_crown)}
+            ${recPill}${dealPill}${fishTagsHtml(item.fish_json, item.has_crown, ev)}
             <span class="online-tag timer ${rem.urgent ? 'urgent' : ''}">⏳ ${rem.text}</span>
           </div>
           <div class="online-card-foot">
@@ -671,28 +738,39 @@
 
   function renderSellTab() {
     const w = getWorld();
-    const eligible = (w?.fishes || []).filter(f => !f.isBoss && !f.isKeeper && !f.favorite && f.hp > 0);
+    const eligible = (w?.fishes || [])
+      .filter(f => !f.isBoss && !f.isKeeper && !f.favorite && f.hp > 0)
+      .map(f => ({ f, ev: evaluateFishScore(f, f.id, f.kingCrown), npcVal: Math.max(10, FishEconomy.sellPrice(f)) }))
+      .sort((a, b) => b.ev.powerScore - a.ev.powerScore || b.npcVal - a.npcVal);
     const inRaid = !!(w?.eventState?.active && window.isRaidEvent?.());
 
     const tankSection = inRaid
       ? '<div class="online-empty">⚔️ Đang có Raid Boss — không thể ký gửi cá lên chợ lúc này!</div>'
       : !eligible.length
         ? '<div class="online-empty">Không có cá đủ điều kiện treo bán (cá đang gắn ⭐ Yêu thích, Boss hoặc Pet sẽ được bảo vệ).</div>'
-        : eligible.map(f => {
+        : eligible.map(({ f, ev, npcVal }, idx) => {
             const sp = getSpecies()[f.id];
-            const npcVal = Math.max(10, FishEconomy.sellPrice(f));
-            const suggested = Math.max(20, Math.round(npcVal * 1.4 / 10) * 10);
+            const isTopPick = idx < 3 || ev.crown || ev.mutCount >= 1 || ev.hasColor || ev.powerScore >= 520;
+            const suggested = Math.max(20, Math.round(npcVal * (isTopPick ? 1.5 : 1.35) / 10) * 10);
+            const badges = [
+              idx === 0 ? '<span class="online-tag rec">🔥 Đề xuất #1</span>' : (isTopPick ? '<span class="online-tag rec">⭐ Cá mạnh</span>' : ''),
+              ev.crown ? '<span class="online-tag crown">👑 Vua Biển</span>' : '',
+              ev.mutCount ? `<span class="online-tag">🧬 ${ev.mutCount} đột biến</span>` : '',
+              ev.hasColor ? `<span class="online-tag">🎨 ${esc(f.genes.colorLabel)}</span>` : '',
+            ].filter(Boolean).join('');
             return `
-              <div class="online-list-row">
+              <div class="online-list-row ${isTopPick ? 'is-featured' : ''}">
                 <div class="online-card-top" style="flex:1;min-width:190px">
                   <img class="online-card-ico" src="${esc(sp?.iconUrl || 'icons/pwa-192.png')}" alt="">
                   <div class="online-card-meta">
                     <b>${esc(f.name)} ${f.kingCrown ? '👑' : ''}</b>
-                    <small>${esc(sp?.profile?.vi || 'Cá')} · Lv.${f.level || 1} · F${f.generation || 0} · Giá NPC ~${fmtXu(npcVal)}</small>
+                    <small>${esc(sp?.profile?.vi || 'Cá')} · Lv.${f.level || 1} · F${f.generation || 0} · ⚔️ ${ev.realAtk} · ❤️ ${ev.realHp} · NPC ~${fmtXu(npcVal)}</small>
+                    ${badges ? `<div class="online-tags">${badges}</div>` : ''}
                   </div>
                 </div>
-                <div style="display:flex;align-items:center;gap:6px">
+                <div class="online-sell-ctrl">
                   <input id="listPrice_${f.uid}" type="number" min="10" max="10000000" step="10" value="${suggested}" aria-label="Giá bán">
+                  <span class="online-xu-unit">xu</span>
                   <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.listFish(${f.uid})">📌 Treo 3 ngày</button>
                 </div>
               </div>
@@ -730,8 +808,8 @@
 
     return `
       <div class="online-msg" style="margin-bottom:8px">📌 Cá treo lên chợ sẽ tạm rời bể và hiển thị trong <b>3 ngày ngoài đời (72 giờ)</b>. Nếu không ai mua, cá tự động rớt về <b>Hộp Thư</b> để bạn thu hồi nguyên gen &amp; cấp. Phí giao dịch chợ: <b>5%</b> khi bán thành công.</div>
-      <div class="online-section-title">🐟 Chọn cá trong bể để ký gửi lên chợ</div>
-      <div style="max-height:24vh;overflow-y:auto;padding-right:2px">${tankSection}</div>
+      <div class="online-section-title">🐟 Chọn cá trong bể để ký gửi lên chợ <span class="online-tag rec" style="margin-left:auto">⭐ Đề xuất cá mạnh ngon lên đầu</span></div>
+      <div class="online-sell-list">${tankSection}</div>
       <div class="online-section-title">📋 Lịch sử treo bán của tôi (${cachedMyListings.length})</div>
       ${myRows}
     `;
@@ -741,7 +819,7 @@
     if (loadingMarket) return '<div class="online-empty">⏳ Đang kiểm tra Hộp Thư...</div>';
     if (!cachedInbox.length) return '<div class="online-empty">📬 Hộp Thư trống! Tiền bán cá, cá mua được hoặc cá hết hạn 3 ngày rớt về sẽ nằm ở đây.</div>';
 
-    return `<div style="max-height:52vh;overflow-y:auto">${cachedInbox.map(item => {
+    return `<div class="online-inbox-list">${cachedInbox.map(item => {
       const isCoins = item.kind === 'coins';
       const sp = !isCoins && item.fish_json ? getSpecies()[item.fish_json.id] : null;
       const icon = isCoins ? 'ui/hf/coins5.png' : (sp?.iconUrl || 'icons/pwa-192.png');
@@ -1442,7 +1520,9 @@
     const w = getWorld();
     const cash = Math.max(0, Math.round(Number(FishEconomy.account?.().cash) || 0));
     const inRaid = !!(w?.eventState?.active && window.isRaidEvent?.());
-    const giftableFish = (w?.fishes || []).filter(f => !f.isBoss && !f.isKeeper && !f.favorite && f.hp > 0);
+    const giftableFish = (w?.fishes || [])
+      .filter(f => !f.isBoss && !f.isKeeper && !f.favorite && f.hp > 0)
+      .sort((a, b) => evaluateFishScore(b, b.id, b.kingCrown).powerScore - evaluateFishScore(a, a.id, a.kingCrown).powerScore);
 
     const headHtml = `
       <div class="online-bar" style="margin-bottom:8px;justify-content:space-between;flex-wrap:wrap;gap:8px">

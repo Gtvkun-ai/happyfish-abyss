@@ -166,7 +166,7 @@
 
 </style>
 <link rel="stylesheet" href="aquarium-ui.css?v=20261210oxy5">
-<link rel="stylesheet" href="abyssdex.css?v=20261210oxy4">
+<link rel="stylesheet" href="abyssdex.css?v=20261210responsive1">
 <link rel="stylesheet" href="ecosystem.css?v=20261209z5">
 <link rel="stylesheet" href="seasons.css?v=1">
 </head>
@@ -375,11 +375,11 @@
 
 <!-- Hidden Host Panel (Press H to open/close; NEVER shown to viewers on ?live=1!) -->
 <dialog id="ecoPanel" class="eco-panel hf-dialog" aria-labelledby="ecoTitle"><header><h2><img class="hf-title-ico" src="ui/hf/crown.png" alt=""><span id="ecoTitle">Tài chính &amp; Nâng cấp Bể</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="ecoStats"></p><p id="ecoBiome" class="lw-biome"></p><div id="ecoUpgrades" class="eco-upgrades"></div><section id="aerationUpgrades" class="aeration-upgrades" aria-label="Nâng cấp oxy"></section><div id="ecoSoulAltar" class="eco-soul-altar"></div><p>Sinh tồn: Tiệm Mira bán 4 cá giống lẻ mỗi ngày (đổi lúc 00:00). Tự gây giống, lặn tàu ngầm hoặc giao dịch Chợ Cá Online để săn cặp hiếm — cá sinh tại bể (F1+) nhận buff HP bản địa &amp; kháng bệnh cao hơn.</p><p>Chi phí: cám 5 · thịt 12 · thay nước 25 · thuốc 35 · rong 65 · mưa bọ 20 · đổi map 100 · sục O₂ tính theo thiết bị/30s mô phỏng.</p><div class="eco-actions"><button class="hf-btn hf-btn-green" onclick="FishEconomy.openSell()">Bán cá trong bể</button><button class="hf-btn hf-btn-blue" onclick="FishEconomy.manualSave()">Lưu ngay</button><button class="hf-btn hf-btn-yellow" onclick="FishEconomy.download()">Xuất bể JSON</button><button class="hf-btn" onclick="document.getElementById('ecoFile').click()">Nhập bể JSON</button><input id="ecoFile" type="file" accept=".json,application/json" hidden onchange="FishEconomy.upload(this.files[0])"></div><small>Đóng trang không làm cá già hoặc đói. Dữ liệu bể tự động đồng bộ lên Cloud.</small></dialog>
-<dialog id="abyssDex" aria-labelledby="dexTitle">
+<dialog id="abyssDex" aria-labelledby="dexTitle" data-dex-view="catalog">
   <div class="dex-shell">
     <header class="dex-head"><div><div class="dex-kicker">SỔ TAY NHÀ THÁM HIỂM</div><h2 id="dexTitle">AbyssDex</h2><small>Bách khoa sinh vật sống · Ấn bản thực địa</small></div><button class="dex-close" type="button" onclick="closeAbyssDex()" aria-label="Đóng sổ">×</button></header>
     <div class="dex-progress" id="dexProgress"></div>
-    <div class="dex-layout"><aside class="dex-catalog"><div class="dex-filters"><input id="dexSearch" placeholder="Tìm tên / số hồ sơ" aria-label="Tìm loài"><select id="dexGroup" aria-label="Nhóm loài"><option value="all">Mọi nhóm</option><option value="predator">Săn mồi</option><option value="fighter">Chiến binh</option><option value="prey">Cá đàn</option><option value="bottom">Tầng đáy</option><option value="support">Dọn bể</option></select><select id="dexFilter" aria-label="Tiến trình"><option value="all">Tất cả</option><option value="seen">Đã gặp</option><option value="unknown">Chưa gặp</option><option value="complete">Đủ tập tính</option></select></div><div id="dexList"></div></aside><main id="dexDetail"></main></div>
+    <div class="dex-layout"><aside class="dex-catalog"><div class="dex-filters"><input id="dexSearch" placeholder="Tìm tên / số hồ sơ" aria-label="Tìm loài"><select id="dexGroup" aria-label="Nhóm loài"><option value="all">Mọi nhóm</option><option value="predator">Săn mồi</option><option value="fighter">Chiến binh</option><option value="prey">Cá đàn</option><option value="bottom">Tầng đáy</option><option value="support">Dọn bể</option></select><select id="dexFilter" aria-label="Tiến trình"><option value="all">Tất cả</option><option value="seen">Đã gặp</option><option value="unknown">Chưa gặp</option><option value="complete">Đủ tập tính</option></select></div><div id="dexList"></div></aside><div class="dex-detail-pane"><button id="dexBack" type="button">← Danh sách loài</button><main id="dexDetail"></main></div></div>
     <footer class="dex-footer"><small id="dexStorage"></small><button type="button" id="dexExport">Xuất sổ</button><button type="button" id="dexImport">Nhập sổ</button><input id="dexFile" type="file" accept=".json,application/json" hidden style="display:none"></footer>
   </div>
 </dialog>
@@ -430,7 +430,7 @@
 <script src="arena.js?v=20261209z37"></script>
 <script src="audio.js?v=20261209z5"></script>
 <script src="abyssdex_data.js?v=dex2"></script>
-<script src="abyssdex.js?v=20261210oxy4"></script>
+<script src="abyssdex.js?v=20261210responsive1"></script>
 <script src="economy.js?v=20261210oxy6"></script>
 <script src="gems.js?v=20261209z5"></script>
 <script src="cast.js?v=20261209z80"></script>
@@ -447,7 +447,7 @@
 <script src="npc_tanks.js?v=20261209z17"></script>
 <script src="festival_stage.js?v=20261209z60"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="online.js?v=20261210oxy7"></script>
+<script src="online.js?v=20261210oxy8"></script>
 
 </body>
 </html>

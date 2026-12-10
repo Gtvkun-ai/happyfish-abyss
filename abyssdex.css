@@ -17,3 +17,57 @@
 #abyssDex .dex-personality>small{display:block;line-height:1.45;margin-top:6px}
 #abyssDex .dex-tip-box{margin-top:10px;padding:8px 11px;border-radius:7px;background:#1c3541;border:1px dashed #446b78;font-size:12px;line-height:1.5;color:#cde0dd;display:grid;gap:4px}
 @media(max-width:650px){#abyssDex .dex-pers-grid{grid-template-columns:1fr}}
+/* AbyssDex field edition — responsive creature-first layout. */
+#abyssDex{--dex-bg:#102833;--dex-line:#305360;--dex-accent:#9cdece;width:min(1420px,96vw);max-width:96vw;height:min(900px,94dvh);max-height:94dvh;border-radius:14px;color:#e7f1ef;font-size:14px;box-sizing:border-box;touch-action:auto;user-select:text;}
+#abyssDex *,#abyssDex *::before,#abyssDex *::after{box-sizing:border-box}
+#abyssDex .dex-head{padding:15px 22px;background:linear-gradient(110deg,#173e49,#102833 80%)}
+#abyssDex .dex-head h2{font-size:27px;letter-spacing:-.035em}
+#abyssDex .dex-close{min-width:44px;min-height:44px;border:1px solid #365762;border-radius:10px;color:#e1f4f2}
+#abyssDex .dex-progress{gap:10px;padding:12px 18px;background:#102630}
+#abyssDex .dex-stat{padding:9px 12px!important;border:1px solid #294b57!important;border-radius:8px;background:#173440}
+#abyssDex .dex-stat strong{font-size:20px}#abyssDex .dex-bar{height:5px;border-radius:4px}#abyssDex .dex-bar i{background:linear-gradient(90deg,#4e9c99,#a0e4ce)}
+#abyssDex .dex-layout{grid-template-columns:clamp(240px,26%,340px) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#abyssDex .dex-catalog{background:#102630;border-bottom:0;border-right:1px solid var(--dex-line)}
+#abyssDex .dex-filters{padding:12px;gap:7px;grid-template-columns:1fr 1fr}#abyssDex #dexSearch{grid-column:1/-1}
+#abyssDex input,#abyssDex select{min-height:40px;font-size:13px;border-radius:7px;background:#193641}
+#abyssDex #dexList{grid-template-columns:minmax(0,1fr);gap:5px;padding:0 10px 12px;overscroll-behavior:contain;touch-action:pan-y}
+#abyssDex .dex-fish{grid-template-columns:76px minmax(0,1fr);gap:1px 9px;padding:8px;border:1px solid #294653;background:#17303b;border-radius:8px;min-height:78px;white-space:normal}
+#abyssDex .dex-fish img{width:76px;height:53px}#abyssDex .dex-fish b{font-size:13px}#abyssDex .dex-fish small{font-size:11px}#abyssDex .dex-fish.selected{background:#204753;border-color:#86c9bc;box-shadow:inset 3px 0 #9cdece}
+#abyssDex .dex-detail-pane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+#abyssDex #dexBack{display:none}
+#abyssDex #dexDetail{flex:1;min-width:0;min-height:0;padding:18px 22px 24px;overscroll-behavior:contain;touch-action:pan-y}
+#abyssDex .dex-hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid #365e6c;border-radius:12px;background:linear-gradient(90deg,#173e4d 0%,#13323e 64%,#13323e80),url(backgrounds/601051.jpg) center/cover;gap:20px;padding:18px;margin:0 0 10px;min-height:170px}
+#abyssDex .dex-portrait{width:clamp(136px,15vw,220px);height:148px;object-fit:contain;padding:9px;background:radial-gradient(ellipse at center,#6ac4cc30,transparent 72%);border:0;filter:drop-shadow(0 8px 8px #061e2b80)}
+#abyssDex .dex-portrait.dex-locked{filter:brightness(0) invert(.62) opacity(.6)}
+#abyssDex .dex-hero h2{font-size:clamp(22px,2.2vw,32px);line-height:1.16;letter-spacing:-.025em;margin:6px 0}
+#abyssDex .dex-nickname{font-size:15px!important;color:#ace1d3}#abyssDex .dex-chip{border:1px solid #48727c;background:#173742;border-radius:99px;padding:4px 9px;font-size:11px}
+#abyssDex .dex-lore-box{font-size:13px;margin:0 0 12px;background:transparent;border-left:2px solid #76b8ac;padding:7px 12px;color:#cfdfdf}
+#abyssDex .dex-actions{position:sticky;top:-18px;z-index:2;display:flex;flex-wrap:wrap;gap:5px;margin:0 0 14px;padding:5px 0 8px;background:#102833;border-bottom:1px solid #355965}
+#abyssDex .dex-actions button{flex:1 1 auto;min-height:40px;padding:8px 12px;font-size:13px;border:1px solid #34535e;border-radius:7px;color:#c2d5d7;background:#16333e;white-space:normal;line-height:1.25}
+#abyssDex .dex-actions button.dex-primary{color:#102c34;background:#9cdece;border-color:#9cdece;font-weight:750}#abyssDex .dex-actions .dex-follow{flex:0 1 auto;color:#a5d8ce;background:transparent}
+#abyssDex .dex-overview{display:grid;grid-template-columns:minmax(0, .95fr) minmax(0,1.15fr);gap:22px;align-items:start}
+#abyssDex .dex-score,#abyssDex .dex-overview>.dex-block{margin:0;padding:0;border:0;min-width:0}#abyssDex .dex-score h3,#abyssDex h3{font-size:16px;font-weight:700;color:#d7f0e9;margin-bottom:13px}
+#abyssDex .dex-score-row{display:grid;grid-template-columns:76px minmax(0,1fr) 44px;align-items:center;gap:9px;margin-bottom:13px;font-size:13px;--score:#79cbbc}
+#abyssDex .dex-score-row.atk{--score:#d89d89}#abyssDex .dex-score-row.spd{--score:#7cb6e1}#abyssDex .dex-score-row.social{--score:#b0a3d9}#abyssDex .dex-score-row.curiosity{--score:#dcc486}#abyssDex .dex-score-row.memory{--score:#83b6c9}
+#abyssDex .dex-score-row b{text-align:right;font-variant-numeric:tabular-nums}#abyssDex .dex-score-track{height:9px;border-radius:10px;background:#244552;overflow:hidden}#abyssDex .dex-score-track i{display:block;height:100%;background:var(--score);border-radius:10px}#abyssDex .dex-score>small{display:block;line-height:1.5;font-size:11px}
+#abyssDex .dex-pers-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#abyssDex .dex-pers-cell{background:#18343f;border:1px solid #33535f;border-radius:8px;padding:10px;font-size:13px;line-height:1.5}#abyssDex .dex-pers-cell small{font-size:10px;color:#9bd2c8}#abyssDex .dex-personality blockquote{font-size:13px;background:#193b45;border-left-color:#a7d9b6;padding:10px 12px;line-height:1.55}
+#abyssDex .dex-research-link{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;margin:19px 0 0;padding:12px 14px;background:#173640;border:1px solid #395c68;border-radius:9px;text-align:left;color:#d7ede7;white-space:normal;min-height:48px}#abyssDex .dex-research-link strong{font-size:12px;color:#a5ddca}
+#abyssDex .dex-footer{background:#142e39;padding:9px 18px}#abyssDex .dex-footer button{min-height:40px;border-radius:7px;background:#203e49;color:#e6f3ef;border:1px solid #43616a}#abyssDex button:focus-visible,#abyssDex input:focus-visible,#abyssDex select:focus-visible{outline:2px solid #b0e9d9;outline-offset:2px}
+@media(max-width:1100px){#abyssDex .dex-overview{grid-template-columns:1fr;gap:18px}#abyssDex .dex-hero{min-height:140px;padding:12px}#abyssDex .dex-portrait{height:122px}#abyssDex .dex-score-row{grid-template-columns:92px minmax(0,1fr) 48px}}
+@media(max-width:760px){
+ #abyssDex{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;margin:0;inset:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+ #abyssDex .dex-head{padding:9px 12px;gap:8px}#abyssDex .dex-head>div{padding-left:35px;background-size:28px}#abyssDex .dex-head h2{font-size:23px}#abyssDex .dex-head small{font-size:11px}#abyssDex .dex-head .dex-kicker{font-size:9px}
+ #abyssDex .dex-progress{gap:5px;padding:7px 9px}#abyssDex .dex-stat{display:flex;flex-direction:column;align-items:stretch;padding:6px!important;gap:4px}#abyssDex .dex-stat>small{font-size:10px;line-height:1.25}#abyssDex .dex-stat strong{font-size:17px}#abyssDex .dex-stat strong small{font-size:10px}
+ #abyssDex .dex-layout{display:flex;flex-direction:column}#abyssDex .dex-catalog,#abyssDex .dex-detail-pane{flex:1;min-height:0;width:100%;border:0}#abyssDex[data-dex-view="detail"] .dex-catalog,#abyssDex:not([data-dex-view="detail"]) .dex-detail-pane{display:none}
+ #abyssDex .dex-filters{padding:9px;gap:6px}#abyssDex input,#abyssDex select{font-size:16px;min-height:44px}#abyssDex #dexList{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 9px 12px;gap:7px}#abyssDex .dex-fish{grid-template-columns:48px minmax(0,1fr);padding:7px;gap:2px 6px;min-height:83px}#abyssDex .dex-fish img{width:48px;height:50px}#abyssDex .dex-fish b{font-size:12px}#abyssDex .dex-fish small{font-size:10px}
+ #abyssDex #dexBack{display:block;align-self:stretch;min-height:44px;text-align:left;padding:9px 14px;border:0;border-bottom:1px solid #365762;background:#173540;color:#b9e5d9;font-size:14px;border-radius:0}
+ #abyssDex #dexDetail{padding:12px 13px 24px}#abyssDex .dex-hero{gap:10px;min-height:0;padding:12px;margin-bottom:8px}#abyssDex .dex-portrait{width:104px;height:112px;padding:2px}#abyssDex .dex-hero h2{font-size:22px}#abyssDex .dex-hero small{font-size:11px}#abyssDex .dex-nickname{font-size:13px!important}#abyssDex .dex-chip{font-size:10px;padding:3px 7px}#abyssDex .dex-lore-box{font-size:13px}
+ #abyssDex .dex-actions{top:-12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:15px;gap:5px}#abyssDex .dex-actions button{min-height:44px;font-size:13px}#abyssDex .dex-actions .dex-follow{grid-column:1/-1;min-height:44px}#abyssDex .dex-overview{grid-template-columns:1fr;gap:20px}#abyssDex .dex-pers-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#abyssDex .dex-grid{gap:0 12px}#abyssDex .dex-footer{padding:6px 9px;gap:6px}#abyssDex .dex-footer small{font-size:10px}#abyssDex .dex-footer button{min-height:44px;padding:7px;font-size:12px}
+}
+@media(max-width:360px){#abyssDex #dexList{grid-template-columns:1fr}#abyssDex .dex-hero{gap:8px;padding:9px}#abyssDex .dex-portrait{width:85px;height:90px}#abyssDex .dex-hero h2{font-size:19px}#abyssDex .dex-pers-grid{grid-template-columns:1fr}#abyssDex .dex-score-row{grid-template-columns:76px minmax(0,1fr) 42px}}
+@media(max-height:540px) and (min-width:761px){#abyssDex{height:98dvh;max-height:98dvh}#abyssDex .dex-head{padding:4px 14px}#abyssDex .dex-head h2{font-size:21px}#abyssDex .dex-progress{padding:5px 12px}#abyssDex .dex-stat{padding:4px 9px!important}#abyssDex .dex-stat strong{font-size:16px}#abyssDex .dex-footer{padding:4px 12px}#abyssDex #dexDetail{padding:10px 14px}#abyssDex .dex-actions{top:-10px}}
+@media(prefers-reduced-motion:reduce){#abyssDex *{scroll-behavior:auto!important;transition:none!important}}
+@media(max-width:760px){#abyssDex .dex-actions{grid-template-columns:repeat(4,minmax(0,1fr));position:static}#abyssDex .dex-actions button{padding:6px 3px;font-size:12px}#abyssDex .dex-actions .dex-follow{min-height:38px;grid-column:1/-1} }
+@media(max-width:760px) and (max-height:540px){#abyssDex .dex-head{padding:3px 10px}#abyssDex .dex-progress{padding:4px 9px}#abyssDex .dex-stat{padding:4px!important}#abyssDex .dex-footer{padding:3px 9px}#abyssDex .dex-footer small{max-width:60%}}
+#abyssDex .dex-overview+.dex-lore-box{margin:17px 0 0;padding:9px 12px;background:#142e39;border-radius:0 6px 6px 0}
+#abyssDex .dex-hero+.dex-actions{margin-top:4px}

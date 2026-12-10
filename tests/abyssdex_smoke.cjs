@@ -25,7 +25,7 @@ const test=vm.runInContext(`(()=>{
  dexSave();const stored=JSON.parse(localStorage.getItem(DEX_KEY));const recovered=dexSanitize(stored);ok(Object.keys(recovered.species).length===50,'restore species');ok(recovered.species[1014343].obs.cure,'restore observations');
  ok(!dexSanitize({species:{999:{seen:true}}}).species[999],'reject unknown species');
  ok(dexEsc('<img onerror=x>')==='&lt;img onerror=x&gt;','safe html');
- dexSelected=1013648;dexUid=baby.uid;dexMode='individual';dexRenderDetail();ok(dexEl('dexDetail').innerHTML.includes('Nhật ký cá thể'),'individual html');dexMode='species';dexRenderDetail();ok(dexEl('dexDetail').innerHTML.includes('Nghiên cứu thực địa'),'species html');
+ dexSelected=1013648;dexUid=baby.uid;dexMode='individual';dexRenderDetail();ok(dexEl('dexDetail').innerHTML.includes('Nhật ký cá thể'),'individual html');dexMode='species';dexRenderDetail();ok(dexEl('dexDetail').innerHTML.includes('Nghiên cứu thực địa'),'species html');ok((dexEl('dexDetail').innerHTML.match(/role="meter"/g)||[]).length===6,'six stat bars');dexMode='research';dexRenderDetail();ok(dexEl('dexDetail').innerHTML.includes('Hồ sơ quần thể'),'research tab');dexMode='habits';dexRenderDetail();ok(dexEl('dexDetail').innerHTML.includes('Đặc điểm mô phỏng'),'habits tab');for(const e of DEX_ENTRIES){dexSelected=e.id;dexMode='species';dexRenderDetail();ok(!dexEl('dexDetail').innerHTML.includes('width:NaN'),'valid stats '+e.id);}
  clearTank();ok(dexStats().seen===50,'clear tank preserves research');
  return {...dexStats(),persistence:'PASS',journal:'PASS',html:'PASS',simulation:'PASS'};
 })()`,context,{timeout:30000});console.log(JSON.stringify(test,null,2));

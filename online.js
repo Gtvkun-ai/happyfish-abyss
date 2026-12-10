@@ -3,7 +3,7 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
-  const CLIENT_BUILD = '20261210eco19';
+  const CLIENT_BUILD = '20261210eco20';
   const UPDATE_POLL_MS = 45000;
   let updateReloading = false;
   let updatePollTimer = null;
@@ -1599,38 +1599,44 @@
     `;
   }
 
+  let visitLoading = false;
   async function visitFriendTank(targetId) {
     if (!sb || !user) return openAuthGate();
-    if (!window.FishEconomy?.ready?.()) return;
+    if (!window.FishEconomy?.ready?.() || visitLoading) return;
     if (targetId === user.id) { FishEconomy.notice('Bạn đang ở chính bể của mình rồi!'); return; }
-    FishEconomy.notice('👁️ Đang mở bể cá của bạn bè...');
-    const { data, error } = await sb.rpc('get_friend_tank_snapshot', { p_target_id: targetId });
-    if (error || !data?.save_json) {
-      FishEconomy.notice('Không ghé thăm được bể này: ' + (error?.message || 'Chưa có dữ liệu Cloud'));
-      return;
-    }
-    const ownBackup = visitState ? visitState.ownBackup : FishEconomy.snapshot();
-    const ok = FishEconomy.loadVisitSnapshot(data.save_json);
-    if (!ok) {
-      FishEconomy.setVisitMode(false);
-      FishEconomy.notice('⚠️ Dữ liệu bể bạn bè chưa tương thích phiên bản này');
-      return;
-    }
-    visitState = {
-      targetId,
-      displayName: data.display_name || 'Ngư Dân',
-      day: Number(data.day) || 1,
-      fishCount: Number(data.fish_count) || (getWorld()?.fishes?.length || 0),
-      ownBackup,
-      fed: false,
-      hearted: false,
-    };
+    visitLoading = true;
     document.getElementById('onlineModal')?.close?.();
-    document.getElementById('civPanel')?.close?.();
+    document.getElementById('civilizationPanel')?.close?.();
     closeFriendTank();
-    window.fitWholeMap?.();
-    renderVisitBanner();
-    FishEconomy.notice(`👁️ Đang tham quan bể của ${visitState.displayName} (chế độ chỉ xem · bể của bạn được giữ nguyên an toàn)`);
+    FishEconomy.notice('👁️ Đang tải bể cá của bạn bè...');
+    try {
+      const { data, error } = await sb.rpc('get_friend_tank_snapshot', { p_target_id: targetId });
+      if (error || !data?.save_json) {
+        FishEconomy.notice('Không ghé thăm được bể này: ' + (error?.message || 'Chưa có dữ liệu Cloud'));
+        return;
+      }
+      const ownBackup = visitState ? visitState.ownBackup : FishEconomy.snapshot();
+      const ok = FishEconomy.loadVisitSnapshot(data.save_json);
+      if (!ok) {
+        FishEconomy.setVisitMode(false);
+        FishEconomy.notice('⚠️ Dữ liệu bể bạn bè chưa tương thích phiên bản này');
+        return;
+      }
+      visitState = {
+        targetId,
+        displayName: data.display_name || 'Ngư Dân',
+        day: Number(data.day) || 1,
+        fishCount: Number(data.fish_count) || (getWorld()?.fishes?.length || 0),
+        ownBackup,
+        fed: false,
+        hearted: false,
+      };
+      window.fitWholeMap?.();
+      renderVisitBanner();
+      FishEconomy.notice(`👁️ Đang tham quan bể của ${visitState.displayName} (chế độ chỉ xem · bể của bạn được giữ nguyên an toàn)`);
+    } finally {
+      visitLoading = false;
+    }
   }
 
   async function careVisitedTank(action) {

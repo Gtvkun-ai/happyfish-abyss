@@ -24,7 +24,7 @@
 .eco-bar strong{font-size:13px;color:#ffe67a;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .eco-bar small{white-space:nowrap;color:#b8e1da;font-size:11px;padding:0 2px}
 .hf-nav-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 8px!important;border-radius:999px!important;background:linear-gradient(180deg,#2c6278,#1a4254)!important;border:1px solid #75b9ce!important;color:#f2fbff!important;font-size:11px!important;font-weight:700!important;white-space:nowrap;box-shadow:inset 0 1px rgba(255,255,255,.22),0 2px 4px rgba(0,0,0,.28)!important;cursor:pointer;transition:transform .12s,filter .12s}
-.hf-nav-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.hf-nav-btn:hover{filter:brightness(1.12)}
 .hf-nav-btn img{width:15px;height:15px;object-fit:contain;flex:none}
 .hf-nav-btn.hf-sell-trigger{background:linear-gradient(180deg,#3f9b42,#236e27)!important;border-color:#96e88f!important}
 .hf-nav-btn.hf-cast-trigger{background:linear-gradient(180deg,#0e7490,#155e75)!important;border-color:#7dd3fc!important}
@@ -114,8 +114,8 @@
 .hf-btn-blue{background-image:url(ui/hf/btn_blue.png)!important}
 .hf-btn-yellow{background-image:url(ui/hf/btn_yellow.png)!important}
 .hf-btn-red{background-image:url(ui/hf/btn_red.png)!important}
-.hf-btn:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
-.hf-btn:active:not(:disabled){transform:translateY(1px)}
+.hf-btn:hover:not(:disabled){filter:brightness(1.08)}
+.hf-btn:active:not(:disabled){filter:brightness(.95)}
 .hf-btn:disabled{background-image:url(ui/hf/btn_gray.png)!important;opacity:.72!important;cursor:not-allowed}
 .hf-btn img{width:16px;height:16px;object-fit:contain}
 .hf-btn-sm{padding:4px 11px!important;min-height:26px;font-size:11px!important}

@@ -698,8 +698,10 @@
   }
 
   function hasTrait(fish, t) {
-    if(window.EcoDynamics?.has(fish,'open')&&['territorial','caveAmbush'].includes(t))return false;
-    return fish.p.traits.includes(t);
+    if ((t === 'territorial' || t === 'caveAmbush') && fish.genes?.instincts?.length && fish.genes.instincts.includes('open')) return false;
+    let m = fish.p._trMap;
+    if (!m) { m = Object.create(null); for (const x of fish.p.traits) m[x] = true; fish.p._trMap = m; }
+    return !!m[t];
   }
 
   function playTurn(fish, newFacing) {
@@ -890,17 +892,25 @@
     updateSidebarUI();
   };
   function updateSidebarUI() {
+    const appEl = document.querySelector('.app');
+    if (appEl?.classList?.contains?.('sidebar-hidden')) {
+      const ec = document.getElementById('eggCount');
+      if (ec) ec.textContent = world.eggs.length;
+      return;
+    }
     // Leaderboard
     const apex=world.dynamics?.apex;
     const sorted = [...world.fishes].sort((a, b) => Number(b.uid===apex)-Number(a.uid===apex)||(b.kills * 100 + b.age) - (a.kills * 100 + a.age)).slice(0, 5);
     const lb = document.getElementById('leaderList');
-    const ecoSummary=document.getElementById('dynamicsOverview');if(ecoSummary)ecoSummary.innerHTML=window.EcoDynamics?.overview()||'';
-    lb.innerHTML = sorted.length ? sorted.map(f =>
+    const ecoSummary=document.getElementById('dynamicsOverview');
+    if(ecoSummary){const oh=window.EcoDynamics?.overview()||'';if(ecoSummary._lastHtml!==oh){ecoSummary._lastHtml=oh;ecoSummary.innerHTML=oh;}}
+    const lbHtml = sorted.length ? sorted.map(f =>
       `<div class="leader-item" onclick="selectFish(${f.uid})">
         <span>${f.uid===apex ? '👑 ' : ''}${escHtml(f.name)} · F${f.generation}</span>
         <span style="color:#94a3b8">💀${f.kills} · ${Math.floor(f.age)}s</span>
       </div>`
     ).join('') : '<div style="color:var(--muted)">Chưa có cá nào trong bể</div>';
+    if (lb._lastHtml !== lbHtml) { lb._lastHtml = lbHtml; lb.innerHTML = lbHtml; }
 
     const livingLines=[...world.lineages.entries()].filter(([id,line])=>line.ended===undefined).sort((a,b)=>a[1].started-b[1].started);
     const best=livingLines[0];
@@ -1632,11 +1642,11 @@
     const dt = rawDt * world.speed;
 
     if (dt > 0) {
-      // Cap substeps at 4 so 5x speed never spirals into CPU freeze on large tanks.
-      const steps=Math.min(4,Math.ceil(dt/.033)), step=dt/steps;
+      // Avoid 1x substep death spiral (1 step at 1x/2x, max 2 steps at 5x).
+      const steps=Math.min(2,Math.max(1,Math.round(dt/.045))), step=dt/steps;
       for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);window.LivingSurface?.tick(step);updateFishAI(step);updateNursery(step);window.updateTreasures?.(step);window.EcoCrew?.tick?.(step);window.updateEvents?.(step);window.updateArenaDuel?.(step);window.FishEconomy?.tick();}
       uiTick += rawDt;
-      if (uiTick > 0.25) { uiTick = 0; updateSidebarUI(); }
+      if (uiTick > 0.35) { uiTick = 0; updateSidebarUI(); }
     }
 
     window.FishEconomy?.frame();

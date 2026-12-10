@@ -8,7 +8,7 @@
  const normal=f=>f&&f.hp>0&&!f.isBoss&&!f.isKeeper&&!f.isArenaNpc&&!f.onDryRock&&!f.postSpawn;
  const warrior=f=>normal(f)&&['fighter','predator'].includes(f.p.group);
  const raw=(f,k)=>f.p?.traits?.includes(k);
- const has=(f,k)=>Array.isArray(f?.genes?.instincts)&&f.genes.instincts.includes(k);
+ const has=(f,k)=>{const a=f?.genes?.instincts;return !!(a&&a.length&&a.includes(k));};
  const cleanGenes=g=>Array.isArray(g?.instincts)?[...new Set(g.instincts.filter(k=>Object.hasOwn(defs,k)))].filter((k,i,a)=>!(k==='tyrant'&&a.includes('gentle'))).slice(0,2):[];
  const labels=f=>cleanGenes(f?.genes).map(k=>defs[k][0]);
  const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), n=()=>world.timeSec||0, clampN=(x,a,b)=>Math.max(a,Math.min(b,x));

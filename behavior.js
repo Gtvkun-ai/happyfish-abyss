@@ -8,7 +8,7 @@ const LIFE_MODES=new Set(Object.keys(LIFE_INTENTS));
 function ecologyState(){return world.everyday || (world.everyday={map:world.bgId,patches:[],nextScan:0,nextLog:0,enabled:true,stories:0});}
 function resetEveryday(keepBonds=false){const enabled=world.everyday?.enabled!==false;world.everyday={map:world.bgId,patches:[],nextScan:0,nextLog:0,enabled,stories:0};for(const f of world.fishes){const buddy=keepBonds?f.everyday?.buddyUid:null;delete f.everyday;delete f.signatureMind;resetSpeciesMind(f);if(buddy)fishDaily(f).buddyUid=buddy;}}
 function everydayLog(text){const e=ecologyState();if(world.timeSec<e.nextLog)return;e.nextLog=world.timeSec+5;e.stories++;addLog(text,'env');}
-function fishDaily(f){if(!f.everyday){const seed=((f.uid*2654435761)>>>0)/4294967296;const a=speciesState(f);f.everyday={style:a.social>.66?'Thích bạn bè':a.curiosity>.55?'Tò mò':'Thích yên tĩnh',seed,buddyUid:null,playUntil:0,playCd:world.timeSec+2+seed*9,goal:null,home:null,visit:0,waitUntil:0,surfPhase:'up',surfUntil:0,surfCd:0,raidCd:0,nextPick:0,patchId:null};}return f.everyday;}
+function fishDaily(f){if(!f.everyday){const seed=((f.uid*2654435761)>>>0)/4294967296;const a=speciesState(f);const profSocial=speciesProfile(f).social??0;const style=a.social>.66?'Thích bạn bè':(profSocial<=.1&&(hunter(f)||f.p.group==='fighter'||(f.genes?.aggressionOffset??0)>=8)?'Độc hành khó tính':a.social<=.2?'Độc hành':a.curiosity>.55?'Tò mò':'Thích yên tĩnh');f.everyday={style,seed,buddyUid:null,playUntil:0,playCd:world.timeSec+2+seed*9,goal:null,home:null,visit:0,waitUntil:0,surfPhase:'up',surfUntil:0,surfCd:0,raidCd:0,nextPick:0,patchId:null};}return f.everyday;}
 function dailyFloor(){return world.h-SAND_H-18;}
 function dailyPoint(f,x,y){return nearestFree(x,y,fishRadius(f));}
 function dailySwimmer(f){return !isCrawler(f)&&!hasTrait(f,'shrimpCleaner')&&!hasTrait(f,'amphibious')&&!hasTrait(f,'blindSonar')&&!hasTrait(f,'caveAmbush')&&!hasTrait(f,'territorial')&&!hasTrait(f,'spawningFrenzy')&&!f.isBoss&&!f.postSpawn&&!f.onDryRock;}
@@ -42,16 +42,17 @@ function dailyRaidEligible(f,isNight){
   if(hasTrait(f,'nocturnal')&&!isNight)return false;
   const er=typeof speciesEggRole==='function'?speciesEggRole(f):'hider';
   if(er==='peaceful')return false;
-  // Raiders hunt eggs when moderately hungry (<58); hiders/guardians only eat eggs when starving/stressed!
+  // Raiders sneak eggs even when fairly fed (up to 74% hunger if aggressive); hiders/guardians only when hungry/stressed!
+  const aggr=f.genes?.aggressionOffset??0;
   const stressed=(world.nh3||0)>55||(window.FishEconomy?.active?.()&&FishEconomy.load()>FishEconomy.capacity());
-  if(er==='raider')return f.hunger<(stressed?68:56);
+  if(er==='raider')return f.hunger<(stressed?80:(aggr>=10?74:64));
   if(er==='hider')return f.hunger<(stressed?38:26);
   return f.hunger<18; // guardians only in extreme starvation
 }
 function nestPersonality(f){
   const c=f.genes?.courageGene??.5, ag=f.genes?.aggressionOffset??0, st=fishDaily(f).style;
   if(c>=.72||ag>=15)return {kind:'bold',label:'🔥 Liều mạng',minHp:.20,maxSizeMul:1.85,ignoreThreat:true};
-  if(c<=.35||st==='Thích yên tĩnh')return {kind:'timid',label:'🕊️ Nhút nhát',minHp:.62,maxSizeMul:.85,ignoreThreat:false};
+  if(c<=.35||(st==='Thích yên tĩnh'&&c<.55&&!hunter(f)&&f.p.group!=='fighter'))return {kind:'timid',label:'🕊️ Nhút nhát',minHp:.62,maxSizeMul:.85,ignoreThreat:false};
   return {kind:'cautious',label:'⚖️ Thận trọng',minHp:.45,maxSizeMul:1.32,ignoreThreat:false};
 }
 function everydayChoices(f,others,offer,ctx){const e=ecologyState();if(!e.enabled)return;const a=fishDaily(f),now=world.timeSec,{threat,hpRatio,floorY,isNight,hungry,oldIntent}=ctx;const d=o=>dist(f.x,f.y,o.x,o.y);if(f.onDryRock||f.postSpawn||f.isFrenzy||f.isBoss)return;

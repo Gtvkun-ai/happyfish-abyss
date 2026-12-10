@@ -1620,6 +1620,13 @@ function updateEvents(dt) {
     if (a.hitFlash > 0) a.hitFlash = Math.max(0, a.hitFlash - dt);
 
     if (a.kind === 'boss' || a.kind === 'mimic' || a.kind === 'mushroom') {
+      if (a.hp <= 0) {
+        if (a.kind !== 'mushroom' || eventState.actors.every(o => !o || o.hp <= 0)) {
+          handleBossVictory(a, false);
+          return;
+        }
+        continue;
+      }
       const enrageMul = a.enraged ? 1.28 : 1.0;
       const cdScale = a.enraged ? 0.68 : 1.0;
 
@@ -2900,6 +2907,7 @@ function renderEventsFront(ctx) {
 }
 
 window.initEventBundle = initEventBundle;
+window.applyRaidHitToActor = applyRaidHitToActor;
 window.updateEvents = updateEvents;
 window.renderEventsBack = renderEventsBack;
 window.renderEventsSpine = renderEventsSpine;

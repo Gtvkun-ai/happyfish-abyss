@@ -368,7 +368,8 @@
     const revCost = instantReviveCost(selectedPetId);
     if (!pet) {
       const rev = isReviving(selectedPetId);
-      body.innerHTML = `<div class="insp-head"><img src="${def.icon}" alt="" style="width:48px;height:48px;object-fit:contain"><div><b>${def.name} · Lv.${lv}</b><small style="color:#fca5a5">${rev ? `⏳ Đang hồi sinh (còn ~${reviveLeftPct(selectedPetId)}% ngày)` : 'Chưa có trong bể'}</small></div></div>${rev ? `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" style="width:100%;margin-top:8px" onclick="EcoCrew.instantRevivePet('${selectedPetId}')" ${cash < revCost ? 'disabled' : ''}>⚡ Hồi sinh ngay (${window.FishEconomy?.fmt?.(revCost) || revCost + ' xu'})</button>` : ''}<p style="font-size:12px;color:#cbd5e1;margin:8px 0 0">${def.role}</p>`;
+      const html = `<div class="insp-head"><img src="${def.icon}" alt="" style="width:48px;height:48px;object-fit:contain"><div><b>${def.name} · Lv.${lv}</b><small style="color:#fca5a5">${rev ? `⏳ Đang hồi sinh (còn ~${reviveLeftPct(selectedPetId)}% ngày)` : 'Chưa có trong bể'}</small></div></div>${rev ? `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" style="width:100%;margin-top:8px" onclick="EcoCrew.instantRevivePet('${selectedPetId}')" ${cash < revCost ? 'disabled' : ''}>⚡ Hồi sinh ngay (${window.FishEconomy?.fmt?.(revCost) || revCost + ' xu'})</button>` : ''}<p style="font-size:12px;color:#cbd5e1;margin:8px 0 0">${def.role}</p>`;
+      if (body._lastPetHtml !== html) { body._lastPetHtml = html; body.innerHTML = html; }
       return true;
     }
     const hpPct = Math.round(clamp((pet.hp / pet.maxHp) * 100, 0, 100));
@@ -386,7 +387,7 @@
     const upgBtn = lv < 3
       ? `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" style="width:100%;margin-top:6px" onclick="EcoCrew.upgradePet('${pet.id}')" ${cash < nextCost ? 'disabled' : ''}>⭐ Nâng cấp Lv.${lv + 1} (${window.FishEconomy?.fmt?.(nextCost) || nextCost + ' xu'}) · ${skills[lv - 1]}</button>`
       : `<div style="margin-top:6px;padding:5px 8px;border-radius:8px;background:rgba(250,204,21,.12);color:#fde047;font-size:11.5px;font-weight:700">👑 Đã đạt cấp Tối Thượng (Lv.3) · Hồi sinh chỉ ${petReviveDays(pet.id)} ngày</div>`;
-    body.innerHTML = `
+    const html = `
       <div class="insp-head">
         <img src="${def.icon}" alt="" style="width:52px;height:52px;object-fit:contain">
         <div>
@@ -414,6 +415,7 @@
         ${lv >= 3 ? `<div style="color:#fde047">👑 Lv.3: ${skills[1]}</div>` : ''}
         <div style="color:#94a3b8">${def.role}</div>
       </div>`;
+    if (body._lastPetHtml !== html) { body._lastPetHtml = html; body.innerHTML = html; }
     return true;
   }
 

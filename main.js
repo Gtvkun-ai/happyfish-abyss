@@ -1637,6 +1637,12 @@
   });
 
   // Main Loop
+  let _uiDown = false, _uiBusyUntil = 0;
+  document.addEventListener('pointerdown', e => { if (e.target?.closest?.('button,a,input,select,dialog,.sidebar,.dock')) { _uiDown = true; _uiBusyUntil = performance.now() + 500; } }, true);
+  document.addEventListener('pointerup', () => { _uiDown = false; _uiBusyUntil = performance.now() + 180; }, true);
+  document.addEventListener('pointercancel', () => { _uiDown = false; }, true);
+  window._hfUiBusy = () => _uiDown || performance.now() < _uiBusyUntil;
+
   let lastTs = performance.now();
   function frame(ts) {
     requestAnimationFrame(frame);
@@ -1649,14 +1655,16 @@
       const steps=Math.min(2,Math.max(1,Math.round(dt/.045))), step=dt/steps;
       for(let i=0;i<steps;i++){world.timeSec+=step;updateEnvironment(step);window.LivingSurface?.tick(step);updateFishAI(step);updateNursery(step);window.updateTreasures?.(step);window.EcoCrew?.tick?.(step);window.updateEvents?.(step);window.updateArenaDuel?.(step);window.FishEconomy?.tick();}
       uiTick += rawDt;
-      if (uiTick > 0.35) { uiTick = 0; updateSidebarUI(); }
+      if (uiTick > 0.65 && !window._hfUiBusy()) { uiTick = 0; updateSidebarUI(); }
     }
 
-    window.FishEconomy?.frame();
-    if(!window.FishEconomy?.active?.()&&document.getElementById("aerationPanel")?.open)window.Aeration?.refresh();
-    window.Reef?.frame();
-    window.LivingTerrain?.frame();
-    window.dexFrame?.();
+    if (!window._hfUiBusy()) {
+      window.FishEconomy?.frame();
+      if(!window.FishEconomy?.active?.()&&document.getElementById("aerationPanel")?.open)window.Aeration?.refresh();
+      window.Reef?.frame();
+      window.LivingTerrain?.frame();
+      window.dexFrame?.();
+    }
     window.updateLiveSystem?.(rawDt);
     updateCamera(rawDt);
     updatePlankton(Math.max(0,rawDt));

@@ -1012,9 +1012,20 @@
       if(f.nipRetreat>0){const v=others.find(o=>o.uid===f.nipVictim);if(v)offer('flee',140,v);}
       const grudge=f.memory.grudge && others.find(o=>o.uid===f.memory.grudge.uid && !knowsPoison(f,o));
       if(grudge && dTo(grudge)<360 && !truceActive){
-        const canRetaliate = !losingBadly && !f.exhausted && (!outmatched(grudge) || isFierce) && f.p.group !== 'prey' && f.p.group !== 'support';
-        if (canRetaliate && (fishSize(grudge) < size * 1.25 || isFierce || hungry)) {
-          offer('grudge', isFierce ? 148 : 132, grudge);
+        const isWarrior = f.p.group === 'fighter' || f.p.group === 'predator';
+        const cornered = isWarrior && losingBadly && ((f.genes?.courageGene ?? 0.5) >= 0.35 || aggrPct >= 10) && (dTo(grudge) < 105 || f.x < 190 || f.x > w - 190 || f.y > floorY - 110 || f.y < WATER_TOP + 100);
+        const canRetaliate = (!losingBadly && !f.exhausted && (!outmatched(grudge) || isFierce) && f.p.group !== 'prey' && f.p.group !== 'support') || cornered;
+        if (canRetaliate && (fishSize(grudge) < size * 1.25 || isFierce || hungry || cornered)) {
+          if (cornered && (f.lastStandUntil || 0) <= world.timeSec) {
+            f.lastStandUntil = world.timeSec + 4.5;
+            f.stamina = Math.max(f.stamina, 42);
+            f.exhausted = false;
+            addPopup(f.x, f.y - 30, '🔥 Liều mạng!', '#f97316');
+          } else if (!cornered && (!f._grudgePopAt || world.timeSec - f._grudgePopAt > 16)) {
+            f._grudgePopAt = world.timeSec;
+            addPopup(f.x, f.y - 28, '💢 Gặp lại kẻ thù!', '#fb7185');
+          }
+          offer('grudge', cornered ? 154 : (isFierce ? 148 : 132), grudge);
         } else if (dTo(grudge) < 280) {
           // Outmatched or about to lose -> drop suicide grudge and flee!
           f.memory.grudge = null;

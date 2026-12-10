@@ -3,7 +3,7 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
-  const CLIENT_BUILD = '20261210eco17';
+  const CLIENT_BUILD = '20261210eco18';
   const UPDATE_POLL_MS = 45000;
   let updateReloading = false;
   let updatePollTimer = null;
@@ -55,6 +55,7 @@
   let profile = null;
   let cloudVersion = 1;
   let cloudLoaded = false;
+  let visitState = null;
   let lastCloudSyncAt = null;
   let cloudDirty = false;
   let cloudSyncTimer = null;
@@ -265,6 +266,7 @@
   }
 
   async function syncCloudSave(force = false) {
+    if (visitState) return false;
     if (!sb || !user || !window.FishEconomy?.ready?.()) return false;
     if (cloudSyncing) return false;
     if (!cloudLoaded && !force) return false;
@@ -1449,7 +1451,7 @@
         ${friendSearchQuery ? (friendSearchResults.length ? `<div style="margin-top:8px">${friendSearchResults.map(p => {
           const rel = getFriendshipWith(p.id);
           let action = `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.sendFriendRequest('${p.id}')">➕ Kết bạn</button>`;
-          if (rel?.status === 'accepted') action = `<button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${p.id}')">👁️ Xem bể mini</button>`;
+          if (rel?.status === 'accepted') action = `<div style="display:flex;gap:5px"><button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.visitFriendTank('${p.id}')">🏠 Ghé thăm bể</button><button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${p.id}')">👁️ Mini</button></div>`;
           else if (rel?.status === 'pending' && rel.requester_id === user.id) action = `<span class="civ-pill">⏳ Đã gửi lời mời</span>`;
           else if (rel?.status === 'pending' && rel.addressee_id === user.id) action = `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.acceptFriendRequest('${rel.id}')">✅ Chấp nhận</button>`;
           return `<div class="online-list-row" style="margin-bottom:6px"><b>👤 ${esc(p.display_name)}</b>${action}</div>`;
@@ -1483,8 +1485,9 @@
                   <span class="civ-pill civ-positive">🤝 Bạn bè</span>
                 </div>
                 <div class="civ-row" style="border:none;padding-bottom:0;margin-top:6px;gap:6px;flex-wrap:wrap">
-                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${otherId}')">👁️ Xem bể mini</button>
-                  <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.openFriendGiftModal('${otherId}')">🦌 Tặng quà</button>
+                  <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.visitFriendTank('${otherId}')">🏠 Ghé thăm bể</button>
+                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${otherId}')">👁️ Bể mini</button>
+                  <button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.openFriendGiftModal('${otherId}')">🦌 Tặng quà</button>
                   <button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.removeFriendship('${r.id}')">✖ Hủy bạn</button>
                 </div>
               </article>
@@ -1513,7 +1516,8 @@
                 </div>
                 <small>Ngày ${p.day} · 🐟 ${p.fish_count} cá · 💰 ${fmtXu(p.coins)}</small>
                 <div class="civ-row" style="border:none;padding-bottom:0;margin-top:6px;gap:6px;flex-wrap:wrap">
-                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${p.id}')">👁️ Xem bể mini</button>
+                  <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.visitFriendTank('${p.id}')">🏠 Ghé thăm bể</button>
+                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${p.id}')">👁️ Bể mini</button>
                   ${friendBtn}
                 </div>
               </article>
@@ -1575,6 +1579,99 @@
       }
     }
     return { sorted, swimmers };
+  }
+
+  function renderVisitBanner() {
+    let bar = document.getElementById('hfVisitBanner');
+    if (!visitState) { if (bar) bar.remove(); return; }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'hfVisitBanner';
+      bar.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9990;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;padding:8px 14px;border-radius:999px;background:rgba(7,24,42,.92);border:1.5px solid #38bdf8;box-shadow:0 8px 28px rgba(0,0,0,.55);color:#f0f9ff;font:600 13px/1.2 system-ui,sans-serif;max-width:95vw;';
+      document.body.appendChild(bar);
+    }
+    const isSelf = visitState.targetId === user?.id;
+    bar.innerHTML = `
+      <span>👁️ Đang thăm bể <b>${esc(visitState.displayName)}</b> · Ngày ${visitState.day} · ${visitState.fishCount} cá</span>
+      ${!isSelf ? `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.careVisitedTank('feed')" ${visitState.fed ? 'disabled' : ''}>${visitState.fed ? '✅ Đã rải cám' : '🥣 Rải cám giúp (+30 xu)'}</button>` : ''}
+      ${!isSelf ? `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.careVisitedTank('heart')" ${visitState.hearted ? 'disabled' : ''}>${visitState.hearted ? '💖 Đã thả tim' : '❤️ Tặng tim (+15 xu)'}</button>` : ''}
+      <button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.leaveFriendTank()">🏠 Về bể của tôi</button>
+    `;
+  }
+
+  async function visitFriendTank(targetId) {
+    if (!sb || !user) return openAuthGate();
+    if (!window.FishEconomy?.ready?.()) return;
+    if (targetId === user.id) { FishEconomy.notice('Bạn đang ở chính bể của mình rồi!'); return; }
+    FishEconomy.notice('👁️ Đang mở bể cá của bạn bè...');
+    const { data, error } = await sb.rpc('get_friend_tank_snapshot', { p_target_id: targetId });
+    if (error || !data?.save_json) {
+      FishEconomy.notice('Không ghé thăm được bể này: ' + (error?.message || 'Chưa có dữ liệu Cloud'));
+      return;
+    }
+    const ownBackup = visitState ? visitState.ownBackup : FishEconomy.snapshot();
+    const ok = FishEconomy.loadVisitSnapshot(data.save_json);
+    if (!ok) {
+      FishEconomy.setVisitMode(false);
+      FishEconomy.notice('⚠️ Dữ liệu bể bạn bè chưa tương thích phiên bản này');
+      return;
+    }
+    visitState = {
+      targetId,
+      displayName: data.display_name || 'Ngư Dân',
+      day: Number(data.day) || 1,
+      fishCount: Number(data.fish_count) || (getWorld()?.fishes?.length || 0),
+      ownBackup,
+      fed: false,
+      hearted: false,
+    };
+    document.getElementById('onlineModal')?.close?.();
+    document.getElementById('civPanel')?.close?.();
+    closeFriendTank();
+    window.fitWholeMap?.();
+    renderVisitBanner();
+    FishEconomy.notice(`👁️ Đang tham quan bể của ${visitState.displayName} (chế độ chỉ xem · bể của bạn được giữ nguyên an toàn)`);
+  }
+
+  async function careVisitedTank(action) {
+    if (!sb || !user || !visitState) return;
+    if ((action === 'feed' && visitState.fed) || (action === 'heart' && visitState.hearted)) return;
+    const w = getWorld();
+    const cx = w?.cam?.x || (w?.w || 2600) * 0.5;
+    if (action === 'feed' && typeof window.spawnFoodPellet === 'function') {
+      for (let i = 0; i < 14; i++) {
+        window.spawnFoodPellet(cx + (Math.random() - 0.5) * 320, 80 + Math.random() * 60, 'pellet', { vx: (Math.random() - 0.5) * 55, vy: 14 + Math.random() * 28 });
+      }
+      window.addPopup?.(cx, 160, '🥣 Rải cám giúp bạn!', '#fde047');
+    } else if (action === 'heart') {
+      for (let i = 0; i < 6; i++) {
+        window.addPopup?.(cx + (Math.random() - 0.5) * 360, 180 + Math.random() * 140, '❤️', '#fb7185');
+      }
+    }
+    const { data, error } = await sb.rpc('care_friend_tank', { p_target_id: visitState.targetId, p_action: action });
+    if (error) {
+      FishEconomy.notice('Lỗi chăm bể: ' + error.message);
+      return;
+    }
+    if (action === 'feed') visitState.fed = true;
+    if (action === 'heart') visitState.hearted = true;
+    renderVisitBanner();
+    if (data?.already) {
+      FishEconomy.notice(data.message || 'Bạn đã chăm bể này gần đây rồi!');
+    } else {
+      FishEconomy.notice(action === 'feed' ? `🥣 Đã rải cám giúp ${visitState.displayName} (+30 xu gửi vào Hộp Thư bạn ấy)!` : `❤️ Đã thả tim cho bể của ${visitState.displayName} (+15 xu gửi vào Hộp Thư)!`);
+    }
+  }
+
+  function leaveFriendTank() {
+    if (!visitState) return;
+    const backup = visitState.ownBackup;
+    const name = visitState.displayName;
+    visitState = null;
+    renderVisitBanner();
+    FishEconomy.setVisitMode(false);
+    if (backup) FishEconomy.loadCloudSnapshot(backup);
+    FishEconomy.notice(`🏠 Đã rời bể ${name} và trở về bể của bạn!`);
   }
 
   function closeFriendTank() {
@@ -2024,6 +2121,9 @@
     removeFriendship,
     openFriendTank,
     closeFriendTank,
+    visitFriendTank,
+    leaveFriendTank,
+    careVisitedTank,
     challengeFriendTank,
     incomingFriendCount: () => incomingFriendReqCount,
     openFriendGiftModal,

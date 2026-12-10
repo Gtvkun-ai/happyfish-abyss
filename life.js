@@ -64,6 +64,10 @@ function updateNursery(dt){
       addLog(`🥀 Bể quá tải! <b>${baby.name}</b> nở bị <b>còi cọc (-65% giá bán)</b> — hãy tỉa bớt đàn.`,'env');
     }
     window.dexHatch?.(baby);
+    if ((baby.genes?.instincts?.length || baby.genes?.colorLabel) && typeof addPopup === 'function') {
+      const mLabel = baby.genes.colorLabel || (window.EcoDynamics?.labels?.(baby)?.[0]) || 'Hiếm';
+      addPopup(baby.x, baby.y - 28, `✨ Đột biến: ${mLabel}!`, '#e879f9');
+    }
     const mother=world.fishes.find(f=>f.uid===e.motherUid);
     // Stylized nursery behavior for schooling/fighter fish, not for predators, crawlers or salmon.
     if(mother && speciesNursery(baby)){

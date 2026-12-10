@@ -4,6 +4,12 @@ const glowCache=new Map();
 function cachedGlow(ctx,key,x,y,r,stops,inner=0){
   let img=glowCache.get(key);if(!img){img=document.createElement('canvas');img.width=img.height=128;const c=img.getContext('2d');const g=c.createRadialGradient(64,64,64*inner,64,64,64);for(const [at,color] of stops)g.addColorStop(at,color);c.fillStyle=g;c.beginPath();c.arc(64,64,64,0,Math.PI*2);c.fill();if(glowCache.size>=32)glowCache.delete(glowCache.keys().next().value);glowCache.set(key,img);}ctx.drawImage(img,x-r,y-r,r*2,r*2);
 }
+const intentBadgeCache=new Map();
+function getIntentBadge(sym){
+  let c=intentBadgeCache.get(sym);
+  if(!c){c=document.createElement('canvas');c.width=c.height=36;const g=c.getContext('2d');g.fillStyle='rgba(5,15,29,.72)';g.beginPath();g.arc(18,18,14,0,Math.PI*2);g.fill();g.font='16px system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(sym,18,19);intentBadgeCache.set(sym,c);}
+  return c;
+}
 let eggSprite=null;
 function getEggSprite(){if(!eggSprite){eggSprite=document.createElement('canvas');eggSprite.width=eggSprite.height=64;const c=eggSprite.getContext('2d'),g=c.createRadialGradient(22,20,0,32,32,30);g.addColorStop(0,'#fff7d3');g.addColorStop(.52,'#b9d8aa');g.addColorStop(1,'#608d83');c.fillStyle=g;c.strokeStyle='rgba(230,255,220,.66)';c.lineWidth=3;c.beginPath();c.ellipse(32,32,29,25,0,0,Math.PI*2);c.fill();c.stroke();}return eggSprite;}
 
@@ -35,7 +41,7 @@ function renderBackground() {
   const daySin = Math.max(0, Math.sin((world.dayFloat - 0.25) * Math.PI * 2))*(sky?.light??1);
   const murky = world.nh3 / 100;
 
-  const dpr = world.dpr || 1;
+  const dpr = world.dpr2d || world.dpr || 1;
   bg.setTransform(dpr, 0, 0, dpr, 0, 0);
   bg.fillStyle = '#04101f';
   bg.fillRect(0, 0, world.vw, world.vh);
@@ -229,7 +235,7 @@ function renderSpineWebGL() {
 }
 
 function renderOverlayFX() {
-  const dpr = world.dpr || 1;
+  const dpr = world.dpr2d || world.dpr || 1;
   fx.setTransform(dpr, 0, 0, dpr, 0, 0);
   fx.clearRect(0, 0, world.vw, world.vh);
 
@@ -297,12 +303,8 @@ function renderOverlayFX() {
       const tx = tr.x, ty = tr.y + bob;
       fx.save();
       fx.globalAlpha = fade;
-      const grad = fx.createRadialGradient(tx, ty, 3, tx, ty, 28 * pulse);
-      grad.addColorStop(0, def.glow + 'aa');
-      grad.addColorStop(0.55, def.glow + '33');
-      grad.addColorStop(1, def.glow + '00');
-      fx.fillStyle = grad;
-      fx.beginPath(); fx.arc(tx, ty, 28 * pulse, 0, Math.PI * 2); fx.fill();
+      const glowCol = def.glow || '#fde047';
+      cachedGlow(fx, 'tr:' + glowCol, tx, ty, 28 * pulse, [[0, glowCol + 'aa'], [0.55, glowCol + '33'], [1, glowCol + '00']], 0.1);
       if (img.complete && img.naturalWidth > 0) {
         const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
         const h = 30, w = h * aspect;
@@ -372,10 +374,8 @@ function renderOverlayFX() {
     const showIcon = !quietUi && world.showIntent && INTENT[f.intent] && (f.intent !== 'flee' || isSel || hasTrait(f, 'alarmLeader'));
     if (showIcon && (isSel || (!f.hiddenInCave && !f.hiddenInKelp))) {
       const iy = Math.max(WATER_TOP + 12, headY - 16);
-      fx.fillStyle = 'rgba(5,15,29,.72)';
-      fx.beginPath(); fx.arc(f.x, iy, 10, 0, Math.PI * 2); fx.fill();
-      fx.font = '12px system-ui, sans-serif'; fx.textAlign = 'center'; fx.textBaseline = 'middle';
-      fx.fillStyle = '#fff'; fx.fillText(INTENT[f.intent], f.x, iy); fx.textBaseline = 'alphabetic';
+      const badge = getIntentBadge(INTENT[f.intent]);
+      fx.drawImage(badge, f.x - 13, iy - 13, 26, 26);
     }
     if (!quietUi && (isSel || (world.showIntent && (f.hp < f.maxHp * 0.7 || f.isFrenzy)))) {
       const bw = 38;

@@ -213,16 +213,19 @@
     const vw = Math.max(240, Math.floor(rect.width));
     const vh = Math.max(200, Math.floor(rect.height));
     const isCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    const maxDpr = isCoarse ? 1.5 : 2;
-    const dpr = Math.min(maxDpr, Math.max(1, window.devicePixelRatio || 1));
-    world.vw = vw; world.vh = vh; world.dpr = dpr;
+    const rawDpr = Math.max(1, window.devicePixelRatio || 1);
+    const dpr = Math.min(isCoarse ? 1.35 : 1.5, rawDpr);
+    const dpr2d = Math.min(isCoarse ? 1.0 : 1.25, rawDpr);
+    world.vw = vw; world.vh = vh; world.dpr = dpr; world.dpr2d = dpr2d;
     const nowPortrait = vw < vh;
     const orientedChanged = lastPortrait !== null && lastPortrait !== nowPortrait;
     lastPortrait = nowPortrait;
     stageWrap.style.setProperty('--stage-height', rect.height+'px');
     const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr);
-    for (const c of [bgCanvas, glCanvas, fxCanvas]) {
-      if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+    const pw2 = Math.round(vw * dpr2d), ph2 = Math.round(vh * dpr2d);
+    if (glCanvas.width !== pw || glCanvas.height !== ph) { glCanvas.width = pw; glCanvas.height = ph; }
+    for (const c of [bgCanvas, fxCanvas]) {
+      if (c.width !== pw2 || c.height !== ph2) { c.width = pw2; c.height = ph2; }
     }
     // Keep glCanvas at full HiDPI backing size (Spine SceneRenderer.resize resets it to clientWidth)
     gl.viewport(0, 0, pw, ph);

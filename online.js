@@ -3,7 +3,7 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
-  const CLIENT_BUILD = '20261210eco14';
+  const CLIENT_BUILD = '20261210eco15';
   const UPDATE_POLL_MS = 45000;
   let updateReloading = false;
   let updatePollTimer = null;
@@ -54,6 +54,7 @@
   let user = null;
   let profile = null;
   let cloudVersion = 1;
+  let cloudLoaded = false;
   let lastCloudSyncAt = null;
   let cloudDirty = false;
   let cloudSyncTimer = null;
@@ -218,20 +219,29 @@
 
   async function pullCloudSave(forceReplace = false) {
     if (!sb || !user || !window.FishEconomy?.ready?.()) return false;
-    const { data, error } = await sb
-      .from('player_saves')
-      .select('save_json, version, updated_at')
-      .eq('user_id', user.id)
-      .maybeSingle();
+    window.FishEconomy?.notice?.('☁️ Đang tải bể từ Cloud...');
+    let data = null, error = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await sb
+        .from('player_saves')
+        .select('save_json, version, updated_at')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      data = res.data; error = res.error;
+      if (!error) break;
+      await new Promise(r => setTimeout(r, 1400));
+    }
 
     if (error) {
       console.warn('Cloud save fetch error:', error.message);
+      window.FishEconomy?.notice?.('⚠️ Mạng chậm · không tải được Cloud Save (bấm Tải Cloud để thử lại)');
       return false;
     }
 
     if (!data?.save_json) {
       // Fresh Online account: ALWAYS start cleanly from Day 1 (never inherit old/other-account local tank)
       FishEconomy.resetGame?.(true);
+      cloudLoaded = true;
       await syncCloudSave(true);
       window.addLog?.(`🌊 Chào mừng <b>${esc(profile?.display_name || user.email)}</b> gia nhập bản Online — bắt đầu công bằng từ Ngày 1!`, 'birth');
       return true;
@@ -243,8 +253,11 @@
     if (forceReplace || data.save_json) {
       const ok = FishEconomy.loadCloudSnapshot(data.save_json);
       if (ok) {
+        cloudLoaded = true;
         cloudDirty = false;
         window.addLog?.(`☁️ Đã đồng bộ bể cá Cloud của <b>${esc(profile?.display_name || user.email)}</b> (v${cloudVersion}).`, 'birth');
+      } else {
+        window.FishEconomy?.notice?.('⚠️ Lỗi đọc Cloud Save (v' + cloudVersion + ') · chưa ghi đè dữ liệu Cloud');
       }
       return ok;
     }
@@ -254,14 +267,27 @@
   async function syncCloudSave(force = false) {
     if (!sb || !user || !window.FishEconomy?.ready?.()) return false;
     if (cloudSyncing) return false;
+    if (!cloudLoaded && !force) return false;
     if (!force && !cloudDirty) return false;
 
     cloudSyncing = true;
     try {
+      // Optimistic version guard: never overwrite a newer cloud save from another device!
+      const { data: remoteMeta } = await sb
+        .from('player_saves')
+        .select('version')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      const remoteVer = Number(remoteMeta?.version) || 0;
+      if (remoteVer > cloudVersion && !force) {
+        cloudSyncing = false;
+        window.FishEconomy?.notice?.(`☁️ Phát hiện bản lưu mới hơn (v${remoteVer}) trên thiết bị khác — đang tải về...`);
+        return await loadCloudSave(true);
+      }
       const rawStr = FishEconomy.snapshot();
       const saveObj = JSON.parse(rawStr);
       const acc = FishEconomy.account?.() || {};
-      const nextVersion = cloudVersion + 1;
+      const nextVersion = Math.max(cloudVersion, remoteVer) + 1;
       const nowIso = new Date().toISOString();
 
       const { error } = await sb.from('player_saves').upsert({

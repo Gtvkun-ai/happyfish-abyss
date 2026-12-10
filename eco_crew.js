@@ -916,7 +916,7 @@
           if (pet.id === 'maid_meat') {
             if (!isCarn && !(allowFighterMeat && f.p?.group === 'fighter' && f.p?.diet !== 'herbivore')) return false;
           } else if (isCarn) return false;
-          return !(Array.isArray(world.pellets) && world.pellets.some(p => p.type === foodType && Math.hypot(p.x - f.x, p.y - f.y) < 130));
+          return !(Array.isArray(world.pellets) && world.pellets.some(p => p.type === foodType && Math.abs(p.x - f.x) < 165 && p.y <= f.y + 90));
         };
         let target = pet.maidTargetUid ? world.fishes.find(f => f.uid === pet.maidTargetUid && maidEligible(f)) : null;
         if (!target) {
@@ -929,26 +929,29 @@
           pet.maidTargetUid = target ? target.uid : null;
         }
         if (target) {
-          const frontX = clamp(target.x + (target.facing || 1) * 28, 55, world.w - 55);
-          const frontY = clamp(target.y - 10, WATER_TOP + 62, floorY - 30);
-          const len = steerPet(pet, frontX, frontY, 208, dt, 6.2);
+          const isBottomCrawler = typeof isCrawler === 'function' ? isCrawler(target) : (target.p?.group === 'bottom');
+          const frontX = clamp(target.x + (target.facing || 1) * 32, 60, world.w - 60);
+          const highBandY = isBottomCrawler
+            ? clamp(world.h * 0.44, WATER_TOP + 260, floorY - 320)
+            : clamp(WATER_TOP + 135 + ((pet.uid || 1) % 3) * 48 + Math.sin(world.timeSec * 0.9 + pet.phase) * 35, WATER_TOP + 92, WATER_TOP + 320);
+          const len = steerPet(pet, frontX, highBandY, 215, dt, 6.2);
           pet.stamina = Math.max(0, pet.stamina - 1.5 * dt);
           pet.hunger = Math.max(0, pet.hunger - 0.35 * dt);
-          if (len < 36 && pet.cd <= 0) {
+          if (len < 42 && pet.cd <= 0) {
             pet.dir = target.x >= pet.x ? 1 : -1;
             const canPay = !isSurvival() || (window.FishEconomy?.account?.().cash >= cost && window.FishEconomy.spend(cost, isMeat ? 'Mèo Hầu Gái rải thịt' : 'Mèo Hầu Gái rải cám'));
             if (canPay) {
-              const dropX = clamp(target.x + (target.facing || 1) * 26, 36, world.w - 36);
-              const dropY = clamp(target.y - 10, WATER_TOP + 36, floorY - 22);
+              const dropX = clamp(pet.x + pet.dir * 18, 40, world.w - 40);
+              const dropY = clamp(pet.y + 16, WATER_TOP + 42, floorY - 120);
               const count = isMeat ? 6 : 14;
               if (typeof window.spawnFoodPellet === 'function') {
                 for (let k = 0; k < count; k++) {
-                  const spread = (k / Math.max(1, count - 1) - 0.5) * (isMeat ? 96 : 120) + (Math.random() - 0.5) * 26;
+                  const spread = (k / Math.max(1, count - 1) - 0.5) * (isMeat ? 130 : 165) + (Math.random() - 0.5) * 28;
                   window.spawnFoodPellet(
-                    clamp(dropX + spread * 0.45, 24, world.w - 24),
-                    clamp(dropY + (Math.random() - 0.5) * 24, WATER_TOP + 12, floorY - 14),
+                    clamp(dropX + spread * 0.55, 24, world.w - 24),
+                    clamp(dropY + (Math.random() - 0.5) * 20, WATER_TOP + 16, floorY - 60),
                     foodType,
-                    { vx: spread * 0.85 + (Math.random() - 0.5) * 35, vy: -18 + Math.random() * 48 }
+                    { vx: spread * 0.72 + (Math.random() - 0.5) * 30, vy: 8 + Math.random() * 34 }
                   );
                 }
               }
@@ -958,7 +961,7 @@
               pet.pauseUntil = world.timeSec + 4.0;
               pet.cd = 4.5;
               fxPuffs.push({ x: dropX, y: dropY, col: isMeat ? '#fca5a5' : '#fde047', r: 6.5, life: 0.7, max: 0.7 });
-              addPopup(pet.x, pet.y - 36, isMeat ? '🍖 Rải 1 nắm thịt!' : '🥣 Rải 1 nắm cám!', isMeat ? '#fda4af' : '#fde047');
+              addPopup(pet.x, pet.y - 36, isMeat ? '🍖 Rải thịt từ trên cao!' : '🥣 Rải cám từ trên cao!', isMeat ? '#fda4af' : '#fde047');
               soundEffect(isMeat ? 'meat' : 'feed', dropX, dropY);
             } else {
               pet.maidTargetUid = null;
@@ -968,7 +971,7 @@
           }
         } else {
           pet.stamina = Math.min(100, pet.stamina + 3.5 * dt);
-          patrolPet(pet, 74, WATER_TOP + 110, floorY - 95, dt);
+          patrolPet(pet, 74, WATER_TOP + 95, Math.min(floorY - 260, WATER_TOP + 360), dt);
         }
       } else if (pet.id === 'reindeer') {
         pet.stamina = Math.min(100, pet.stamina + 3.2 * dt);

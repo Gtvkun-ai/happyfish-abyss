@@ -113,7 +113,7 @@ function speciesSetGoal(f,a,mode,point,seconds=8){a.goal=point;a.mode=point?mode
 function speciesPlan(f,a,p,ctx){
   const {floorY,isNight}=ctx,now=world.timeSec,d=q=>dist(f.x,f.y,q.x,q.y),point=(x,y)=>speciesPoint(f,x,y);
   const safeCost=q=>d(q)+speciesRisk(f,q.x,q.y)*100;
-  const kelps=world.kelps.filter(k=>k.hp>30),kelp=closest(kelps,k=>safeCost({x:k.x,y:k.y-kelpHeight(k)*.45}));
+  const kelps=world.kelps.filter(k=>k.hp>30&&(!k.surface||!isCrawler(f)&&f.p.zone!=='bottom')),kelp=closest(kelps,k=>safeCost({x:k.x,y:k.y-kelpHeight(k)*.45}));
   const cave=world.caves[f.homeCaveIdx];
   const dir=f.x<180?1:f.x>world.w-180?-1:f.facing||1;
   a.patrolStep=(a.patrolStep||0)+1;

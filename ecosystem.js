@@ -35,7 +35,7 @@
   function point(f,x,y){const r=fishRadius(f),q=nearestFree(x,y,r);return q&&!blocked(q.x,q.y,r)?q:null;}
   function habitats(f){const floor=world.h-SAND_H-18,zone=f.p.zone,style=speciesProfile(f).style;let out=[];const add=(key,x,y,label)=>{const p=point(f,x,y);if(p)out.push({...p,key,label,map:world.bgId});};
     const wantsCave=!window.EcoDynamics?.has(f,'open')&&(['territory','cave','caveNip','sonar','night'].includes(style)||(f.p.group==='fighter'&&zone!=='surface'));
-    if(zone!=='surface')for(const k of world.kelps.filter(k=>k.hp>30).sort((a,b)=>Math.abs(a.x-f.x)-Math.abs(b.x-f.x)).filter((k,i)=>i<6||mind(f).home?.key==='reef:'+Math.round(k.x/100)))add('reef:'+Math.round(k.x/100),k.x,zone==='bottom'||isCrawler(f)?floor-16:k.y-kelpHeight(k)*.48,'Rạn '+Math.round(k.x/100));
+    for(const k of world.kelps.filter(k=>k.hp>30&&(zone==='surface'?k.surface:!k.surface)).sort((a,b)=>Math.abs(a.x-f.x)-Math.abs(b.x-f.x)).filter((k,i)=>i<6||mind(f).home?.key==='reef:'+Math.round(k.x/100)))add('reef:'+Math.round(k.x/100),k.x,zone==='bottom'||isCrawler(f)?floor-16:k.y-kelpHeight(k)*.48,'Rạn '+Math.round(k.x/100));
     if(zone!=='surface'&&!isCrawler(f)&&wantsCave)for(const [i,c] of world.caves.entries())if(fishRadius(f)<=c.maxRadius&&(c.ownerUid==null||c.ownerUid===f.uid))add('cave:'+i,c.x,c.y,'Hang '+(i+1));
     for(let i=0;i<5;i++){const x=world.w*(.1+i*.2),y=zone==='surface'?WATER_TOP+110:zone==='bottom'||isCrawler(f)?floor-20:WATER_TOP+(floor-WATER_TOP)*.48;add('water:'+zone+':'+i,x,y,['Tây','Tây giữa','Trung tâm','Đông giữa','Đông'][i]);}
     if(['territory','cave','caveNip','sonar'].includes(style)&&world.caves[f.homeCaveIdx]){const c=world.caves[f.homeCaveIdx];add('cave:'+f.homeCaveIdx,c.x,c.y,'Hang '+(f.homeCaveIdx+1));}return out;

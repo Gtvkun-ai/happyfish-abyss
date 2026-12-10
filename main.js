@@ -59,7 +59,7 @@
     caves: [],
     dryRocks: [],
     terrain: [], colliders: [], zones: [], terrainMap: null, terrainDebug: false,
-    bgId: '601051',
+    bgId: '201014',
     bgImages: {},
     disaster: {
       active: null,   // 'heatwave' | 'algalBloom' | 'ichOutbreak' | 'bubblerJam'
@@ -247,7 +247,8 @@
     const bgSel = document.getElementById('bgSelect');
     if (bgSel && bgs.length) {
       bgSel.innerHTML = bgs.map(b => `<option value="${b.id}">🖼️ ${MAPS[b.id]?.name||b.name}</option>`).join('');
-      bgSel.value = world.bgId;
+      bgSel.value = bgs.some(b => b.id === world.bgId) ? world.bgId : bgs[0].id;
+      bgSel.style.display = bgs.length <= 1 ? 'none' : '';
     }
     for (const b of bgs) {
       const bi = new Image();
@@ -1535,7 +1536,7 @@
     if(window.FishEconomy?.active()){if(world.eventState?.active){document.getElementById('bgSelect').value=world.bgId;FishEconomy.notice('Không đổi bản đồ trong sự kiện');return;}if(!FishEconomy.spend(100,'Đổi bản đồ')){document.getElementById('bgSelect').value=world.bgId;return;}}
     window.LivingSurface?.reset(); soundEffect('map'); world.bgId = id;document.getElementById('bgSelect').value=id;
     if(!window.Reef)world.kelps=[]; buildEnvironmentGeometry(); resetEveryday(true);
-    for(const e of world.eggs) Object.assign(e, nurserySpot(e.x));
+    for(const e of world.eggs){const k=e.reefAnchor&&world.kelps.find(k=>k.key===e.reefAnchor&&k.surface&&k.hp>25);if(k){const q=nearestFree(k.x+(Number(e.reefOffset)||0),Math.max(WATER_TOP+22,k.y-k.height*k.hp/100*.32),8);e.x=q.x;e.y=q.y;}else{delete e.reefAnchor;delete e.reefOffset;Object.assign(e,nurserySpot(e.x));}}
     world.plankton=[]; world.hatchRipples=[];
     for(const f of world.fishes){f.onDryRock=false;f.nav=null;f.homeCaveIdx=-1;relocateFish(f);f.tx=f.x;f.ty=f.y;f.skel.x=f.x;f.skel.y=-f.y;f.skel.updateWorldTransform();}
     for(const p of [...world.pellets,...world.corpses]){const q=nearestFree(p.x,p.y,3);p.x=q.x;p.y=q.y;p.onFloor=false;}

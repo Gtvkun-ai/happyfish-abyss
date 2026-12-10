@@ -32,7 +32,7 @@ function updateEveryday(dt){const e=ecologyState();if(e.map!==world.bgId)resetEv
 function chooseDailyGoal(f,a,floorY){const r=fishRadius(f);const zone=f.p.zone;let goals=[];
   const yFor=ny=>zone==='surface'?WATER_TOP+65+ny*180:zone==='bottom'?floorY-30-ny*95:WATER_TOP+120+ny*(floorY-WATER_TOP-220);
   for(let i=0;i<5;i++){const n=(i+a.visit+f.uid)%5;goals.push({x:world.w*(.12+n*.19),y:yFor(.2+((n*3+f.uid)%7)/10)});}
-  if(zone!=='surface')for(const k of world.kelps)if(k.hp>35)goals.push({x:k.x,y:zone==='bottom'?floorY-42:k.y-kelpHeight(k)-48});
+  for(const k of world.kelps)if(k.hp>35&&(zone==='surface'?k.surface:!k.surface))goals.push({x:k.x,y:zone==='bottom'?floorY-42:k.surface?k.y-kelpHeight(k)*.35:k.y-kelpHeight(k)-48});
   if(zone!=='bottom')for(const z of world.zones)if(z.o2>=0&&z.light>.4)goals.push({x:z.x,y:zone==='surface'?yFor(.45):z.y});
   const candidates=goals.map(q=>nearestFree(q.x,q.y,r)).filter(q=>!blocked(q.x,q.y,r)&&dist(f.x,f.y,q.x,q.y)>110&&dist(f.x,f.y,q.x,q.y)<(440+speciesState(f).curiosity*650));
   a.visit++;return candidates.length?candidates[(f.uid+a.visit*3)%candidates.length]:dailyPoint(f,f.x+f.facing*220,yFor(.5));

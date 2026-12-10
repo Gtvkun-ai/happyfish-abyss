@@ -9,3 +9,5 @@
 .reef-inventory img{width:36px;height:45px;object-fit:contain;object-position:bottom}.reef-inventory progress{width:100%;height:6px;accent-color:#79d7ab}.reef-inventory button{flex-shrink:0}
 @media(max-width:520px){.reef-shop,.reef-inventory{grid-template-columns:1fr}.reef-shop img{width:52px;height:60px}}
 .app.zen #btnReef{display:none}
+
+.reef-shop .reef-group{grid-column:1/-1;margin:8px 0 0;font-size:13px;letter-spacing:.04em;color:inherit;opacity:.86}.reef-shop img[src*="duckweed"],.reef-shop img[src*="sargassum"]{object-position:top}

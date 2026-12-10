@@ -50,7 +50,7 @@ function renderBackground() {
   bg.clip();
 
   // 1. Draw HD HappyFish Background image across the 2600x1460 (16:9) world
-  const bgImg = world.bgImages[world.bgId];
+  const bgImg = world.bgImages[world.bgId] || world.bgImages['201014'] || Object.values(world.bgImages)[0];
   if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
     const iw = bgImg.naturalWidth, ih = bgImg.naturalHeight;
     const scale = Math.max(w / iw, h / ih);
@@ -274,6 +274,8 @@ function renderOverlayFX() {
       fx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
       fx.lineWidth = 1.2;
       fx.beginPath(); fx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); fx.stroke();
+    } else if(pt.kind==='reefLeaf'){
+      fx.translate(pt.x,pt.y);fx.rotate(pt.life*4);fx.fillStyle='#81b854';fx.beginPath();fx.ellipse(0,0,pt.r,pt.r*.45,0,0,Math.PI*2);fx.fill();
     } else {
       fx.fillStyle = pt.kind === 'blood' ? '#f43f5e' : '#fef08a';
       fx.beginPath(); fx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); fx.fill();

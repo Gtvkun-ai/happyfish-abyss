@@ -21,6 +21,7 @@ function layEgg(parent,mate,growth,limit=38){
     ? ((parent.p.group==='predator'?55:40)+Math.random()*15)
     : ((parent.p.group==='predator'?13:9)+Math.random()*4);
   let spot=nurserySpot((parent.x+mate.x)*.5+(Math.random()-.5)*48);
+  if(parent.p.zone==='surface'&&!isCrawler(parent)&&!isCrawler(mate)){const candidates=world.kelps.filter(k=>k.surface&&k.hp>45&&window.Reef?.defs[k.reefType]?.nest&&Math.abs(k.x-(parent.x+mate.x)*.5)<260);const k=closest(candidates,k=>Math.abs(k.x-(parent.x+mate.x)*.5));if(k){const q=nearestFree(k.x+(Math.random()-.5)*k.width*.4,Math.max(WATER_TOP+22,k.y-kelpHeight(k)*.32),8);if(!blocked(q.x,q.y,8)&&!world.eggs.some(e=>Math.hypot(e.x-q.x,e.y-q.y)<16))spot={...q,reefAnchor:k.key,reefOffset:q.x-k.x};}}
   if(speciesEnabled()&&speciesProfile(parent).parent){
     const owner=[parent,mate].find(f=>world.caves[f.homeCaveIdx]?.ownerUid===f.uid);
     const c=owner&&world.caves[owner.homeCaveIdx];
@@ -32,7 +33,7 @@ function layEgg(parent,mate,growth,limit=38){
 }
 function updateNursery(dt){
   for(let i=world.eggs.length-1;i>=0;i--){
-    const e=world.eggs[i], env=sampleEnv(e.x,e.y);
+    const e=world.eggs[i];if(e.reefAnchor){const k=world.kelps.find(k=>k.key===e.reefAnchor&&k.surface&&k.hp>25);if(k){const x=k.x+(Number(e.reefOffset)||0),y=Math.max(WATER_TOP+22,k.y-kelpHeight(k)*.32);if(!blocked(x,y,8)){e.x=x;e.y=y;}}else{delete e.reefAnchor;delete e.reefOffset;}}const env=sampleEnv(e.x,e.y);
     const nestLv = window.FishEconomy?.upgradeLevel?.('nest') || 0;
     const nestProtect = 1 - nestLv * 0.25;
     const reefNest=window.Reef?.nursery(e)||0;

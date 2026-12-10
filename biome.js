@@ -100,10 +100,10 @@
     world.biomeFx = fx;
   }
 
-  function nearestKelpPoint(x){
+  function nearestKelpPoint(x,y){
     let best = null, bd = Infinity;
     for(const k of world.kelps || []){
-      const d = Math.abs(k.x - x);
+      const d = Math.hypot(k.x-x,k.y-k.height*k.hp/100*.5-y);
       if(d < bd){ bd = d; best = k; }
     }
     return best;
@@ -115,7 +115,7 @@
     const parentGroup = e.parent?.p?.group || 'prey';
     let style = 'sand';
     if((speciesEnabled()&&SPECIES_AI[e.id]?.parent)||parentGroup === 'predator' || env.zone.includes('Hang')) style = 'rock';
-    else if(parentGroup === 'prey' && nearestKelpPoint(e.x) && Math.abs(nearestKelpPoint(e.x).x - e.x) < 120) style = 'kelp';
+    else if(parentGroup === 'prey' && nearestKelpPoint(e.x,e.y) && Math.abs(nearestKelpPoint(e.x,e.y).x - e.x) < 120) style = 'kelp';
     else if(parentGroup === 'fighter') style = 'bubble';
     if(biomeName()==='601001' && style==='sand' && Math.random()<0.45) style = 'mud';
 
@@ -126,7 +126,7 @@
     e.phase = e.phase || Math.random() * TAU;
     e.anchor = {x:e.x, y:e.y + 8};
     if(style === 'kelp'){
-      const k = nearestKelpPoint(e.x);
+      const k = nearestKelpPoint(e.x,e.y);
       if(k){
         const oy = floorY() - Math.min(k.height*0.72, 170) + H(e.y*0.01)*26;
         e.anchor = {x:k.x + (H(e.x*0.1)-.5)*26, y:oy};

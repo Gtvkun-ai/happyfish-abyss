@@ -418,11 +418,12 @@
     if (!lineClear(f.x,f.y,o.x,o.y,0,typeof fishCaveColliderId==='function'?fishCaveColliderId(f):null)) return false;
     const oDashing = o.intent === 'dash' || (o.dashLeft || 0) > 0;
     if (fishHiddenInCave(o) && !oDashing) return sameCave(f, o);
-    const oInKelp = !!(o.hiddenInKelp && world.kelps.some(k=>k.hp>25 && Math.abs(o.x-k.x)<(k.width||100)*.4 && o.y>k.y-k.height*k.hp/100*.9 && o.y<k.y+18));
+    const oInKelp = !!(o.hiddenInKelp && world.kelps.some(k=>k.hp>25 && Math.abs(o.x-k.x)<(k.width||100)*.45 && o.y>k.y-k.height*k.hp/100*.92 && o.y<k.y+18));
     if (oInKelp && !oDashing) return dist(f.x,f.y,o.x,o.y)<(hasTrait(f,'blindSonar')?105:56);
     return true;
   };
   const kelpHeight = k => k.height * k.hp / 100;
+  const isSurfaceKelp = k => !!(k && (window.Reef?.isSurface?.(k) || k.surface || k.y < WATER_TOP + 120));
   function closest(items, score) {
     let best=null, min=Infinity; for (const item of items) {const v=score(item); if(v<min){min=v;best=item;}} return best;
   }
@@ -502,14 +503,18 @@
     }
     for (const k of world.kelps) {
       if (k._cap <= 0) continue;
+      const surf = isSurfaceKelp(k);
       const kh = kelpHeight(k);
-      const kw = (k.width || 100) * 0.42;
+      const kw = (k.width || 100) * 0.44 * (surf ? .48 + .52 * k.hp / 100 : 1);
       const inside = [];
       for (const f of world.fishes) {
         if (f.isBoss || f.onDryRock || f.hiddenInCave) continue;
+        if (surf && isCrawler(f)) continue;
         if (fishRadius(f) > Math.max(30, kw * 1.15)) continue;
-        if (Math.abs(f.x - k.x) < kw && f.y > k.y - kh * 0.92 && f.y < k.y + 18) {
-          inside.push({ f, score: Math.hypot(f.x - k.x, f.y - (k.y - kh * 0.35)) + fishRadius(f) * 0.8 });
+        const inY = f.y > k.y - kh * 0.92 && f.y < k.y + 18;
+        if (Math.abs(f.x - k.x) < kw && inY) {
+          const cy = k.y - kh * 0.45;
+          inside.push({ f, score: Math.hypot(f.x - k.x, f.y - cy) + fishRadius(f) * 0.8 });
         }
       }
       inside.sort((a, b) => a.score - b.score);
@@ -539,9 +544,11 @@
         const alreadyIn = !!k._occupants?.has(f.uid);
         if (cap <= 0 || (!alreadyIn && occ >= cap)) continue;
         if (fR > Math.max(30, (k.width || 100) * 0.48)) continue;
-        const ky = k.y - kelpHeight(k) * 0.35;
+        const surf = isSurfaceKelp(k);
+        if (surf && isCrawler(f)) continue;
+        const ky = Math.max(WATER_TOP + fR + 4, k.y - kelpHeight(k) * 0.45);
         if (!blocked(k.x, ky, fR)) {
-          kelpSpots.push({ x: k.x, y: ky, r: 35, kind: 'kelp', occ, cap });
+          kelpSpots.push({ x: k.x, y: ky, r: surf ? 44 : 35, kind: 'kelp', surface: surf, occ, cap });
         }
       }
     }
@@ -556,9 +563,12 @@
       if (preferKelp && p.kind === 'kelp') cost -= 65;
       if (p.kind === 'kelp') {
         cost += (p.occ / Math.max(1, p.cap)) * 70;
-        let rotNear = 0;
-        for (const w of wastes) if (w.rotting && Math.abs(w.x - p.x) < 110) rotNear++;
-        if (rotNear >= 2) cost += 180;
+        if (p.surface && (f.p.zone === 'surface' || (f.p.group === 'prey' && f.y < floorY * 0.72))) cost -= 55;
+        if (!p.surface) {
+          let rotNear = 0;
+          for (const w of wastes) if (w.rotting && Math.abs(w.x - p.x) < 110) rotNear++;
+          if (rotNear >= 2) cost += 180;
+        }
       }
       cost += world.fishes.reduce((risk, o) => {
         if (o === f || !hunter(o) || fishSize(o) <= fishSize(f) * 1.1) return risk;
@@ -1086,8 +1096,8 @@
         const victim=closest(others.filter(o=>(!window.EcoDynamics||EcoDynamics.allowed(f,o,'nip'))&&o.id!==f.id && !knowsPoison(f,o) && canSee(f,o) && dTo(o)<nipRange && (hungry || o.intent!=='dash')),dTo);
         if(victim) offer('nip',hungry?100:68,victim);
       }
-      if((hasTrait(f,'plantGrazer')||window.EcoDynamics?.has(f,'omnivore')) && f.hunger<65){
-        const plant=closest(world.kelps.filter(k=>k.hp>0&&(!window.Reef||Reef.isPlant(k))),k=>dist(f.x,f.y,k.x,k.y-kelpHeight(k)*.40));
+      if((hasTrait(f,'plantGrazer')||hasTrait(f,'algaeEater')||window.EcoDynamics?.has(f,'omnivore')) && f.hunger<65){
+        const plant=closest(world.kelps.filter(k=>k.hp>0&&(!k.surface||!isCrawler(f))&&(k.surface||hasTrait(f,'plantGrazer')||window.EcoDynamics?.has(f,'omnivore'))&&(!window.Reef||Reef.isPlant(k))),k=>dist(f.x,f.y,k.x,k.y-kelpHeight(k)*.40));
         if(plant) offer('graze',hungry?110:85,plant);
       }
       const needsHealInsect = !isCrawler(f) && (hpRatio < 0.92 || (f.eventBleed || 0) > 0 || (f.shockStun || 0) > 0);
@@ -1400,9 +1410,9 @@
           }
         }
       }else if(mode==='graze' && target){
-        f.tx=target.x;f.ty=target.y-kelpHeight(target)*.4;arrive=true;
+        f.tx=target.x;f.ty=target.surface?Math.max(WATER_TOP+fishRadius(f)+4,target.y-kelpHeight(target)*.4):target.y-kelpHeight(target)*.4;arrive=true;
         if(dist(f.x,f.y,f.tx,f.ty)<32 && lineClear(f.x,f.y,f.tx,f.ty,0) && f.biteCd<=0 && target.hp>0){
-          const eaten=window.Reef?Reef.bite(target,23):Math.min(23,target.hp);if(!window.Reef)target.hp-=eaten;window.dexEvent?.(f,'graze');rememberSpeciesPlace(f,'food',f.x,f.y);f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);grantFishExp(f,6);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
+          const eaten=window.Reef?Reef.bite(target,23,f):Math.min(23,target.hp);if(!window.Reef)target.hp-=eaten;window.dexEvent?.(f,'graze');rememberSpeciesPlace(f,'food',f.x,f.y);f.hunger=Math.min(100,f.hunger+eaten*.75);f.biteCd=1.15;playEat(f);soundEffect('graze',f.x,f.y,size/100);grantFishExp(f,6);addPopup(f.x,f.y-22,`🌿 -${Math.round(eaten)} rong`,'#86efac');
         }
       }else if(mode==='corpse' && target){
         f.tx=target.x;f.ty=target.y-6;arrive=true;
@@ -1456,7 +1466,7 @@
             }
           }else if(hasTrait(f,'shrimpCleaner')){
             // Shrimp cling closely to healthy kelp canopies and seabed/ledge stones
-            const nearKelps = world.kelps.filter(k => k.hp > 25 && Math.abs(k.x - f.x) < 520);
+            const nearKelps = world.kelps.filter(k => !k.surface && k.hp > 25 && Math.abs(k.x - f.x) < 520);
             if (nearKelps.length && Math.random() < 0.6) {
               const k = nearKelps[Math.floor(Math.random() * nearKelps.length)];
               f.tx = k.x + (Math.random() - 0.5) * 70;

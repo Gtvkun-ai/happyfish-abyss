@@ -15,7 +15,7 @@
   let q=null,k,c,z;
   switch(p.kind){
    case 'food': {const memory=f.speciesMind?.places?.filter(o=>o.kind==='food'&&o.until>world.timeSec)||[];q=near(memory);if(!q)q=near(world.everyday?.patches||[]);break;}
-   case 'kelp': k=near(world.kelps.filter(k=>k.hp>30));if(k)q={x:k.x+side*(32+r),y:p.zone==='bottom'?floor-25:k.y-kelpHeight(k)*(.35+.15*Math.sin(phase))};break;
+   case 'kelp': k=near(world.kelps.filter(k=>k.hp>30&&(p.zone!=='bottom'||!window.Reef?.isSurface?.(k))));if(k){const surf=!!window.Reef?.isSurface?.(k);q={x:k.x+side*(32+r),y:surf?Math.max(top,k.y-kelpHeight(k)*(.48+.16*Math.sin(phase))):(p.zone==='bottom'?floor-25:k.y-kelpHeight(k)*(.58+.16*Math.sin(phase)))};}break;
    case 'school': {const mates=others.filter(o=>o.id===f.id&&d(o)<650&&!o.wounded);const leader=p.nick==='Hoàng tộc rạn'?mates.find(o=>o.uid===f.speciesMind?.leader):null;const b=leader||near(mates);if(b){const gap=r+fishRadius(b)+(hasTrait(f,'alarmLeader')?70:28);q={x:b.x-(b.facing||1)*gap+Math.cos(phase)*20,y:b.y+side*(leader?20:35)};}break;}
    case 'flow': z=near(world.zones.filter(z=>Math.abs(z.flowX||0)>12));if(z)q={x:z.x+side*z.rx*.35,y:z.y-z.ry*.1};else {const a=window.Aeration?.running?.()&&window.Aeration?.device?.().id==='pump'&&window.Aeration.refuges(f.y);const b=a&&near(a);if(b)q={x:b.x+side*80,y:b.y};}break;
    case 'cave': if(window.EcoDynamics?.has(f,'open')){q={x:f.x+side*stride,y:top+span*.48};break;} c=world.caves[f.homeCaveIdx]||near(world.caves.filter(c=>c.ownerUid==null||c.ownerUid===f.uid));if(c)q={x:c.x+side*(c.r*.65+r),y:c.y-c.r*.25};break;
@@ -24,7 +24,7 @@
    case 'shore': c=near(world.dryRocks);if(c)q={x:c.x+side*c.w*.5,y:c.y+c.h+r+20};break;
    case 'night': if(ctx.isNight)q={x:f.x+side*stride,y:floor-20};else{z=near(world.zones.filter(z=>z.light<.45));if(z)q={x:z.x,y:Math.min(floor-30,z.y+60)};}break;
    case 'cold': {const a=findCoolRefuge(f);if(a)q={x:a.x+side*45,y:a.y};break;}
-   case 'surface': q={x:f.x+side*stride,y:top+35+Math.sin(phase)*24};break;
+   case 'surface': {const sf=s.step%2===0?near(world.kelps.filter(k=>k.hp>30&&window.Reef?.isSurface?.(k))):null;q=sf?{x:sf.x+side*(28+r),y:Math.max(top,sf.y-kelpHeight(sf)*.48)}:{x:f.x+side*stride,y:top+35+Math.sin(phase)*24};break;}
    case 'station': c=f.speciesMind?.home;if(c)q={x:c.x+side*85,y:c.y+Math.sin(phase)*45};break;
    case 'bubble': {const a=window.Aeration?.refuges?.(f.y)||[];c=near(a);if(c)q=s.step%3===0?{x:c.x+side*145,y:p.zone==='surface'?top+55:c.y-80}:{x:c.x+side*25,y:c.y};break;}
    case 'nursery': c=near(world.eggs.filter(e=>e.health>0&&d(e)<850));if(c)q={x:c.x+side*28,y:c.y-38};else{k=near(world.kelps.filter(k=>k.hp>30));if(k)q={x:k.x+side*35,y:k.y-kelpHeight(k)*.5};}break;

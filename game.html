@@ -396,7 +396,7 @@
 <dialog id="tideLoan" class="eco-panel tide-panel tide-noir hf-dialog" aria-labelledby="tideLoanTitle"><header><h2><img class="hf-title-ico" src="ui/hf/cash.png" alt=""><span id="tideLoanTitle">Noir · Chủ nợ vực sâu</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div class="tide-character"><img src="npc/noir.png" alt="Chân dung Noir"><div><b>Noir</b><small>Quỹ ngầm · Tiền xu trong game</small></div></div><div id="tideLoanBody"></div><p class="tide-warning">Lãi 25% gốc/ngày (không lãi kép), nợ tối đa 3 lần gốc. Hạn sau 2 ngày, thu nợ lúc quá hạn: giữ lại tối đa 100 xu cho bạn và tịch thu tối đa một cá/ngày nếu còn nợ. Không thu giữa Raid. Không có giao dịch tiền thật.</p></dialog>
 <dialog id="fishRenameModal" class="eco-panel hf-dialog hf-rename-dialog" aria-labelledby="renameTitle"><header><h2><span id="renameTitle">✏️ Đặt Tên Cho Cá</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><form class="rename-form" onsubmit="event.preventDefault();if(renameFish(Number(document.getElementById('fishRenameUid').value),document.getElementById('fishRenameInput').value))this.closest('dialog').close()"><input type="hidden" id="fishRenameUid"><p id="fishRenameSpecies" style="margin-top:0;font-weight:700"></p><input id="fishRenameInput" type="text" maxlength="24" autocomplete="off" placeholder="Nhập tên mới (tối đa 24 ký tự)" required><div class="eco-actions" style="justify-content:flex-end;margin-bottom:0"><button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="this.closest('dialog').close()">Hủy</button><button type="submit" class="hf-btn hf-btn-green hf-btn-sm">Lưu tên</button></div></form></dialog>
 <dialog id="soulAltarModal" class="eco-panel hf-dialog" aria-labelledby="soulAltarTitle"><header><h2><img class="hf-title-ico" src="ui/hf/soul_pearl.png" alt=""><span id="soulAltarTitle">Đền Hồi Sinh Cá Ưa Thích</span></h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="soulAltarBody" class="eco-soul-altar"></div></dialog>
-<dialog id="reefPanel" class="eco-panel hf-dialog reef-panel" aria-labelledby="reefTitle"><header><h2 id="reefTitle">🌿 Rạn sống · Vườn của Mira</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="reefStats"></p><p class="reef-hint">Trồng giống ở vị trí cát trống gần camera. Rong bị ăn hết, san hô hoặc hải quỳ chết sẽ mất vĩnh viễn. Cụm còn sống có thể phục hồi khi nước tốt. Đổi map mang theo rạn cũ.</p><div id="reefShop" class="reef-shop"></div><h3>Rạn hiện tại</h3><div id="reefInventory" class="reef-inventory"></div></dialog>
+<dialog id="reefPanel" class="eco-panel hf-dialog reef-panel" aria-labelledby="reefTitle"><header><h2 id="reefTitle">🌿 Rạn sống · Vườn của Mira</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="reefStats"></p><p class="reef-hint">Trồng rạn đáy hoặc thả thực vật tầng mặt. Bèo và tảo nổi bị cá gặm rách sẽ không mọc lại; ăn sạch phải mua cụm mới. Rạn đáy còn sống có thể phục hồi. Đổi map mang theo rạn cũ.</p><div id="reefShop" class="reef-shop"></div><h3>Rạn hiện tại</h3><div id="reefInventory" class="reef-inventory"></div></dialog>
 <dialog id="terrainPanel" class="eco-panel hf-dialog reef-panel terrain-panel"><header><h2>🪨 Địa hình sống</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p id="terrainStats"></p><p>Đặt hang dưới đáy — có thể đặt đè lên bụi cỏ/tảo (tự dọn chỗ), tránh chồng lên hang/đá khác. Sức chứa tính theo kích thước cá. Hang bị Raid phá có thể sập, phải sửa mới trú được. Không xây trong sự kiện.</p><div id="terrainShop" class="reef-shop"></div><h3>Địa hình hiện tại</h3><div id="terrainList" class="reef-inventory"></div></dialog>
 <dialog id="onlineAuthModal" class="eco-panel hf-dialog hf-auth-dialog" aria-labelledby="onlineAuthTitle" oncancel="event.preventDefault()"><header><h2 id="onlineAuthTitle">🌐 HappyFish Abyss Online</h2></header><form class="online-auth-body" onsubmit="HappyOnline.submitAuth(event)"><div class="online-auth-tabs"><button id="onlineTabLogin" type="button" class="online-auth-tab active" onclick="HappyOnline.setAuthMode('login')">Đăng nhập</button><button id="onlineTabRegister" type="button" class="online-auth-tab" onclick="HappyOnline.setAuthMode('register')">Đăng ký mới</button></div><div id="onlineNameWrap" class="online-field" hidden><label for="onlineDisplayName">Tên hiển thị (hiện trên Chợ Cá)</label><input id="onlineDisplayName" type="text" maxlength="32" autocomplete="nickname" placeholder="VD: Thuyền Trưởng A"></div><div class="online-field"><label for="onlineEmail">Email</label><input id="onlineEmail" type="email" autocomplete="email" placeholder="ban@example.com" required></div><div class="online-field"><label for="onlinePassword">Mật khẩu (tối thiểu 6 ký tự)</label><input id="onlinePassword" type="password" minlength="6" autocomplete="current-password" placeholder="••••••" required></div><div id="onlineAuthMsg" class="online-msg" hidden></div><button id="onlineAuthSubmit" type="submit" class="hf-btn hf-btn-green">🔑 Đăng nhập &amp; Tải bể</button><div class="online-auth-foot">☁️ Tự động lưu bể cá JSON lên Cloud &amp; mở khóa <b>Chợ Cá Online</b> (mua bán cá với người chơi khác, treo tối đa 3 ngày ngoài đời).</div></form></dialog>
 <dialog id="onlineMarketModal" class="eco-panel hf-dialog hf-market-dialog" aria-labelledby="onlineMarketTitle"><header><h2 id="onlineMarketTitle">🌐 Chợ Cá Online &amp; Cloud Save</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="onlineMarketHeader" class="online-bar"></div><div id="onlineMarketBody"></div></dialog>
@@ -404,7 +404,7 @@
 <dialog id="friendGiftModal" class="eco-panel hf-dialog hf-market-dialog" aria-labelledby="friendGiftTitle"><header><h2><img class="hf-title-ico" src="ui/pets/reindeer_0.png" alt=""><span id="friendGiftTitle">🦌 Tuần Lộc Đưa Thư · Tặng Quà Bạn Bè</span></h2><button class="hf-close" onclick="document.getElementById('friendGiftModal').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><div id="friendGiftBody"></div></dialog>
 <link rel="stylesheet" href="online.css?v=20261210oxy6">
 <link rel="stylesheet" href="terrain_living.css?v=20261209z5">
-<link rel="stylesheet" href="reef.css?v=20261209z5">
+<link rel="stylesheet" href="reef.css?v=20261210surfaceReef1">
 <link rel="stylesheet" href="economy.css?v=20261210oxy12">
 <link rel="stylesheet" href="living.css?v=20261209z5">
 <link rel="stylesheet" href="tides.css?v=20261209z5">
@@ -412,20 +412,20 @@
 <dialog id="ecosystemPanel" class="eco-panel hf-dialog"><header><h2 id="ecosystemTitle">Biên niên sử đại dương</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><p>Những câu chuyện do bể cá tự tạo ra. Giữ tối đa 140 sự kiện / 14 ký ức cá thể.</p><div id="ecosystemJournal"></div></dialog>
 <dialog id="aerationPanel" class="eco-panel hf-dialog"><header><h2>Thiết bị O₂</h2><button class="hf-close" onclick="this.closest('dialog').close()" aria-label="Đóng"><img src="ui/hf/btn_close.png" alt="✕"></button></header><section id="aerationStandalone" class="aeration-upgrades"></section></dialog>
 <script src="vendor/spine-webgl.js"></script>
-<script src="fishes_bundle.js?v=20261209z45"></script>
+<script src="fishes_bundle.js?v=20261210eco3"></script>
 <script src="event_bundle.js?v=20261209z5"></script>
 <script src="food_bundle.js?v=20261209z5"></script>
-<script src="main.js?v=20261210eco2"></script>
-<script src="maps.js?v=20261210eco2"></script>
+<script src="main.js?v=20261210eco3"></script>
+<script src="maps.js?v=20261210surfaceReef1"></script>
 <script src="aeration.js?v=20261210oxy1"></script>
-<script src="ai.js?v=20261210eco2"></script>
-<script src="behavior.js?v=20261210eco2"></script>
-<script src="species_ai.js?v=20261210eco2"></script>
+<script src="ai.js?v=20261210eco3"></script>
+<script src="behavior.js?v=20261210surfaceReef1"></script>
+<script src="species_ai.js?v=20261210surfaceReef1"></script>
 <script src="personality_data.js?v=dex2"></script>
-<script src="personality.js?v=20261210eco2"></script>
-<script src="render.js?v=20261210oxy1"></script>
-<script src="life.js?v=20261210eco2"></script>
-<script src="biome.js?v=20261209z5"></script>
+<script src="personality.js?v=20261210eco3"></script>
+<script src="render.js?v=20261210eco3"></script>
+<script src="life.js?v=20261210surfaceReef1"></script>
+<script src="biome.js?v=20261210surfaceReef1"></script>
 <script src="events.js?v=20261210oxy7"></script>
 <script src="events_fun.js?v=20261210oxy7"></script>
 <script src="arena.js?v=20261209z37"></script>
@@ -439,17 +439,17 @@
 <script src="living.js?v=20261209z68"></script>
 <script src="tides.js?v=20261209z35"></script>
 <script src="seasons.js?v=1"></script>
-<script src="reef.js?v=20261209z44"></script>
-<script src="terrain_living.js?v=20261209z64"></script>
+<script src="reef.js?v=20261210eco3"></script>
+<script src="terrain_living.js?v=20261210eco3"></script>
 <script src="surface.js?v=20261209z5"></script>
 <script src="eco_crew.js?v=20261210oxy1"></script>
-<script src="ecosystem.js?v=20261210eco2"></script>
+<script src="ecosystem.js?v=20261210surfaceReef1"></script>
 <script src="ecology_dynamics.js?v=20261210eco2"></script>
 <script src="civilization.js?v=20261210oxy5"></script>
 <script src="npc_tanks.js?v=20261209z17"></script>
 <script src="festival_stage.js?v=20261209z60"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="online.js?v=20261210eco2"></script>
+<script src="online.js?v=20261210eco3"></script>
 
 </body>
 </html>

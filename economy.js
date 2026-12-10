@@ -65,7 +65,16 @@
     return { realTotal, normalTotal, lossPct };
   }
   function weight(id,growth=1){const p=profile(id);return (WEIGHT[p?.group]||1)*clamp(growth,.6,1.4);}
-  function load(){return world.fishes.reduce((n,f)=>n+weight(f.id,Math.max(1,f.growth)),0)+world.eggs.reduce((n,e)=>n+weight(e.id),0);}
+  let loadCacheKey='', loadCacheVal=0, capCacheKey='', capCacheVal=48;
+  function load(){
+    const k=`${world.timeSec}|${world.fishes.length}|${world.eggs.length}`;
+    if(k===loadCacheKey)return loadCacheVal;
+    loadCacheKey=k;
+    let n=0;
+    for(let i=0;i<world.fishes.length;i++){const f=world.fishes[i];n+=weight(f.id,f.growth>1?f.growth:1);}
+    for(let i=0;i<world.eggs.length;i++){n+=weight(world.eggs[i].id);}
+    return (loadCacheVal=n);
+  }
   function upgradeLevel(k){if(!active()||!ready)return 0;return clamp(Number(account.upgrades?.[k])||0,0,UPGRADE_MAX);}
   function upgrade(k){
     if(!active()||!ready||!UPGRADE_DEFS[k])return false;
@@ -74,7 +83,12 @@
     const cost=UPGRADE_COST[cur];if(!spend(cost,UPGRADE_DEFS[k].name+' Lv.'+(cur+1)))return false;
     account.upgrades[k]=cur+1;if(k==='cave')window.LivingTerrain?.sync(true);addLog('🛠️ Nâng cấp <b>'+UPGRADE_DEFS[k].name+' Lv.'+(cur+1)+'</b>!','birth');soundEffect('birth');refresh();save();return true;
   }
-  function capacity(){return 48+(window.LivingWorld?.map().capacity??0)+(world.biofilter||0)*.18+((window.Aeration?.running()??world.bubbler)?8:0)+(window.Reef?.totals().capacity??Math.min(12,world.kelps.filter(k=>k.hp>25).length*1.5));}
+  function capacity(){
+    const k=`${world.timeSec}|${world.bgId}|${world.biofilter||0}|${world.bubbler?1:0}|${world.kelps.length}`;
+    if(k===capCacheKey)return capCacheVal;
+    capCacheKey=k;
+    return (capCacheVal=48+(window.LivingWorld?.map().capacity??0)+(world.biofilter||0)*.18+((window.Aeration?.running()??world.bubbler)?8:0)+(window.Reef?.totals().capacity??Math.min(12,world.kelps.filter(x=>x.hp>25).length*1.5)));
+  }
   function canAdd(id,growth=1){return !active()||restoring||((world.fishes.length+world.eggs.length<HARD_CAP)&&load()+weight(id,Math.max(1,growth))<=capacity()+.00001);}
   function canAddBatch(records){
     if(!active()||restoring)return true;

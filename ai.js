@@ -378,7 +378,15 @@
 
   const INTENT = {air:'💨',heal:'🩺',seekDoc:'🩺',cool:'❄️',o2:'🫧',court:'💕',ambush:'👁️',stalk:'🎯', dash:'⚡', flee:'❗', grudge:'💢', rest:'💤', mob:'💢', hide:'💤', steal:'⚡', nip:'🎯', graze:'🌿', shelter:'🪨', baitball:'🌀', bodyguard:'🛡️', duel:'⚔️', raid:'🔥'};
   const INTENT_LABEL = {nursery:'Bơi theo mẹ',nest:'Quanh ổ trứng',air:'Tìm bờ thở',heal:'Trị bệnh',seekDoc:'Tìm Cá Bác Sĩ',cool:'Lặn tránh nóng',o2:'Tìm vùng Oxy',court:'Tìm bạn đời',ambush:'Phục kích',stalk:'Rình mồi',dash:'Lao đớp',flee:'Hoảng chạy',grudge:'Trả thù',rest:'Hồi sức',mob:'Hội đồng',hide:'Trốn sáng',steal:'Cướp cám',nip:'Rỉa vây',graze:'Gặm rong',feed:'Ăn mồi',wander:'Tuần tra',shelter:'Trú bão',baitball:'Cầu bầy đàn',bodyguard:'Bảo kê cùng chủ',duel:'Solo Đấu Trường',raid:'Đánh Boss Raid'};
-  const fishSize = f => f.p.bodyLength * f.growth * f.genes.sizeGene * getEvoTier(f.level).sizeMul;
+  let aiFrameId = 0;
+  let frameHunters = [];
+  let frameTruce = false;
+  const fishSize = f => {
+    if (f._szFrame === aiFrameId) return f._sz;
+    const s = f.p.bodyLength * f.growth * f.genes.sizeGene * getEvoTier(f.level).sizeMul;
+    f._sz = s; f._szFrame = aiFrameId;
+    return s;
+  };
   const fishScale = f => f.p.scale * f.growth * f.genes.sizeGene * getEvoTier(f.level).sizeMul;
   const isCrawler = f => hasTrait(f, 'snailGrazer') || hasTrait(f, 'sandSifter');
   const metabolism = (f, tempOverride) => {const t=(tempOverride!==undefined)?tempOverride:sampleEnv(f.x,f.y).temp;return !hasTrait(f,'coldLover') && t<19 ? clamp(1-(19-t)*.15,.45,1):1;};
@@ -555,10 +563,11 @@
     const spots = [...caveSpots, ...kelpSpots];
     if (!spots.length) return null;
     const wastes = world.wastes || [];
+    const fSz11 = fishSize(f) * 1.1;
+    const hList = frameHunters.length ? frameHunters : world.fishes;
     return closest(spots, p => {
       let cost = dist(f.x, f.y, p.x, p.y);
-      const truce = !!(world.eventState?.active && !window.isBloodMoonActive?.() && (window.isRaidEvent?.() || window.isMajorDangerEvent?.() || world.eventState?.shelterOrder));
-      if (p.kind === 'cave' && p.owner && p.owner !== f.uid && !truce) cost += 120;
+      if (p.kind === 'cave' && p.owner && p.owner !== f.uid && !frameTruce) cost += 120;
       if (preferCave && p.kind === 'kelp') cost += 460;
       if (preferKelp && p.kind === 'kelp') cost -= 65;
       if (p.kind === 'kelp') {
@@ -570,13 +579,22 @@
           if (rotNear >= 2) cost += 180;
         }
       }
-      cost += world.fishes.reduce((risk, o) => {
-        if (o === f || !hunter(o) || fishSize(o) <= fishSize(f) * 1.1) return risk;
-        const dP = dist(p.x, p.y, o.x, o.y);
-        if (p.kind === 'cave' && dP < Math.max(150, (p.r || 48) * 1.8)) return risk + 900;
-        return risk + (!(fishHiddenInCave(o) && o.intent !== 'dash') && dP < 180 ? 220 : 0);
-      }, 0);
-      return cost;
+      const caveThr = p.kind === 'cave' ? Math.max(150, (p.r || 48) * 1.8) : 0;
+      const maxChk = caveThr > 180 ? caveThr : 180;
+      let risk = 0;
+      for (let i = 0; i < hList.length; i++) {
+        const o = hList[i];
+        if (o === f || fishSize(o) <= fSz11) continue;
+        if (!frameHunters.length && !hunter(o)) continue;
+        const dx = p.x - o.x;
+        if (dx > maxChk || dx < -maxChk) continue;
+        const dy = p.y - o.y;
+        if (dy > maxChk || dy < -maxChk) continue;
+        const dP = Math.hypot(dx, dy);
+        if (caveThr && dP < caveThr) { risk += 900; continue; }
+        if (dP < 180 && !(fishHiddenInCave(o) && o.intent !== 'dash')) risk += 220;
+      }
+      return cost + risk;
     });
   }
   function growFish(f, amount) {
@@ -604,10 +622,18 @@
     return {x:sx,y:sy};
   }
   function updateFishAI(dt) {
+    aiFrameId++;
     const w = world.w, h = world.h;
     const floorY = h - SAND_H - 18;
     const hrs = world.dayFloat * 24;
     const isNight = hrs < 6 || hrs >= 19;
+    frameTruce = !!(world.eventState?.active && !window.isBloodMoonActive?.() && (window.isRaidEvent?.() || window.isMajorDangerEvent?.() || world.eventState?.shelterOrder));
+    frameHunters = [];
+    for (let i = 0; i < world.fishes.length; i++) {
+      const o = world.fishes[i];
+      fishSize(o);
+      if (!o.onDryRock && hunter(o)) frameHunters.push(o);
+    }
 
     window.LivingWorld?.scan();
     window.Ecosystem?.scan();

@@ -869,6 +869,17 @@
     return f.favorite;
   };
   let inspTab = 'overview';
+  window.setToolMenuTab = (tab) => {
+    const key = ['care', 'view', 'audio', 'events'].includes(tab) ? tab : 'care';
+    document.querySelectorAll('.tool-tab[data-tool-tab]').forEach(b => {
+      const on = b.dataset.toolTab === key;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    document.querySelectorAll('.tool-pane[data-tool-pane]').forEach(p => {
+      p.classList.toggle('active', p.dataset.toolPane === key);
+    });
+  };
   window.setInspectorTab = (t) => {
     inspTab = t === 'details' ? 'details' : 'overview';
     const b = document.getElementById('inspectorBody');

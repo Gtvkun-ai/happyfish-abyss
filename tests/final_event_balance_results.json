@@ -1,0 +1,1548 @@
+[
+  {
+    "key": "lightning_storm",
+    "seed": 12345,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 50,
+        "hp": 100,
+        "o2": 82.1,
+        "nh3": 3.9,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 50,
+        "hp": 100,
+        "o2": 77.5,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 50,
+        "hp": 98.3,
+        "o2": 72.3,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 50,
+        "hp": 99.5,
+        "o2": 68.1,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 24,
+        "n": 50,
+        "hp": 98.6,
+        "o2": 65.2,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": []
+  },
+  {
+    "key": "boss_shark",
+    "seed": 12345,
+    "setup": "peaceful",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "stamina": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 616
+      },
+      {
+        "t": 5,
+        "n": 50,
+        "hp": 98.7,
+        "stamina": 72.1,
+        "o2": 89.6,
+        "nh3": 0,
+        "boss": 575.7768795478622
+      },
+      {
+        "t": 10,
+        "n": 50,
+        "hp": 97.6,
+        "stamina": 72.8,
+        "o2": 93.3,
+        "nh3": 0,
+        "boss": 521.5259210329268
+      },
+      {
+        "t": 15,
+        "n": 50,
+        "hp": 96.7,
+        "stamina": 80.1,
+        "o2": 97.2,
+        "nh3": 0,
+        "boss": 508.11947512545134
+      },
+      {
+        "t": 20,
+        "n": 50,
+        "hp": 97.5,
+        "stamina": 98.2,
+        "o2": 100,
+        "nh3": 0,
+        "boss": 493.54827586938603
+      },
+      {
+        "t": 25,
+        "n": 50,
+        "hp": 98.2,
+        "stamina": 100,
+        "o2": 100,
+        "nh3": 0,
+        "boss": 472.2929409625938
+      },
+      {
+        "t": 30,
+        "n": 50,
+        "hp": 98.5,
+        "stamina": 82,
+        "o2": 100,
+        "nh3": 0,
+        "boss": 435.54116739535215
+      },
+      {
+        "t": 35,
+        "n": 50,
+        "hp": 98.2,
+        "stamina": 100,
+        "o2": 100,
+        "nh3": 0,
+        "boss": 413.2425087386274
+      },
+      {
+        "t": 40,
+        "n": 49,
+        "hp": 98,
+        "stamina": 98,
+        "o2": 100,
+        "nh3": 0,
+        "boss": 399.155022220127
+      },
+      {
+        "t": 44,
+        "n": 25,
+        "hp": 27.6,
+        "stamina": 50,
+        "o2": 88.2,
+        "nh3": 13.2,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        39.633333333333645,
+        "Cá Đầu Trong Suốt",
+        "Bị Boss Cá Mập Hổ xé xác"
+      ],
+      [
+        44.000000000000064,
+        "Cá Ngựa Vằn Đèn Xanh",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Thiên Thần Hai Sọc",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Sứa Buồm Xanh",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Mặt Trời Chấm Cam",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Chép Đỏ Bình Dân",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Tuế Ngọc Cam",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Ốc Kẹo Dọn Rêu",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Bướm Hoàng Kim",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Thòi Lòi Tím",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Thia Ăn Rêu Sợi",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Ngựa Lùn Hồng",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Nhạn Sọc Xanh Đỏ",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Tép Xanh Dọn Đáy",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Đầu Trong Suốt",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Đòng Đong Hang Mù",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Ngát Sọc Độc",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Ngát Sọc Xanh",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Tiền Xanh Nước Lợ",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Bác Sĩ Cộng Sinh",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Thia Mắt Vàng",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Hồng Bốn Sọc Vàng",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cua Nâu Dọn Cát",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Môi Dày Muối Biển",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ],
+      [
+        44.000000000000064,
+        "Cá Mũ Giọt Sương Đỏ",
+        "Bị Cá Mập Hổ Vực Sâu hành quyết khi rút lui"
+      ]
+    ]
+  },
+  {
+    "key": "ink_octopus",
+    "seed": 12345,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "stamina": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 49,
+        "hp": 89.9,
+        "stamina": 67.3,
+        "o2": 84.4,
+        "nh3": 4.2,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 48,
+        "hp": 91.2,
+        "stamina": 72.5,
+        "o2": 80.5,
+        "nh3": 2.9,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 48,
+        "hp": 90.1,
+        "stamina": 71,
+        "o2": 74.3,
+        "nh3": 4.5,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 48,
+        "hp": 89.1,
+        "stamina": 62.5,
+        "o2": 66.2,
+        "nh3": 6,
+        "boss": 0
+      },
+      {
+        "t": 25,
+        "n": 48,
+        "hp": 89.7,
+        "stamina": 62.8,
+        "o2": 57.6,
+        "nh3": 9,
+        "boss": 0
+      },
+      {
+        "t": 30,
+        "n": 48,
+        "hp": 90.3,
+        "stamina": 64.9,
+        "o2": 49,
+        "nh3": 12,
+        "boss": 0
+      },
+      {
+        "t": 32,
+        "n": 48,
+        "hp": 89.2,
+        "stamina": 62.8,
+        "o2": 45.6,
+        "nh3": 29.1,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        2.233333333333335,
+        "Cá Môi Dày Muối Biển",
+        "bị ăn thịt"
+      ],
+      [
+        7.933333333333315,
+        "Cá Bống Ngựa Tím",
+        "bị ăn thịt"
+      ]
+    ]
+  },
+  {
+    "key": "boss_shark",
+    "seed": 54321,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 728
+      },
+      {
+        "t": 5,
+        "n": 50,
+        "hp": 96.9,
+        "o2": 84.9,
+        "nh3": 3.8,
+        "boss": 608.6980353767053
+      },
+      {
+        "t": 10,
+        "n": 50,
+        "hp": 96.1,
+        "o2": 84,
+        "nh3": 0,
+        "boss": 456.9676788220646
+      },
+      {
+        "t": 15,
+        "n": 50,
+        "hp": 87.1,
+        "o2": 83.2,
+        "nh3": 0,
+        "boss": 198.98896728595244
+      },
+      {
+        "t": 16.2,
+        "n": 50,
+        "hp": 100,
+        "o2": 83.1,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": []
+  },
+  {
+    "key": "reef_crab",
+    "seed": 12345,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 49,
+        "hp": 90.2,
+        "o2": 84.5,
+        "nh3": 4,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 48,
+        "hp": 90.1,
+        "o2": 82.7,
+        "nh3": 0.6,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 48,
+        "hp": 91.2,
+        "o2": 81,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 47,
+        "hp": 88.9,
+        "o2": 79.6,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 25,
+        "n": 47,
+        "hp": 87.8,
+        "o2": 78.7,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 28,
+        "n": 47,
+        "hp": 87.6,
+        "o2": 78.2,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        2.233333333333335,
+        "Cá Môi Dày Muối Biển",
+        "bị ăn thịt"
+      ],
+      [
+        7.899999999999982,
+        "Cá Bống Ngựa Tím",
+        "bị ăn thịt"
+      ],
+      [
+        19.800000000000143,
+        "Cá Chép Đỏ Bình Dân",
+        "bị ăn thịt"
+      ]
+    ]
+  },
+  {
+    "key": "boss_shark",
+    "seed": 12345,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 728
+      },
+      {
+        "t": 5,
+        "n": 50,
+        "hp": 98.9,
+        "o2": 84.6,
+        "nh3": 3.9,
+        "boss": 586.933840551856
+      },
+      {
+        "t": 10,
+        "n": 50,
+        "hp": 98.9,
+        "o2": 83.4,
+        "nh3": 0,
+        "boss": 562.8822142948861
+      },
+      {
+        "t": 15,
+        "n": 50,
+        "hp": 80.9,
+        "o2": 82.3,
+        "nh3": 0,
+        "boss": 125.84859022339774
+      },
+      {
+        "t": 16.7,
+        "n": 48,
+        "hp": 96,
+        "o2": 82.2,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        15.633333333333288,
+        "Cá Kèn Mõm Ống",
+        "Mất máu do vết cắn Boss"
+      ],
+      [
+        15.666666666666622,
+        "Lươn Đốm Đá",
+        "Mất máu do vết cắn Boss"
+      ]
+    ]
+  },
+  {
+    "key": "boss_kraken",
+    "seed": 12345,
+    "setup": "peaceful",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "stamina": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 684
+      },
+      {
+        "t": 5,
+        "n": 50,
+        "hp": 99.8,
+        "stamina": 71,
+        "o2": 89.6,
+        "nh3": 0,
+        "boss": 650.9011951410444
+      },
+      {
+        "t": 10,
+        "n": 50,
+        "hp": 96.1,
+        "stamina": 72.8,
+        "o2": 84.3,
+        "nh3": 1.8,
+        "boss": 621.1382418191525
+      },
+      {
+        "t": 15,
+        "n": 50,
+        "hp": 96.7,
+        "stamina": 79.5,
+        "o2": 88.2,
+        "nh3": 0,
+        "boss": 621.1382418191525
+      },
+      {
+        "t": 20,
+        "n": 49,
+        "hp": 95.4,
+        "stamina": 94.7,
+        "o2": 83.5,
+        "nh3": 1.5,
+        "boss": 607.0085180682363
+      },
+      {
+        "t": 25,
+        "n": 49,
+        "hp": 95.8,
+        "stamina": 97.2,
+        "o2": 87.9,
+        "nh3": 0,
+        "boss": 570.1605667419034
+      },
+      {
+        "t": 30,
+        "n": 49,
+        "hp": 93.7,
+        "stamina": 80.5,
+        "o2": 83.4,
+        "nh3": 1.7,
+        "boss": 561.0584971932416
+      },
+      {
+        "t": 35,
+        "n": 49,
+        "hp": 95,
+        "stamina": 97.4,
+        "o2": 88,
+        "nh3": 0,
+        "boss": 561.0584971932416
+      },
+      {
+        "t": 40,
+        "n": 49,
+        "hp": 93.7,
+        "stamina": 97.2,
+        "o2": 83.5,
+        "nh3": 1.5,
+        "boss": 548.7537914205762
+      },
+      {
+        "t": 45,
+        "n": 49,
+        "hp": 94.6,
+        "stamina": 98,
+        "o2": 88,
+        "nh3": 0,
+        "boss": 505.3848779264402
+      },
+      {
+        "t": 46,
+        "n": 49,
+        "hp": 94.6,
+        "stamina": 98,
+        "o2": 88.9,
+        "nh3": 0,
+        "boss": 505.3848779264402
+      },
+      {
+        "t": 46,
+        "n": 23,
+        "hp": 20.3,
+        "stamina": 46,
+        "o2": 71.2,
+        "nh3": 19.3,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        17.533333333333363,
+        "Cá Thiên Thần Hai Sọc",
+        "Bị xúc tu Kraken siết nát"
+      ],
+      [
+        46.03333333333328,
+        "Cá Đòng Đong Hang Mù",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Đầu Trong Suốt",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Môi Dày Muối Biển",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Sứa Buồm Xanh",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Ngựa Vằn Đèn Xanh",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Mặt Trời Chấm Cam",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Chép Đỏ Bình Dân",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Tuế Ngọc Cam",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Ốc Kẹo Dọn Rêu",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Bướm Hoàng Kim",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Thòi Lòi Tím",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Thia Ăn Rêu Sợi",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Ngựa Lùn Hồng",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Nhạn Sọc Xanh Đỏ",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Tép Xanh Dọn Đáy",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Ngát Sọc Độc",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Ngát Sọc Xanh",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Tiền Xanh Nước Lợ",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Bác Sĩ Cộng Sinh",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Thia Mắt Vàng",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Hồng Bốn Sọc Vàng",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cua Nâu Dọn Cát",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Mũ Giọt Sương Đỏ",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Dơi Đốm Lam",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Ngựa Vằn Đèn Xanh",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ],
+      [
+        46.03333333333328,
+        "Cá Thiên Thần Hai Sọc",
+        "Bị Kraken Ma Cà Rồng hành quyết khi rút lui"
+      ]
+    ]
+  },
+  {
+    "key": "volcano_eruption",
+    "seed": 12345,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 50,
+        "hp": 98.9,
+        "o2": 68.4,
+        "nh3": 6.5,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 50,
+        "hp": 98.1,
+        "o2": 46.5,
+        "nh3": 5.2,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 49,
+        "hp": 96.8,
+        "o2": 24.3,
+        "nh3": 4,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 49,
+        "hp": 85.7,
+        "o2": 5,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 24,
+        "n": 49,
+        "hp": 69.1,
+        "o2": 5,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        13.799999999999962,
+        "Cá Rồng Buồm Nam Cực",
+        "sốc nhiệt nóng"
+      ]
+    ]
+  },
+  {
+    "key": "ichOutbreak",
+    "seed": 12345,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "stamina": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 49,
+        "hp": 89.7,
+        "stamina": 69.5,
+        "o2": 85.2,
+        "nh3": 3.9,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 48,
+        "hp": 88.7,
+        "stamina": 76.6,
+        "o2": 84.8,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 47,
+        "hp": 88.6,
+        "stamina": 70.1,
+        "o2": 85,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 47,
+        "hp": 85.2,
+        "stamina": 64.2,
+        "o2": 85.4,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 25,
+        "n": 47,
+        "hp": 85.5,
+        "stamina": 65.2,
+        "o2": 85.9,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 28,
+        "n": 47,
+        "hp": 86.1,
+        "stamina": 64.7,
+        "o2": 86.5,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        2.233333333333335,
+        "Cá Môi Dày Muối Biển",
+        "bị ăn thịt"
+      ],
+      [
+        9.699999999999976,
+        "Tép Xanh Dọn Đáy",
+        "bị ăn thịt"
+      ],
+      [
+        11.166666666666638,
+        "Cá Bống Ngựa Tím",
+        "bị ăn thịt"
+      ]
+    ]
+  },
+  {
+    "key": "blood_moon",
+    "seed": 54321,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 49,
+        "hp": 85.2,
+        "o2": 83.6,
+        "nh3": 3.8,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 47,
+        "hp": 78.4,
+        "o2": 80.2,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 44,
+        "hp": 75.4,
+        "o2": 79.6,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 42,
+        "hp": 74.5,
+        "o2": 78.6,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 25,
+        "n": 39,
+        "hp": 69.1,
+        "o2": 80.2,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 28,
+        "n": 39,
+        "hp": 66.6,
+        "o2": 80.9,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        1.2000000000000004,
+        "Cá Chép Đỏ Bình Dân",
+        "bị ăn thịt"
+      ],
+      [
+        5.433333333333324,
+        "Cá Môi Dày Muối Biển",
+        "bị ăn thịt"
+      ],
+      [
+        7.966666666666648,
+        "Bàng Chài Đuôi Đỏ",
+        "bị ăn thịt"
+      ],
+      [
+        10.033333333333308,
+        "Cá Đầu Trong Suốt",
+        "bị ăn thịt"
+      ],
+      [
+        10.799999999999972,
+        "Cá Cờ Công-Gô Xanh",
+        "bị ăn thịt"
+      ],
+      [
+        13.033333333333298,
+        "Mực Ma Cà Rồng Lam",
+        "bị ăn thịt"
+      ],
+      [
+        16.43333333333331,
+        "Cá Đòng Đong Hang Mù",
+        "bị ăn thịt"
+      ],
+      [
+        16.63333333333332,
+        "Cá Hồng Bourbon Đổi Giới",
+        "bị ăn thịt"
+      ],
+      [
+        21.133333333333542,
+        "Cá Mù U Đá Đỏ",
+        "bị ăn thịt"
+      ],
+      [
+        22.600000000000282,
+        "Lươn Đốm Đá",
+        "bị ăn thịt"
+      ],
+      [
+        23.000000000000302,
+        "Cá Mào Gà 3 Vây",
+        "bị ăn thịt"
+      ]
+    ]
+  },
+  {
+    "key": "deep_freeze",
+    "seed": 12345,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "stamina": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 50,
+        "hp": 98.7,
+        "stamina": 52.9,
+        "o2": 93.9,
+        "nh3": 1.2,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 50,
+        "hp": 98.5,
+        "stamina": 52.1,
+        "o2": 100,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 50,
+        "hp": 99.4,
+        "stamina": 55.7,
+        "o2": 100,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 50,
+        "hp": 99.3,
+        "stamina": 56.8,
+        "o2": 100,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 22,
+        "n": 50,
+        "hp": 99.5,
+        "stamina": 59.2,
+        "o2": 100,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": []
+  },
+  {
+    "key": "blood_moon",
+    "seed": 12345,
+    "setup": "peaceful",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 50,
+        "hp": 97.4,
+        "o2": 88.1,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 49,
+        "hp": 91.3,
+        "o2": 89,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 49,
+        "hp": 91.2,
+        "o2": 91.8,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 48,
+        "hp": 87.2,
+        "o2": 93.4,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 25,
+        "n": 47,
+        "hp": 89.6,
+        "o2": 96.7,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 28,
+        "n": 47,
+        "hp": 89.9,
+        "o2": 98.2,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        6.6333333333333195,
+        "Sứa Buồm Xanh",
+        "Bị Ma Cà Rồng Huyết Nguyệt cắn hút máu"
+      ],
+      [
+        15.43333333333329,
+        "Cá Ngựa Vằn Đèn Xanh",
+        "Bị Ma Cà Rồng Huyết Nguyệt cắn hút máu"
+      ],
+      [
+        24.233333333333697,
+        "Cá Chép Đỏ Bình Dân",
+        "Bị Ma Cà Rồng Huyết Nguyệt cắn hút máu"
+      ]
+    ]
+  },
+  {
+    "key": "blood_moon",
+    "seed": 12345,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 44,
+        "hp": 80.5,
+        "o2": 83.8,
+        "nh3": 4.1,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 41,
+        "hp": 73.8,
+        "o2": 81.6,
+        "nh3": 0.8,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 37,
+        "hp": 65,
+        "o2": 82.7,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 34,
+        "hp": 59.9,
+        "o2": 83.9,
+        "nh3": 0.7,
+        "boss": 0
+      },
+      {
+        "t": 25,
+        "n": 33,
+        "hp": 59,
+        "o2": 87.2,
+        "nh3": 2.9,
+        "boss": 0
+      },
+      {
+        "t": 28,
+        "n": 33,
+        "hp": 54.7,
+        "o2": 88.2,
+        "nh3": 4.8,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        1.2000000000000004,
+        "Cá Môi Dày Muối Biển",
+        "bị ăn thịt"
+      ],
+      [
+        2.233333333333335,
+        "Cá Thiên Thần Hai Sọc",
+        "bị ăn thịt"
+      ],
+      [
+        2.7333333333333334,
+        "Cá Ngựa Lùn Hồng",
+        "bị ăn thịt"
+      ],
+      [
+        3.0333333333333323,
+        "Cá Tiền Xanh Nước Lợ",
+        "bị ăn thịt"
+      ],
+      [
+        4.066666666666662,
+        "Cá Hồng Ngắn Giữ Ổ",
+        "bị ăn thịt"
+      ],
+      [
+        4.366666666666661,
+        "Cá Hồng Bốn Sọc Vàng",
+        "bị ăn thịt"
+      ],
+      [
+        5.899999999999989,
+        "Cá Ngựa Vằn Đèn Xanh",
+        "bị ăn thịt"
+      ],
+      [
+        8.59999999999998,
+        "Cá Rồng Buồm Nam Cực",
+        "bị ăn thịt"
+      ],
+      [
+        9.033333333333312,
+        "Cá Mù U Đá Đỏ",
+        "bị ăn thịt"
+      ],
+      [
+        11.533333333333303,
+        "Cá Bò Da Nhám Xanh",
+        "bị ăn thịt"
+      ],
+      [
+        12.699999999999966,
+        "Cá Hồi Sóng Xanh",
+        "trúng độc Cá Lá"
+      ],
+      [
+        13.233333333333297,
+        "Cá Chép Đỏ Bình Dân",
+        "Bị Ma Cà Rồng Huyết Nguyệt cắn hút máu"
+      ],
+      [
+        13.933333333333294,
+        "Cá Thia Mắt Vàng",
+        "bị ăn thịt"
+      ],
+      [
+        17.133333333333344,
+        "Bạch Tuộc Chăn Vực Sâu",
+        "bị ăn thịt"
+      ],
+      [
+        17.30000000000002,
+        "Cá Hồng Bourbon Đổi Giới",
+        "bị ăn thịt"
+      ],
+      [
+        17.63333333333337,
+        "Cá Ngát Sọc Xanh",
+        "Bị Ma Cà Rồng Huyết Nguyệt cắn hút máu"
+      ],
+      [
+        20.200000000000163,
+        "Cá Bướm Hoàng Kim",
+        "bị ăn thịt"
+      ]
+    ]
+  },
+  {
+    "key": "blood_moon",
+    "seed": 12345,
+    "setup": "shelter",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 50,
+        "hp": 99.2,
+        "o2": 83.1,
+        "nh3": 3.9,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 50,
+        "hp": 98.3,
+        "o2": 78.9,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 50,
+        "hp": 93.7,
+        "o2": 76.4,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 49,
+        "hp": 89.7,
+        "o2": 72.9,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 25,
+        "n": 48,
+        "hp": 88.5,
+        "o2": 71,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 28,
+        "n": 47,
+        "hp": 87.5,
+        "o2": 69.5,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        15.399999999999956,
+        "Cá Mào Gà 3 Vây",
+        "bị ăn thịt"
+      ],
+      [
+        24.166666666667027,
+        "Bàng Chài Đuôi Đỏ",
+        "bị ăn thịt"
+      ],
+      [
+        27.766666666667206,
+        "Cá Chép Đỏ Bình Dân",
+        "bị ăn thịt"
+      ]
+    ]
+  },
+  {
+    "key": "baseline",
+    "seed": 12345,
+    "setup": "mixed",
+    "n": 50,
+    "trace": [
+      {
+        "t": 0,
+        "n": 50,
+        "hp": 100,
+        "o2": 86,
+        "nh3": 8,
+        "boss": 0
+      },
+      {
+        "t": 5,
+        "n": 49,
+        "hp": 90.2,
+        "o2": 84.7,
+        "nh3": 3.9,
+        "boss": 0
+      },
+      {
+        "t": 10,
+        "n": 48,
+        "hp": 90.1,
+        "o2": 83.9,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 15,
+        "n": 48,
+        "hp": 91,
+        "o2": 83.5,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 20,
+        "n": 47,
+        "hp": 88.9,
+        "o2": 83.6,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 25,
+        "n": 47,
+        "hp": 87.9,
+        "o2": 83.6,
+        "nh3": 0,
+        "boss": 0
+      },
+      {
+        "t": 28,
+        "n": 47,
+        "hp": 87.4,
+        "o2": 83.7,
+        "nh3": 0,
+        "boss": 0
+      }
+    ],
+    "deaths": [
+      [
+        2.233333333333335,
+        "Cá Môi Dày Muối Biển",
+        "bị ăn thịt"
+      ],
+      [
+        7.899999999999982,
+        "Cá Bống Ngựa Tím",
+        "bị ăn thịt"
+      ],
+      [
+        19.900000000000148,
+        "Cá Chép Đỏ Bình Dân",
+        "bị ăn thịt"
+      ]
+    ]
+  }
+]

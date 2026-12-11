@@ -243,7 +243,7 @@
       st.crab = {
         x: dir > 0 ? 140 : world.w - 140,
         y: floorY - 38,
-        dir, speed: 82, hp: 4, maxHp: 4, hitFlash: 0, frameT: 0,
+        dir, speed: 105, hp: 4, maxHp: 4, hitFlash: 0, frameT: 0,
         chomping: false, snipCd: 1.0, fishHitCd: 0, snips: 0
       };
       // Quiet stealth entry — no loud boss shake!
@@ -690,8 +690,8 @@
         }
       }
       if (o.splats.length > 0) {
-        world.nh3 = Math.min(100, world.nh3 + 0.28 * o.splats.length * dt);
-        world.o2 = Math.max(8, world.o2 - 0.30 * o.splats.length * dt);
+        world.nh3 = Math.min(100, world.nh3 + 0.36 * o.splats.length * dt);
+        world.o2 = Math.max(Math.min(world.o2, 8), world.o2 - 0.42 * o.splats.length * dt);
         for (const sp of o.splats) {
           sp.age += dt;
           if (sp.age > 9 && sp.dirty > 0.35) sp.dirty = Math.min(1.0, sp.dirty + 0.04 * dt);
@@ -704,7 +704,7 @@
             f.stamina = Math.max(0, (f.stamina ?? 100) - 8 * dt);
             if (f.hp > f.maxHp * 0.16 && typeof damageFishFromEvent === 'function') {
               damageFishFromEvent(f, Math.min(f.hp - f.maxHp * 0.16, Math.max(0.8, f.maxHp * 0.014) * dt), {
-                caveMult: 0.2, silentFlash: true, cause: 'Ngạt trong mực Bạch Tuộc',
+                continuous: true, hpFloor: f.maxHp * 0.16, caveMult: 0.2, silentFlash: true, cause: 'Ngạt trong mực Bạch Tuộc',
               });
             }
           }
@@ -742,8 +742,8 @@
           c.chomping = true;
           c.snipCd -= dt;
           if (c.snipCd <= 0) {
-            c.snipCd = 1.6;
-            target.hp = Math.max(4, target.hp - 10);
+            c.snipCd = 1.45;
+            target.hp = Math.max(4, target.hp - 14);
             c.snips++;
             addPopup(c.x, c.y - 44, '✂️ Đang gặm rạn!', '#fca5a5');
             if (typeof addShockwave === 'function') addShockwave(target.x, c.y, '#ef4444', 52);

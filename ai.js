@@ -27,8 +27,9 @@
       dis.timer -= dt;
       if (dis.active === 'heatwave') {
         world.temp = Math.min(31, world.temp + 4.5 * dt);
-      } else if (dis.active === 'ichOutbreak' && world.nh3 > 45 && Math.random() < dt * 0.25 && world.fishes.length) {
-        const hFish = world.fishes[Math.floor(Math.random() * world.fishes.length)];
+      } else if (dis.active === 'ichOutbreak' && Math.random() < dt * (0.10 + 0.32 * clamp((world.nh3 - 20) / 50, 0, 1)) && world.fishes.length) {
+        const susceptible = world.fishes.filter(f => f.ichTimer <= 0 && !hasTrait(f,'envHardy'));
+        const hFish = susceptible[Math.floor(Math.random() * susceptible.length)];
         if (hFish && hFish.ichTimer <= 0) hFish.ichTimer = 22;
       }
       if (dis.timer <= 0) {
@@ -1014,7 +1015,9 @@
           }
         }
       }
-      const bloodMoon = !!(window.isBloodMoonActive?.() && (f.p.group==='predator'||f.p.group==='fighter'||f.ownerName||aggr>=18));
+      // Stagger frenzy windows per fish: avoid the whole combat population hunting nonstop.
+      const moonPhase = ((world.eventState?.elapsed || 0) + (f.uid * 2.39996323) % 8) % 8;
+      const bloodMoon = !!(window.isBloodMoonActive?.() && !f.hiddenInCave && moonPhase < 3.5 && (f.p.group==='predator'||f.p.group==='fighter'||(aggr>=30 && !['herbivore','detritivore','scavenger'].includes(f.p.diet))));
       const sirenPeace = !!window.isSirenPeaceActive?.();
       const truceActive = !bloodMoon && (bossThreat || stormDanger || window.isRaidEvent?.() || window.isMajorDangerEvent?.());
       const aggrPct = clamp((f.genes.aggressionOffset || 0)+(window.EcoDynamics?.has(f,'tyrant')?28:0)-(window.EcoDynamics?.has(f,'gentle')?22:0)+(f.p.group==='fighter'||f.p.group==='predator'?(window.EcoDynamics?.stress(f)||0)*.16:0), -50, 85);
@@ -1117,7 +1120,7 @@
       const ambushPlayRange = clamp(175 + (cAi?.ambushBonus || 0) * 1.4 + aggrPct * 0.85, 135, 240);
       const ambushDetectRange = activeAmbush ? (f.ambushLethal ? Math.max(sight, 430) : ambushPlayRange + 30) : (ambushHungry ? Math.min(Math.max(sight, 240), 295) : ambushPlayRange);
       const heldSight = Math.max(sight * 1.42, bloodMoon ? 620 : 400);
-      const sizeCap = (bloodMoon ? 1.75 : hungry ? 1.58 : ambushReady ? (aggrPct >= 20 ? 1.32 : 1.20) : f.isFrenzy ? 1.22 : aggr >= 20 ? 1.16 : (f.p.group === 'fighter' ? 1.06 : 0.94)) + (cAi?.sizeCapBonus || 0);
+      const sizeCap = (bloodMoon ? 1.35 : hungry ? 1.58 : ambushReady ? (aggrPct >= 20 ? 1.32 : 1.20) : f.isFrenzy ? 1.22 : aggr >= 20 ? 1.16 : (f.p.group === 'fighter' ? 1.06 : 0.94)) + (cAi?.sizeCapBonus || 0);
       const huntable=o=>{
         if (!(bloodMoon || o.id!==f.id)) return false;
         if (f.giveUpUid === o.uid && world.timeSec < (f.giveUpUntil || 0)) return false;
@@ -1218,7 +1221,7 @@
       }
       let mode=choice.mode, target=choice.target;
       window.Ecosystem?.activity(f,mode,target);
-      let spd=f.p.spd*f.speedMul*(f.buffTimer>0?1.35:1)*(bloodMoon?1.48:1);
+      let spd=f.p.spd*f.speedMul*(f.buffTimer>0?1.35:1)*(bloodMoon?1.25:1);
       if(hasTrait(f,'coldLover')) spd*=env.temp<=20?1.38:env.temp>=27?.72:1;
       else spd*=metabolism(f, env.temp);
       if((window.EcoDynamics?.effectiveNight(f,isNight)??isNight) && (hasTrait(f,'nocturnal')||hasTrait(f,'blindSonar'))) spd*=1.25;
@@ -1427,7 +1430,7 @@
           const ruthlessFed = isSolitary && aggrPct >= 6 && (target.hp < target.maxHp * 0.45 || fishSize(target) < size * 0.58);
           const fedCalmWarn=!isAmbushPlay && isFedSnap && !isAmbushKill && mode==='hunt' && !cAi?.fedLethal && !ruthlessFed && aggrPct<16;
           const nipCd = 2.4 * (cAi?.nipCdMul || 1);
-          f.biteCd=(mode==='duel'?0.82:(nip?nipCd:fedCalmWarn?1.55:isAmbushKill?0.80:clamp(1.10 - aggrPct * 0.006, 0.78, 1.38))) * (cAi?.biteCdMul || 1) * (bloodMoon ? 0.65 : 1);
+          f.biteCd=(mode==='duel'?0.82:(nip?nipCd:fedCalmWarn?1.55:isAmbushKill?0.80:clamp(1.10 - aggrPct * 0.006, 0.78, 1.38))) * (cAi?.biteCdMul || 1) * (bloodMoon ? 0.85 : 1);
           f.dashLeft=0; f.stamina=Math.max(0,f.stamina-(nip?3.5:5.5));
           if (f.crowdSnapTarget === target.uid) {
             f.crowdSnapTarget = null;
@@ -1440,7 +1443,7 @@
           }
           if(hasTrait(f,'territorial') && world.caves[f.homeCaveIdx]?.ownerUid===f.uid && f.hunger>=78 && aggrPct<15) f.caveWarnCd = world.timeSec + (cAi?.warnCdSec || 3.2);
           playEat(f);
-          let dmg=f.p.atk*f.growth*f.genes.sizeGene*getEvoTier(f.level).dmgMul*(cAi?.dmgMul||1)*(f.buffTimer>0?1.30:1)*(bloodMoon?1.70:1)*(1+Math.max(-.32,aggr*.005));
+          let dmg=f.p.atk*f.growth*f.genes.sizeGene*getEvoTier(f.level).dmgMul*(cAi?.dmgMul||1)*(f.buffTimer>0?1.30:1)*(bloodMoon?1.40:1)*(1+Math.max(-.32,aggr*.005));
           if(isAmbushKill){ dmg *= 1.25; f.ambushStrikeUntil = Math.max(f.ambushStrikeUntil || 0, world.timeSec + 6.5); }
           if(isAmbushPlay) dmg *= clamp(0.72 + aggrPct * 0.005, 0.52, 0.96);
           else if(fedCalmWarn) dmg *= (aggrPct >= 5 ? 0.78 : 0.62);
@@ -1475,7 +1478,7 @@
               else if(target.hp > 0){ f.ambushStrikeUntil = Math.max(f.ambushStrikeUntil || 0, world.timeSec + f.biteCd + 0.45); }
             }
             window.dexEvent?.(f,nip?'nip':'strike');rememberSpeciesPlace(target,'danger',target.x,target.y,1.5);rememberSpeciesPlace(f,'food',target.x,target.y,.8);target.hitFlash=.28;target.panicTimer=1.5;
-            if(bloodMoon && dmg>0){ const ls=dmg*0.55; f.hp=Math.min(f.maxHp,f.hp+ls); if(ls>=3) addPopup(f.x,f.y-26,`🩸+${Math.round(ls)}`,'#fb7185'); }
+            if(bloodMoon && dmg>0){ const ls=dmg*0.28; f.hp=Math.min(f.maxHp,f.hp+ls); if(ls>=3) addPopup(f.x,f.y-26,`🩸+${Math.round(ls)}`,'#fb7185'); }
             target.memory.alarm={uid:f.uid,until:world.timeSec+3.2};
             if (!nip && !target.memory.grudge && target.p.group !== 'prey' && target.p.group !== 'support') {
               target.memory.grudge = { uid: f.uid, until: world.timeSec + 18 };

@@ -1,0 +1,17 @@
+0 tests/disaster_balance_smoke.cjs
+0 tests/abyssdex_smoke.cjs
+0 tests/aeration_smoke.cjs
+0 tests/civilization_smoke.cjs
+0 tests/economy_smoke.cjs
+0 tests/npc_society_smoke.cjs
+0 tests/living_world_smoke.cjs
+0 tests/personality_smoke.cjs
+0 tests/ecosystem_smoke.cjs
+0 tests/reef_smoke.cjs
+0 tests/seasons_smoke.cjs
+0 tests/surface_reef_smoke.cjs
+0 tests/surface_smoke.cjs
+0 tests/terrain_smoke.cjs
+0 tests/tides_smoke.cjs
+0 tests/species_ai_smoke.cjs
+0 tests/dynamics_smoke.cjs

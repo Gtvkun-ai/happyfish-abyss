@@ -62,7 +62,7 @@ function damage(s,n){if(!s||s.hp<=0)return;const prev=s.hp;s.hp=Math.max(0,s.hp-
 function tick(dt){const sky=window.Tides?.weather();const bad=world.nh3>65||world.o2<25;for(const s of list()){if(s.hp<=0)continue;s.growth=clamp(s.growth+dt*(bad?-.0015:.0012)*(sky?.light??1),0,1);if(sky?.name==='Bão biển')damage(s,dt*.18*(1+(sky.flow-1)));}
  if(typeof isRaidEvent==='function'&&isRaidEvent())for(const s of list())if(s.hp>0&&def(s).capacity>0)damage(s,dt*(.68+(used.get(s.id)||0)*.26)/(1+s.level*.25));
  for(const p of particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=50*dt;}particles=particles.filter(p=>p.life>0);}
-function raidDamage(){for(const s of list())damage(s,maxHp(s)*.25/(1+s.level*.22));}
+function raidDamage(severity=1){for(const s of list())damage(s,maxHp(s)*.25*severity/(1+s.level*.22));}
 function cover(f){const s=assignments.get(f.uid)?.site;return s?clamp(.26-.046*s.level+.18*(1-s.hp/maxHp(s)),.12,.58):.45;}
 function bioClean(){let n=0;for(const s of list())if(s.hp>0&&s.growth>.1)n+=s.growth*(s.type==='stone'?.55:.22);return Math.min(2.2,n);}
 function windbreakAt(x,y){let best=0;const fy=floor();for(const s of list()){if(s.hp<=0||s.type!=='ridge')continue;const d=def(s),sx=s.nx*world.w;if(Math.abs(x-sx)<d.w*.72&&y>fy-d.h-45)best=Math.max(best,.45*(s.hp/maxHp(s)));}return best;}

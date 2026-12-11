@@ -282,6 +282,7 @@
     for (const entry of items) {
       const img = new Image();
       img.onload = () => {
+        try {
         const glTex = new spine.webgl.GLTexture(glCtx, img, false);
         const atlas = new spine.TextureAtlas(entry.atlasText, () => glTex);
         const loader = new spine.AtlasAttachmentLoader(atlas);
@@ -305,7 +306,7 @@
           animData,
           crownAtt,
         };
-        finishOne();
+        } catch (e) { console.warn("Fish asset failed", entry.id, e); } finally { finishOne(); }
       };
       img.onerror = finishOne;
       img.src = entry.sheetUrl;
@@ -400,6 +401,9 @@
     }
   }
 
+  function safeLogMarkup(text) {
+    return String(text ?? '').replace(/<[^>]*>|[<>]/g, tag => /^(?:<\/?(?:b|strong|i|em|small|span)>|<br\s*\/?>|<span style="color:#[0-9a-fA-F]{3,8}">)$/.test(tag) ? tag : tag.replace(/</g,'&lt;').replace(/>/g,'&gt;'));
+  }
   function addLog(text, type = '') {
     const box = document.getElementById('logBox');
     const div = document.createElement('div');
@@ -407,7 +411,7 @@
     const hrs = Math.floor(world.dayFloat * 24);
     const mins = Math.floor((world.dayFloat * 24 - hrs) * 60);
     const stamp = `N${world.dayCount} ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}`;
-    div.innerHTML = `<span style="color:#64748b">[${stamp}]</span> ${text}`;
+    div.innerHTML = `<span style="color:#64748b">[${stamp}]</span> ${safeLogMarkup(text)}`;
     box.prepend(div);
     while (box.children.length > 55) box.removeChild(box.lastChild);
   }
@@ -1723,7 +1727,7 @@
     document.getElementById('btnDock').textContent='Thả cá';
     resizeCanvases();
     window.initEventBundle?.();
-    initBundle(async()=>{buildDock();if(world.live?.active && window.loadLiveStarterPreset)loadLiveStarterPreset();else if(window.FishEconomy?.active()){await FishEconomy.start();await window.HappyOnline?.init?.();}else loadBalancedPreset();lastTs=performance.now();requestAnimationFrame(frame);});
+    initBundle(async()=>{buildDock();if(world.live?.active && window.loadLiveStarterPreset)loadLiveStarterPreset();else if(window.FishEconomy?.active()){await FishEconomy.start();window.HappyOnline?.init?.().catch(e=>console.warn("Online unavailable",e));}else loadBalancedPreset();lastTs=performance.now();requestAnimationFrame(frame);});
   });
 
 // Compact controls: menus use native details, with keyboard and outside-click dismissal.

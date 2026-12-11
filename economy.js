@@ -3,8 +3,9 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const enabled = params.get('mode') !== 'sandbox' && params.get('live') !== '1';
-  const KEY = 'happyfish_abyss_online_s2_v1';
-  const LEGACY_KEYS = ['happyfish_abyss_tank_economy_v1', 'happyfish_abyss_online_s1_v1'];
+  const GUEST_KEY = 'happyfish_abyss_guest_s2_v1';
+  let KEY = GUEST_KEY;
+  function setSaveOwner(id) { KEY = id ? 'happyfish_abyss_account_s2_v1:' + String(id) : GUEST_KEY; window.dexSetSaveOwner?.(id); }
   const COST = {feed: 5, meat: 12, water: 25, medicine: 35, deepClean: 500, kelp: 280, insects: 20};
   const BASE = {prey:65, support:90, bottom:145, fighter:240, predator:360};
   const WEIGHT = {prey:0.8, support:0.8, bottom:1.2, fighter:1.8, predator:2.8};
@@ -96,13 +97,13 @@
     const arr=Array.isArray(records)?records.filter(Boolean):[];
     if(!arr.length)return false;
     if(world.fishes.length+world.eggs.length+arr.length>HARD_CAP)return false;
-    const addLoad=arr.reduce((s,r)=>s+weight(r.id,r.growth||1),0);
+    const addLoad=arr.reduce((s,r)=>s+weight(r.id,Math.max(1,r.growth||1)),0);
     return load()+addLoad<=capacity()+.00001;
   }
   function notice(s){const now=performance.now(),n=el('ecoNotice');if(n){n.textContent=s;noticeUntil=now+5000;}statusUntil=Math.max(statusUntil,now+5000);el('ecoStatus')?.classList.remove('eco-idle-hide');}
   function reject(s){notice(s);addPopup(world.cam.x,WATER_TOP+48,s,'#fbbf24');return false;}
-  function spend(n,what){if(!active()||restoring)return true;if(!ready)return false;if(account.cash<n)return reject('Thiếu '+fmt(n)+' · '+what);account.cash-=n;account.spent+=n;notice('−'+fmt(n)+' · '+what);refresh();return true;}
-  function credit(n,what){account.cash+=n;account.earned+=n;notice('+'+fmt(n)+' · '+what);refresh();}
+  function spend(n,what){if(!Number.isFinite(n)||n<0||visiting)return false;if(!active()||restoring)return true;if(!ready)return false;if(account.cash<n)return reject('Thiếu '+fmt(n)+' · '+what);account.cash-=n;account.spent+=n;notice('−'+fmt(n)+' · '+what);refresh();return true;}
+  function credit(n,what){if(!Number.isFinite(n)||n<0||n>1e12||visiting)return false;account.cash+=n;account.earned+=n;notice('+'+fmt(n)+' · '+what);refresh();}
   function buy(id,x,y,growth=1,logSpawn=true){
     if(!active())return spawnFish(id,x,y,growth,logSpawn);
     if(!ready)return null;
@@ -793,12 +794,12 @@
   }
   function restore(s){validate(s);restoring=true;try{stopActiveEvent(true);clearTank();const t=s.tank;world.bgId=t.bgId;world.terrainMap=null;if(window.LivingTerrain){LivingTerrain.reset();if(t.terrainSites!==undefined){world.terrainSites=t.terrainSites;world.terrainSitesInitialized=true;}}buildEnvironmentGeometry();
     for(const k of fields)if(k in t)world[k]=t[k];if(!s.account.aeration&&t.disaster?.active==='bubblerJam')world.bubbler=true;if(window.Reef){world.kelps=world.kelps.filter(k=>k.hp>0).map(Reef.normalize);if(window.LivingTerrain&&!t.terrainSites)Reef.move();}world.fishes=[];const savedLines=t.lineages;world.lineages=new Map();
-    for(const rec of t.fishes){const f=spawnFish(rec.id,rec.x,rec.y,rec.growth,false,null,null,true);if(!f)throw Error('Không thể tạo cá từ save');Object.assign(f,rec);if(window.LivingTerrain){if(!t.terrainSites)f.homeCaveIdx=-1;relocateFish(f);}f.pendingTurnFlip=false;f.turnCooldown=0;f.nav=null;f.memory=f.memory||{poison:new Map(),grudge:null,alarm:null};if(!(f.memory.poison instanceof Map))f.memory.poison=new Map();if(f.dexObserved&&!(f.dexObserved instanceof Set))f.dexObserved=new Set();const sc=fishScale(f);f.skel.scaleX=sc*(f.facing<0?1:-1);f.skel.scaleY=sc;f.skel.x=f.x;f.skel.y=-f.y;f.skel.updateWorldTransform();}
+    for(const rec of t.fishes){const f=spawnFish(rec.id,rec.x,rec.y,rec.growth,false,null,null,true);if(!f)throw Error('Không thể tạo cá từ save');for(const k of Object.keys(rec))if(!['p','sp','skel','state','nav'].includes(k))f[k]=rec[k];if(window.LivingTerrain){if(!t.terrainSites)f.homeCaveIdx=-1;relocateFish(f);}f.pendingTurnFlip=false;f.turnCooldown=0;f.nav=null;f.memory=f.memory||{poison:new Map(),grudge:null,alarm:null};if(!(f.memory.poison instanceof Map))f.memory.poison=new Map();if(f.dexObserved&&!(f.dexObserved instanceof Set))f.dexObserved=new Set();const sc=fishScale(f);f.skel.scaleX=sc*(f.facing<0?1:-1);f.skel.scaleY=sc;f.skel.x=f.x;f.skel.y=-f.y;f.skel.updateWorldTransform();}
     world.lineages=savedLines;world.nextFishUid=Math.max(Number(t.nextFishUid)||1,1,...world.fishes.map(f=>f.uid+1),...world.eggs.map(e=>Math.max(e.parent.uid,e.mate.uid)+1));world.caves.forEach((c,i)=>c.ownerUid=c.site?(c.site.ownerUid??(!t.terrainSites?t.caveOwners?.[i]:null)??null):t.caveOwners?.[i]??null);window.LivingTerrain?.allocate();
-    const e=s.event;for(const k of ['active','timer','maxTimer','elapsed','bolts','beams','flashAlpha','snow','vents','whirlpool','sub','bossDmgByOwner','lastBossIdx','casualties','shelterOrder','rescueUid','rescueSaved'])if(k in e)eventState[k]=e[k];eventState.shelterOrder=!!eventState.shelterOrder;eventState.rescueSaved=!!eventState.rescueSaved;eventState.actors=[];for(const rec of e.actors){const a=createEventActor(rec.id,{...rec,bodyLength:rec.scale*Math.max(80,EVENT_SPECIES[rec.id].spineJson.skeleton.width||240)});if(!a)throw Error('Không thể tạo Boss từ save');Object.assign(a,rec);a.skel.x=a.x;a.skel.y=-a.y;a.skel.scaleX=a.facing*a.scale;a.skel.scaleY=a.scale;a.skel.updateWorldTransform();eventState.actors.push(a);}eventState.lastAttacker=world.fishes.find(f=>f.uid===e.lastAttackerUid)||null;
+    const e=s.event;for(const k of ['active','timer','maxTimer','elapsed','bolts','beams','flashAlpha','snow','vents','whirlpool','sub','bossDmgByOwner','lastBossIdx','casualties','shelterOrder','rescueUid','rescueSaved'])if(k in e)eventState[k]=e[k];eventState.shelterOrder=!!eventState.shelterOrder;eventState.rescueSaved=!!eventState.rescueSaved;eventState.actors=[];for(const rec of e.actors){const a=createEventActor(rec.id,{...rec,bodyLength:rec.scale*Math.max(80,EVENT_SPECIES[rec.id].spineJson.skeleton.width||240)});if(!a)throw Error('Không thể tạo Boss từ save');for(const k of Object.keys(rec))if(!['p','sp','skel','state','nav'].includes(k))a[k]=rec[k];a.skel.x=a.x;a.skel.y=-a.y;a.skel.scaleX=a.facing*a.scale;a.skel.scaleY=a.scale;a.skel.updateWorldTransform();eventState.actors.push(a);}eventState.lastAttacker=world.fishes.find(f=>f.uid===e.lastAttackerUid)||null;
     account={...fresh(),...s.account,upgrades:{...fresh().upgrades,...(s.account.upgrades||{})},soulPearls:Math.max(0,Math.floor(Number(s.account.soulPearls)||0)),fallenFavs:Array.isArray(s.account.fallenFavs)?s.account.fallenFavs.slice(0,6):[],treasures:(s.account.treasures&&typeof s.account.treasures==='object'&&!Array.isArray(s.account.treasures))?{...s.account.treasures}:{},ecoPets:Array.isArray(s.account.ecoPets)?[...new Set(s.account.ecoPets)]:[],ecoPetRevive:(s.account.ecoPetRevive&&typeof s.account.ecoPetRevive==='object'&&!Array.isArray(s.account.ecoPetRevive))?{...s.account.ecoPetRevive}:{}};window.EcoDynamics?.reset();window.Ecosystem?.reset();window.LivingWorld?.reset();window.FishMarket?.resetUI();window.Civilization?.reset();window.Tides?.reset();window.EcoCrew?.reset?.();if(s.dex&&typeof s.dex==='object')window.dexRestoreFromSave?.(s.dex);else window.dexRebuildFromTank?.();el('bgSelect').value=world.bgId;el('tempSlider').value=world.userTemp;setSpeed([0,1,2,5].includes(t.speed)?t.speed:1);clampCamera();updateSidebarUI();
   }finally{restoring=false;}}
-  function save(){if(!active()||!ready||restoring||saveBlocked||visiting)return false;lastSave=performance.now();try{localStorage.setItem(KEY,snapshot());storageOK=true;window.HappyOnline?.scheduleCloudSave?.();return true;}catch(e){storageOK=false;return false;}}
+  function save(){if(!active()||!ready||restoring||saveBlocked||visiting||(KEY!==GUEST_KEY&&!window.HappyOnline?.canSaveLocal?.()))return false;lastSave=performance.now();try{localStorage.setItem(KEY,snapshot());storageOK=true;window.HappyOnline?.scheduleCloudSave?.();return true;}catch(e){storageOK=false;return false;}}
   function serializeFish(f) {
     if (!f || !SPECIES[f.id]) return null;
     const { p, ...rest } = f;
@@ -824,10 +825,31 @@
     buildDock(); updateSidebarUI(); refresh(); save();
     return serialized;
   }
+  function validateTradeFish(raw) {
+    try {
+      const str = typeof raw === 'string' ? raw : JSON.stringify(raw);
+      if (!str || str.length > 100000) return null;
+      const r = decode(str), g = r?.genes;
+      if (!r || !Object.prototype.hasOwnProperty.call(SPECIES,r.id) || !g || typeof g !== 'object') return null;
+      const bounded=(v,a,b)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b;
+      const safeText=(v,n)=>typeof v==='string'&&v.length<=n&&!/[<>\x00-\x1f\x7f]/.test(v);
+      if(!safeText(r.name,24)||!r.name.trim()||!bounded(r.growth,.1,1.5)||!bounded(r.level,1,5)||!Number.isInteger(r.level)||!bounded(r.hp,.001,1e7)||!bounded(r.maxHp,.001,1e7)||!['M','F'].includes(r.gender))return null;
+      if(!bounded(g.sizeGene,.75,1.5)||!bounded(g.speedGene,.75,1.5)||!bounded(g.immuneGene,.7,2)||!bounded(g.aggressionOffset,-60,85)||!Array.isArray(g.tint)||g.tint.length!==3||!g.tint.every(v=>bounded(v,0,3))||!Array.isArray(g.mutations)||g.mutations.length>8||!g.mutations.every(v=>safeText(v,40))||(g.colorLabel!=null&&!safeText(g.colorLabel,40)))return null;
+      const genes={sizeGene:g.sizeGene,speedGene:g.speedGene,immuneGene:g.immuneGene,aggressionOffset:g.aggressionOffset,tint:g.tint.slice(),mutations:g.mutations.slice(),colorLabel:g.colorLabel||null};
+      for(const k of ['curiosityGene','socialGene','courageGene'])if(bounded(g[k],0,1))genes[k]=g[k];
+      for(const k of ['oxygenGene','pollutionGene'])if(bounded(g[k],.5,2))genes[k]=g[k];
+      if(Array.isArray(g.instincts))genes.instincts=g.instincts.filter(v=>safeText(v,40)).slice(0,12);
+      const out={id:Number(r.id),name:r.name,gender:r.gender,growth:r.growth,level:r.level,hp:r.hp,maxHp:r.maxHp,genes,customNamed:!!r.customNamed,stunted:!!r.stunted};
+      for(const k of ['age','kills','exp','generation'])out[k]=bounded(r[k],0,1e7)?r[k]:0;
+      out.generation=Math.floor(out.generation);out.kills=Math.floor(out.kills);
+      if(r.dynamics)out.dynamics=Object.fromEntries(['wins','crowns','protections'].map(k=>[k,bounded(r.dynamics[k],0,10000)?r.dynamics[k]:0]));
+      return out;
+    } catch { return null; }
+  }
   function importFishJson(raw) {
-    if (!active() || !ready || !raw || typeof raw !== 'object') return null;
-    const rec = typeof raw === 'string' ? decode(raw) : decode(JSON.stringify(raw));
-    if (!rec || !SPECIES[rec.id]) return null;
+    if (!active() || !ready || visiting) return null;
+    const rec = validateTradeFish(raw);
+    if (!rec) return null;
     if (!canAdd(rec.id, rec.growth || 1)) return null;
     const minY = WATER_TOP + 90;
     const maxY = Math.max(minY + 40, world.h - SAND_H - 90);
@@ -847,7 +869,10 @@
     f.ty = spot.y;
     f.vx = (Math.random() < 0.5 ? -1 : 1) * 28;
     f.vy = 0;
-    f.hp = Math.max(1, Math.min(f.maxHp || 100, Number(rec.hp) || f.maxHp || 100));
+    f.maxHp=f.p.hp*f.growth*f.genes.sizeGene*getEvoTier(f.level).hpMul*(window.nativeHpMul?.(f.generation)??1);
+    f.hp=Math.max(1,Math.min(f.maxHp, f.maxHp*Math.min(1,rec.hp/rec.maxHp)));
+    f.maxGrowth=Math.max(f.growth,f.maxGrowth);
+    if(world.lineages.has(f.lineage))world.lineages.get(f.lineage).name=f.name;
     f.hunger = Math.max(60, Number(rec.hunger) || 85);
     f.stamina = Math.max(65, Number(rec.stamina) || 100);
     f.favorite = false;
@@ -877,11 +902,12 @@
   function setVisitMode(on) { visiting = !!on; }
   function loadVisitSnapshot(rawJson) {
     if (!active() || !ready || !rawJson) return false;
+    const backup=decode(snapshot()), wasVisiting=visiting;
     try {
       const str = typeof rawJson === 'string' ? rawJson : JSON.stringify(rawJson);
       const s = validate(decode(str));
       visiting = true;
-      restore(s);
+      try{restore(s);}catch(err){restore(backup);visiting=wasVisiting;throw err;}
       buildDock(); updateSidebarUI(); refresh();
       return true;
     } catch (e) {
@@ -912,12 +938,15 @@
     }
   }
   function startNew(){window.LivingWorld?.reset();window.FishMarket?.resetUI();window.Civilization?.reset();window.Tides?.reset();window.EcoCrew?.reset?.();stopActiveEvent(true);restoring=true;try{clearTank();}finally{restoring=false;}account=fresh();world.timeSec=0;world.dayFloat=8/24;world.dayCount=1;world.nextFishUid=1;world.disaster.cooldown=120;for(const id of [1013409,1013895,1014613,1014613,1014565,1014565]){const f=spawnFish(id);if(f&&f.p.group==='prey')f.gender=world.fishes.filter(a=>a.id===id).length%2?'M':'F';}window.dexRebuildFromTank?.();resetCameraView();addLog('🌊 Khởi đầu sinh tồn với 6 sinh vật và 1.500 xu. Gây giống từ Tiệm Mira; biển sẽ có biến động nhẹ đầu tiên sau 120 giây.','birth');}
-  async function start(){if(!active())return false;const app=document.querySelector('.app');if(app){app.classList.add('economy-mode','dock-hidden');}try{for(const lk of LEGACY_KEYS)localStorage.removeItem?.(lk);}catch{}let raw=null;try{raw=localStorage.getItem(KEY);}catch{storageOK=false;}
+  async function start(){if(!active())return false;const app=document.querySelector('.app');if(app){app.classList.add('economy-mode','dock-hidden');}let raw=null;try{raw=localStorage.getItem(KEY);}catch{storageOK=false;}
     if(raw){try{const s=decode(raw);if(s.event?.actors?.length&&!eventState.bundleReady){for(let i=0;i<100&&!eventState.bundleReady;i++)await new Promise(r=>setTimeout(r,50));}restore(s);notice('Đã tải bể cũ');}catch(e){console.warn('Tank save not loaded',e);saveBlocked=true;startNew();notice('Save cũ lỗi · chưa ghi đè. Có thể xuất bể mới hoặc nhập bản sao.');}}
     else startNew();ready=true;statusUntil=Math.max(statusUntil,performance.now()+5000);buildDock();updateSidebarUI();refresh();save();return true;
   }
   function download(){if(!active()||!ready)return;const url=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='happyfish-tank.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   async function upload(file){if(!file||!active()||!ready)return;try{if(file.size>4e6)throw Error('File quá lớn');const s=validate(decode(await file.text()));if(!confirm('Nhập bể này sẽ thay thế bể hiện tại. Tiếp tục?'))return;const backup=decode(snapshot());try{restore(s);}catch(e){restore(backup);throw e;}saveBlocked=false;save();buildDock();refresh();notice('Đã nhập bể');}catch(e){reject('Không nhập được: '+e.message);}finally{if(el('ecoFile'))el('ecoFile').value='';}}
+  function downloadLegacySave(){
+    try{const keys=['happyfish_abyss_online_s2_v1','happyfish_abyss_tank_economy_v1','happyfish_abyss_online_s1_v1'];const k=keys.find(key=>localStorage.getItem(key));if(!k){notice('Không tìm thấy save phiên bản cũ trên trình duyệt này.');return false;}const url=URL.createObjectURL(new Blob([localStorage.getItem(k)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='happyfish-legacy-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;}catch{notice('Không xuất được save cũ.');return false;}
+  }
   function manualSave(){if(saveBlocked&&confirm('Save cũ không đọc được. Ghi đè bằng bể hiện tại? Hành động này không hoàn tác.'))saveBlocked=false;if(save())notice('Đã lưu bể');else reject('Không thể lưu. Hãy xuất JSON.');}
   function resetGame(skipConfirm=false){
     if(!active()||!ready)return false;
@@ -937,5 +966,5 @@
   }
   function frame(){if(!active()||!ready)return;const now=performance.now();if(now-lastUI>=250){lastUI=now;refresh();}if(now-lastSave>12000)save();}
   window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-  window.FishEconomy={tradeBatch,quoteBatch:list=>simulateBatchSell(list).realTotal,active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,canAddBatch,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,investNoir,claimNoir,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,setKeepPairs,setSellSpecies,setSellBatch,updateSliderReadout,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot,serializeFish,escrowRemoveFish,importFishJson,loadCloudSnapshot,setVisitMode,isVisiting:()=>visiting,loadVisitSnapshot};
+  window.FishEconomy={tradeBatch,quoteBatch:list=>simulateBatchSell(list).realTotal,active,ready:()=>ready,restoring:()=>restoring,COST,price,market,sellPrice,fmt,load,capacity,canAdd,canAddBatch,buy,buySpecial,buyBreeder,buyBlackMarket,takeLoan,repayLoan,investNoir,claimNoir,sell,sellOneDirect,sellExtras,openSell,renderSellModal,setSellFilter,setSellSort,setKeepPairs,setSellSpecies,setSellBatch,updateSliderReadout,addTreasure,sellTreasure,sellAllTreasures,treasureCount,spend,credit,recovery,markCast,rescueAid,recordFallenFav,grantSoulPearl,reviveFav,openSoulAltar,shelter,support,upgradeLevel,upgrade,victory,defeat,nextEvent,tick,frame,start,save,manualSave,resetGame,download,downloadLegacySave,upload,notice,refresh,account:()=>({...account}),_rawAccount:()=>account,snapshot,setSaveOwner,serializeFish,escrowRemoveFish,validateTradeFish,importFishJson,loadCloudSnapshot,setVisitMode,isVisiting:()=>visiting,loadVisitSnapshot};
 })();

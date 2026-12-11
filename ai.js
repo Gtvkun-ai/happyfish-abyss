@@ -608,13 +608,24 @@
     f.maxHp=f.p.hp*f.growth*f.genes.sizeGene*getEvoTier(f.level).hpMul*nat*(f.isBoss?1.25:1); f.hp=Math.min(f.maxHp,f.hp+Math.max(0,f.maxHp-prev));
   }
   // Boids: separation, alignment and cohesion in velocity space, plus extra personal-space aversion for solitary fish.
-  function boidForce(f, school, snapshot, splitActive, ignoreUid = null) {
+  function boidGrid(snapshot){
+    const grid=new Map();
+    for(let i=0;i<snapshot.length;i++){const o=snapshot[i],key=Math.floor(o.x/180)+','+Math.floor(o.y/180);let bucket=grid.get(key);if(!bucket)grid.set(key,bucket=[]);bucket.push(i);}
+    return grid;
+  }
+  function boidCandidates(f,snapshot,grid){
+    if(!grid)return snapshot;
+    const x=Math.floor(f.x/180),y=Math.floor(f.y/180),ids=[];
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)for(const i of grid.get((x+dx)+','+(y+dy))||[])ids.push(i);
+    return ids.sort((a,b)=>a-b).map(i=>snapshot[i]);
+  }
+  function boidForce(f, school, snapshot, splitActive, ignoreUid = null, grid=null) {
     let sx=0,sy=0,ax=0,ay=0,cx=0,cy=0,n=0;
     const fSz = fishSize(f);
     const solitary = !school && !isCrawler(f) && ((speciesProfile(f).social ?? 0) <= 0.1 || (f.genes?.socialGene ?? 0.5) < 0.25);
     const radScale = solitary ? 0.44 : 0.29;
     const pushForce = solitary ? 132 : 95;
-    for (const o of snapshot) {
+    for (const o of boidCandidates(f,snapshot,grid)) {
       if(o.uid===f.uid || o.uid===ignoreUid || o.onDryRock) continue;
       const dx=f.x-o.x,dy=f.y-o.y;
       if(Math.abs(dx)>180 || Math.abs(dy)>180) continue;
@@ -650,6 +661,7 @@
     allocateKelpCover();
     const tickFish = [...world.fishes];
     const snapshot = tickFish.map(f=>({uid:f.uid,id:f.id,x:f.x,y:f.y,vx:f.vx,vy:f.vy,size:fishSize(f),onDryRock:f.onDryRock}));
+    const neighborsGrid=snapshot.length>=32?boidGrid(snapshot):null;
     for (const f of tickFish) {
       if (!world.fishes.includes(f)) continue;
       const env=sampleEnv(f.x,f.y);
@@ -1634,7 +1646,7 @@
       let tvx=dx/d*spd*slow,tvy=dy/d*spd*(climbingOver?1.0:0.75)*slow;
       if (!attacking) { f.huntTarget = null; f.chaseSec = 0; }
       const school=hasTrait(f,'schooling') && ['wander','roam','home','buddy','forage','rally','learnFood','signature'].includes(mode);
-      const boids=boidForce(f,school,snapshot,!!(f.split && f.split.until>world.timeSec), duelOpp ? duelOpp.uid : (attacking && target ? target.uid : null));
+      const boids=boidForce(f,school,snapshot,!!(f.split && f.split.until>world.timeSec), duelOpp ? duelOpp.uid : (attacking && target ? target.uid : null),neighborsGrid);
       const weight=mode==='signature'?.30:f.inBaitBall?.22:attacking?.12:(mode==='feed'||mode==='corpse'||mode==='steal')?.16:mode==='raid'?.20:mode==='flee'?.65:(mode==='shelter'||mode==='hide'||mode==='rest'||mode==='ambush')?.15:(mode==='snooze'||mode==='home')?.25:mode==='forage'?.55:1;
       tvx+=boids.x*weight;
       tvy+=isCrawler(f) ? (climbingOver ? 0 : Math.max(0, boids.y * 0.15)) : boids.y*weight;

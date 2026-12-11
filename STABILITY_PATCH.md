@@ -1,0 +1,20 @@
+# HappyFish Abyss | Stability 20261211stability1
+
+Base: happyfish-abyss(20261211-052832).zip. Extract this patch over the game root; overwrite changed files only. No new dependencies. Original assets and gameplay settings retained. `version.json` and script/CSS cache keys updated.
+
+## Changes
+- Default Survival starts without authentication, guest button closes auth modal and restores former speed. Supabase JS loads on demand or for a remembered session; standalone file mode does not contact Supabase. Existing online accounts pull their Cloud snapshot, guest tanks use a separate key. No automatic migration of ambiguous old local data to guest or account.
+- Old save keys are no longer deleted. Use `?` > Xuất bản sao save phiên bản cũ to download old local data; import a compatible backup explicitly in the save tools. Existing Cloud accounts should sign in normally. Back up before updating. Account local cache is not a substitute for the remote save. Dex keys are separate; visit mode does not persist Dex data from another player's tank.
+- Log allows a narrow set of formatting tags, never arbitrary markup/attributes. Trade records checked before capacity/claim and rebuilt using permitted fields, not runtime objects; HP recomputed from species and genes. Malformed listing IDs cannot be injected into inline handlers. Negative/nonfinite economy transactions rejected. Batch capacity calculation agrees with single fish capacity.
+- Cloud writes compare remote version and perform version-conditional UPDATE or first INSERT; conflicts do not auto-replace local gameplay. A read error blocks write. Same-tab economic actions serialized; auto inbox skips visits/other transactions. Failed visit restore attempts rollback to own prior state.
+- Zen layout explicit grid, dedicated exit button; economy toolbar wraps at desktop widths and is horizontally scrollable on narrow screens. Quick help dialog. Fish image compilation exceptions no longer stall load counter. Boid spatial index limits candidate searches for crowded tanks, preserving original neighbor order and radius.
+- terrain_smoke expectation corrected to 45 xu; economy_smoke adds XSS, malformed gene, runtime-field and invalid-spend regression checks.
+- CREDITS.md inventories rights questions. It does NOT confer asset permission.
+
+## Required before public online release
+- Inspect deployed Supabase schema, RLS and RPC implementations; see SUPABASE_REVIEW.md. This patch changes client only and cannot enforce server balances or exactly-once delivery. In particular, a successful RPC followed by a connection loss/crash can still leave local save and server inbox out of sync. Do not treat the client lock as an anti-cheat measure or a cross-device transaction.
+- Test login, registration, expired sessions, transfer, buy/claim, logout, failed network, two tabs/devices, and version conflict with test accounts on a staging database, including interrupted claims. Do not use real player balances for tests.
+- Browser manual tests at 1280x720, 1440x900, 390x844 and landscape mobile: start as guest, zen/exit, all nav items, popup scrolling, local save/reload, sandbox, and offline file mode. Chromium navigation in this environment was blocked by administrator for both file:// and localhost, so those UX changes are source-level, not verified browser screenshots.
+- Profile real device before/after at 6, 30, 65 and 100 fish, 1x/5x; run for 30 min/2 h/8 h. Spatial index is not a measured FPS improvement. Existing render culling and audio lazy loading already present. Fish/event bundles still eager, preserving event and offline compatibility; defer bundle restructuring until targeted testing.
+- Keep `spine/` while catalog.html links to raw sheets/JSON/atlas. `arena.js` is still loaded by game.html; do not delete it. `live.js`, legacy overlay files and duplicate assets can be archived after verifying all launch links, catalog and build paths. No asset removals in this patch.
+- Verify asset licensing before public distribution. No license asserted.

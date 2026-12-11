@@ -36,6 +36,15 @@ eventState.bundleReady=true;buildEnvironmentGeometry();`,context);return context
  const a=world.eggs[0];a.progress=a.duration;updateNursery(.033);ok(world.fishes.some(f=>f.generation===5),'hatch restored egg');
  const esTarget=world.fishes.find(f=>!f.favorite&&f.hp>0);const esCount=world.fishes.length;const esJson=FishEconomy.escrowRemoveFish(esTarget.uid);ok(esJson&&world.fishes.length===esCount-1,'escrow remove');
  const reImported=FishEconomy.importFishJson(esJson);ok(reImported&&reImported.id===esJson.id&&reImported.name===esJson.name&&world.fishes.length===esCount,'online fish import');
+ const payload=FishEconomy.serializeFish(reImported),originalCount=world.fishes.length;
+ ok(!FishEconomy.importFishJson({...payload,name:'<img src=x onerror=alert(1)>'}),'reject XSS name');
+ ok(!FishEconomy.importFishJson({...payload,genes:{...payload.genes,sizeGene:1e9}}),'reject unbounded gene');
+ ok(!FishEconomy.importFishJson({...payload,genes:{...payload.genes,mutations:['<svg onload=alert(1)>']}}),'reject markup mutation');
+ ok(world.fishes.length===originalCount,'invalid import has no effect');
+ const safe=FishEconomy.importFishJson({...payload,skel:{},p:{},sp:{},isBoss:true,isKeeper:true,uid:1,maxHp:999999});
+ ok(safe&&safe.skel.updateWorldTransform&&safe.p.vi&&!safe.isBoss&&!safe.isKeeper&&safe.uid!==1&&safe.maxHp<999999,'runtime fields not imported');
+ ok(!safeLogMarkup('<img src=x onerror=alert(1)>').includes('<img')&&safeLogMarkup('<b>OK</b>')==='<b>OK</b>','log markup whitelist');
+ ok(!FishEconomy.spend(-100,'invalid'),'negative spend rejected');
  const count=world.fishes.length;while(FishEconomy.canAdd(1013405))spawnFish(1013405);ok(world.fishes.length>count&&world.fishes.length<=100,'capacity');
  ok(FishEconomy.canAdd(1013405)===false,'cap');
  triggerEvent('boss_shark');const boss=eventState.actors[0];const deaths=world.totalDeaths;for(const f of world.fishes){f.hp=1;f.hiddenInCave=false;f.onDryRock=false;f.intent='wander';}applyBossEscapeConsequence('boss_shark',boss);stopActiveEvent(true);ok(FishEconomy.account().defeats===1&&world.totalDeaths>deaths,'raid defeat casualties');

@@ -3,7 +3,7 @@
 (() => {
   const SUPABASE_URL = 'https://fqxlyxjxunjyagpnpyap.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_fccQkBY-54KzM72P5XQNlg_6e0o89wN';
-  const CLIENT_BUILD = '20261210eco21';
+  const CLIENT_BUILD = '20261211stability1';
   const UPDATE_POLL_MS = 45000;
   let updateReloading = false;
   let updatePollTimer = null;
@@ -34,7 +34,7 @@
   }
 
   async function checkClientUpdate() {
-    if (updateReloading || typeof fetch !== 'function') return;
+    if (!user || updateReloading || typeof fetch !== 'function') return;
     try {
       const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) return;
@@ -58,6 +58,7 @@
   let visitState = null;
   let lastCloudSyncAt = null;
   let cloudDirty = false;
+  let dirtyRevision=0;
   let cloudSyncTimer = null;
   let cloudSyncing = false;
   let inboxPollTimer = null;
@@ -71,6 +72,14 @@
   let cachedInbox = [];
   let loadingMarket = false;
   let pausedByGate = false;
+  let gateSpeed = 1;
+  let libraryPromise = null;
+  async function loadClientLibrary(){
+    if(window.supabase?.createClient)return true;
+    if(location.protocol==='file:'||navigator.onLine===false)return false;
+    if(!libraryPromise)libraryPromise=new Promise(resolve=>{const tag=document.createElement('script');tag.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js';let done=false;const finish=ok=>{if(done)return;done=true;clearTimeout(timer);if(!ok)tag.remove();resolve(ok);};const timer=setTimeout(()=>finish(false),8000);tag.onload=()=>finish(!!window.supabase?.createClient);tag.onerror=()=>finish(false);document.head.appendChild(tag);}).finally(()=>{libraryPromise=null;});
+    return libraryPromise;
+  }
   let initialized = false;
   let incomingFriendReqCount = 0;
   let announcedFriendReqs = new Set();
@@ -81,17 +90,18 @@
 
   const el = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const safeId = v => /^[a-zA-Z0-9_-]{1,80}$/.test(String(v))?String(v):'';
   const fmtXu = n => (window.FishEconomy?.fmt ? FishEconomy.fmt(n) : Math.round(n || 0).toLocaleString('vi-VN') + ' xu');
   const getWorld = () => (typeof world !== 'undefined' ? world : window.world);
   const getSpecies = () => (typeof SPECIES !== 'undefined' ? SPECIES : (window.SPECIES || {}));
 
   function isEnabled() {
-    return !!(typeof window !== 'undefined' && window.FishEconomy?.active?.() && window.supabase?.createClient);
+    return !!(typeof window !== 'undefined' && window.FishEconomy?.active?.() && location.protocol!=='file:');
   }
 
   function ensureClient() {
     if (sb) return sb;
-    if (!isEnabled()) return null;
+    if (!isEnabled() || !window.supabase?.createClient) return null;
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
@@ -145,6 +155,7 @@
     if (!dlg) return;
     if (typeof window.setSpeed === 'function' && (getWorld()?.speed || 0) > 0) {
       pausedByGate = true;
+      gateSpeed = getWorld().speed;
       window.setSpeed(0);
     }
     setAuthMode(authMode);
@@ -156,7 +167,7 @@
     if (dlg?.open) dlg.close();
     if (pausedByGate && typeof window.setSpeed === 'function') {
       pausedByGate = false;
-      window.setSpeed(1);
+      window.setSpeed(gateSpeed);
     }
   }
 
@@ -242,8 +253,10 @@
     if (!data?.save_json) {
       // Fresh Online account: ALWAYS start cleanly from Day 1 (never inherit old/other-account local tank)
       FishEconomy.resetGame?.(true);
+      window.setSpeed(1);
+      cloudVersion=0;
       cloudLoaded = true;
-      await syncCloudSave(true);
+      if(!await syncCloudSave(true)){cloudLoaded=false;return false;}
       window.addLog?.(`🌊 Chào mừng <b>${esc(profile?.display_name || user.email)}</b> gia nhập bản Online — bắt đầu công bằng từ Ngày 1!`, 'birth');
       return true;
     }
@@ -269,30 +282,31 @@
     if (visitState) return false;
     if (!sb || !user || !window.FishEconomy?.ready?.()) return false;
     if (cloudSyncing) return false;
-    if (!cloudLoaded && !force) return false;
-    if (!force && !cloudDirty) return false;
+    if (!cloudLoaded) return false;
+    if (!force && (!cloudDirty || mutationBusy || deliveringAutoInbox)) return false;
 
     cloudSyncing = true;
     try {
       // Optimistic version guard: never overwrite a newer cloud save from another device!
-      const { data: remoteMeta } = await sb
+      const { data: remoteMeta, error: metaError } = await sb
         .from('player_saves')
         .select('version')
         .eq('user_id', user.id)
         .maybeSingle();
       const remoteVer = Number(remoteMeta?.version) || 0;
-      if (remoteVer > cloudVersion && !force) {
-        cloudSyncing = false;
-        window.FishEconomy?.notice?.(`☁️ Phát hiện bản lưu mới hơn (v${remoteVer}) trên thiết bị khác — đang tải về...`);
-        return await loadCloudSave(true);
+      if (metaError || (!remoteMeta && cloudVersion>0)) return false;
+      if (remoteMeta && remoteVer !== cloudVersion) {
+        window.FishEconomy?.notice?.(`☁️ Cloud đã thay đổi (v${remoteVer}). Hãy xuất JSON dự phòng rồi chọn Tải Cloud.`);
+        return false;
       }
+      const revision=dirtyRevision;
       const rawStr = FishEconomy.snapshot();
       const saveObj = JSON.parse(rawStr);
       const acc = FishEconomy.account?.() || {};
       const nextVersion = Math.max(cloudVersion, remoteVer) + 1;
       const nowIso = new Date().toISOString();
 
-      const { error } = await sb.from('player_saves').upsert({
+      const payload = {
         user_id: user.id,
         save_json: saveObj,
         version: nextVersion,
@@ -300,7 +314,10 @@
         day: Math.max(1, Math.round(Number(saveObj?.tank?.dayCount ?? getWorld()?.dayCount) || 1)),
         fish_count: Array.isArray(saveObj?.tank?.fishes) ? saveObj.tank.fishes.length : (Array.isArray(getWorld()?.fishes) ? getWorld().fishes.length : 0),
         updated_at: nowIso,
-      }, { onConflict: 'user_id' });
+      };
+      const table=sb.from('player_saves');
+      const {data:written,error}=remoteMeta ? await table.update(payload).eq('user_id',user.id).eq('version',remoteVer).select('version').maybeSingle() : await table.insert(payload).select('version').maybeSingle();
+      if(!error&&!written){FishEconomy.notice('☁️ Cloud vừa thay đổi. Chưa ghi đè.');return false;}
 
       if (error) {
         console.warn('Cloud save upload failed:', error.message);
@@ -312,7 +329,7 @@
 
       cloudVersion = nextVersion;
       lastCloudSyncAt = nowIso;
-      cloudDirty = false;
+      cloudDirty = dirtyRevision!==revision;
       renderOnlineHeader();
       return true;
     } catch (e) {
@@ -324,8 +341,8 @@
   }
 
   function scheduleCloudSave() {
-    if (!sb || !user) return;
-    cloudDirty = true;
+    if (!sb || !user || !cloudLoaded) return;
+    cloudDirty = true;dirtyRevision++;
     if (cloudSyncTimer) return;
     cloudSyncTimer = setTimeout(() => {
       cloudSyncTimer = null;
@@ -335,7 +352,7 @@
 
   let deliveringAutoInbox = false;
   async function processAutoInbox() {
-    if (!sb || !user || !window.FishEconomy?.ready?.() || deliveringAutoInbox) return 0;
+    if (!sb || !user || !cloudLoaded || visitState || mutationBusy || !window.FishEconomy?.ready?.() || deliveringAutoInbox) return 0;
     deliveringAutoInbox = true;
     let delivered = 0;
     try {
@@ -430,11 +447,26 @@
     return n;
   }
 
+  let signingIn=false;
   async function onSignedIn(sessionUser, preferredName) {
-    user = sessionUser;
-    await ensureProfile(preferredName);
+    if(user || signingIn)return;
+    signingIn=true;
     closeAuthGate();
-    await pullCloudSave(true);
+    FishEconomy.save();
+    const guestBackup=FishEconomy.snapshot();
+    const speed=getWorld().speed;
+    window.setSpeed(0);
+    user=sessionUser;cloudLoaded=false;cloudVersion=0;
+    try {
+      await ensureProfile(preferredName);
+      FishEconomy.setSaveOwner(user.id);
+      if(!await pullCloudSave(true))throw Error('Không tải được Cloud Save');
+    } catch(e) {
+      user=null;profile=null;cloudLoaded=false;
+      FishEconomy.setSaveOwner(null);FishEconomy.loadCloudSnapshot(guestBackup);
+      window.setSpeed(speed);FishEconomy.notice('Online chưa sẵn sàng; bể khách vẫn được giữ nguyên.');
+      return;
+    } finally {signingIn=false;}
     // Sweep expired 3-day listings in background & check inbox
     sb.rpc('sweep_expired_listings').then(() => refreshInboxBadge()).catch(() => refreshInboxBadge());
     if (inboxPollTimer) clearInterval(inboxPollTimer);
@@ -444,6 +476,7 @@
 
   async function submitAuth(ev) {
     if (ev) ev.preventDefault();
+    await loadClientLibrary();
     const client = ensureClient();
     if (!client) return setAuthMsg('Không tải được thư viện Supabase. Kiểm tra kết nối mạng.', 'err');
 
@@ -497,8 +530,10 @@
 
   async function signOut() {
     if (!sb) return;
-    await syncCloudSave(true);
-    await sb.auth.signOut();
+    if(visitState)leaveFriendTank();
+    if(!await syncCloudSave(true)&&!confirm('Cloud chưa lưu được. Đăng xuất vẫn giữ bản lưu riêng của tài khoản trên máy. Tiếp tục?'))return;
+    FishEconomy.save();
+    const {error}=await sb.auth.signOut();if(error){FishEconomy.notice('Đăng xuất thất bại');return;}
     user = null;
     profile = null;
     cachedListings = [];
@@ -510,8 +545,8 @@
     updateFriendBadge(0);
     el('friendGiftModal')?.close?.();
     el('onlineMarketModal')?.close?.();
-    FishEconomy.resetGame?.(true);
-    openAuthGate();
+    cloudLoaded=false;cloudDirty=false;
+    location.reload();
   }
 
   async function manualCloudSave() {
@@ -584,7 +619,7 @@
           .limit(50),
       ]);
 
-      cachedListings = browseRes.data || [];
+      cachedListings = (browseRes.data || []).filter(item=>safeId(item.id)&&Number.isSafeInteger(Number(item.price))&&Number(item.price)>=10&&Number(item.price)<=10000000&&unpackFishRecords(item.fish_json).length&&unpackFishRecords(item.fish_json).every(r=>FishEconomy.validateTradeFish(r)));
       cachedMyListings = mineRes.data || [];
       cachedInbox = inboxRes.data || [];
       updateNavBadge(cachedInbox.length);
@@ -598,8 +633,8 @@
   }
 
   function openMarket(tab) {
-    if (!isEnabled()) return;
-    if (!user) return openAuthGate();
+    if (!window.FishEconomy?.active?.()) return;
+    if (!user || !cloudLoaded) return openAuthGate();
     if (tab) marketTab = tab;
     const dlg = el('onlineMarketModal');
     if (!dlg) return;
@@ -640,12 +675,12 @@
 
   function unpackFishRecords(raw) {
     if (!raw || typeof raw !== 'object') return [];
-    if (isFlockJson(raw)) return raw.packFishes.map(stripPackMeta).filter(Boolean);
+    if (Array.isArray(raw.packFishes)) return raw.packFishes.length>=2&&raw.packFishes.length<=10?raw.packFishes.map(stripPackMeta):[];
     return [stripPackMeta(raw)];
   }
 
   function canImportPack(records) {
-    if (!Array.isArray(records) || !records.length) return false;
+    if (!Array.isArray(records) || !records.length || records.length>10 || !records.every(r=>FishEconomy.validateTradeFish(r))) return false;
     if (typeof FishEconomy?.canAddBatch === 'function') return FishEconomy.canAddBatch(records);
     return records.every(r => FishEconomy?.canAdd?.(r.id, r.growth || 1));
   }
@@ -859,8 +894,8 @@
       const recPill = isTopRec ? '<span class="online-tag rec">⭐ Cá mạnh ngon</span>' : '';
       const dealPill = isGoodDeal ? '<span class="online-tag deal">💎 Giá hời</span>' : '';
       const btn = isOwn
-        ? `<button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.reclaimListing('${item.id}')">↩️ Gỡ chợ</button>`
-        : `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" ${!canAfford || rem.expired ? 'disabled' : ''} onclick="HappyOnline.buyListing('${item.id}')">${canAfford ? '🛒 Mua ngay' : 'Thiếu xu'}</button>`;
+        ? `<button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.reclaimListing('${safeId(item.id)}')">↩️ Gỡ chợ</button>`
+        : `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" ${!canAfford || rem.expired ? 'disabled' : ''} onclick="HappyOnline.buyListing('${safeId(item.id)}')">${canAfford ? '🛒 Mua ngay' : 'Thiếu xu'}</button>`;
 
       const packN = ev.packCount || 1;
       const unitInfo = packN > 1 ? ` · ~${fmtXu(Math.round(item.price / packN))}/con` : '';
@@ -1003,7 +1038,7 @@
               </div>
               <div class="online-card-foot">
                 <span class="online-tag timer ${rem.urgent ? 'urgent' : ''}">${item.status === 'active' ? '⏳ ' + rem.text : new Date(item.created_at).toLocaleDateString('vi-VN')}</span>
-                ${item.status === 'active' ? `<button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.reclaimListing('${item.id}')">${rem.expired ? '📥 Thu hồi cá' : '↩️ Gỡ khỏi chợ'}</button>` : ''}
+                ${item.status === 'active' ? `<button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.reclaimListing('${safeId(item.id)}')">${rem.expired ? '📥 Thu hồi cá' : '↩️ Gỡ khỏi chợ'}</button>` : ''}
               </div>
             </div>
           `;
@@ -1045,7 +1080,7 @@
               <small>${new Date(item.created_at).toLocaleString('vi-VN')}</small>
             </div>
           </div>
-          <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.claimInbox('${item.id}')">${btnText}</button>
+          <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.claimInbox('${safeId(item.id)}')">${btnText}</button>
         </div>
       `;
     }).join('')}</div>`;
@@ -1183,6 +1218,7 @@
     if (!sb || !user) return openAuthGate();
     const item = cachedListings.find(x => x.id === listingId);
     if (!item) return refreshMarketData();
+    if(!Number.isSafeInteger(Number(item.price))||Number(item.price)<10||Number(item.price)>10000000||!unpackFishRecords(item.fish_json).length||!unpackFishRecords(item.fish_json).every(r=>FishEconomy.validateTradeFish(r))){FishEconomy.notice('Tin bán không hợp lệ.');return;}
 
     if (!FishEconomy.spend(item.price, 'Mua cá Chợ Online: ' + item.fish_name)) return;
 
@@ -1441,7 +1477,7 @@
       <div class="civ-card" style="margin-bottom:10px">
         <div class="civ-row" style="border:none;padding-top:0;flex-wrap:wrap;gap:6px">
           <b>🔍 Tìm người chơi &amp; Kết bạn</b>
-          <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${user.id}')">👁️ Xem thử bể mini của tôi</button>
+          <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${safeId(user.id)}')">👁️ Xem thử bể mini của tôi</button>
         </div>
         <form class="online-filters" style="margin:6px 0 0" onsubmit="HappyOnline.searchFriends(event)">
           <input id="civFriendSearchInput" type="text" placeholder="Nhập tên hiển thị bạn bè..." value="${esc(friendSearchQuery)}">
@@ -1450,10 +1486,10 @@
         </form>
         ${friendSearchQuery ? (friendSearchResults.length ? `<div style="margin-top:8px">${friendSearchResults.map(p => {
           const rel = getFriendshipWith(p.id);
-          let action = `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.sendFriendRequest('${p.id}')">➕ Kết bạn</button>`;
-          if (rel?.status === 'accepted') action = `<div style="display:flex;gap:5px"><button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.visitFriendTank('${p.id}')">🏠 Ghé thăm bể</button><button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${p.id}')">👁️ Mini</button></div>`;
+          let action = `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.sendFriendRequest('${safeId(p.id)}')">➕ Kết bạn</button>`;
+          if (rel?.status === 'accepted') action = `<div style="display:flex;gap:5px"><button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.visitFriendTank('${safeId(p.id)}')">🏠 Ghé thăm bể</button><button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${safeId(p.id)}')">👁️ Mini</button></div>`;
           else if (rel?.status === 'pending' && rel.requester_id === user.id) action = `<span class="civ-pill">⏳ Đã gửi lời mời</span>`;
-          else if (rel?.status === 'pending' && rel.addressee_id === user.id) action = `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.acceptFriendRequest('${rel.id}')">✅ Chấp nhận</button>`;
+          else if (rel?.status === 'pending' && rel.addressee_id === user.id) action = `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.acceptFriendRequest('${safeId(rel.id)}')">✅ Chấp nhận</button>`;
           return `<div class="online-list-row" style="margin-bottom:6px"><b>👤 ${esc(p.display_name)}</b>${action}</div>`;
         }).join('')}</div>` : '<small style="display:block;margin-top:6px;color:#64748b">Không tìm thấy người chơi nào khớp tên này.</small>') : ''}
       </div>
@@ -1463,11 +1499,11 @@
       <div class="online-section-title">📩 Lời mời kết bạn (${incoming.length + outgoing.length})</div>
       ${incoming.map(r => {
         const name = friendProfiles.get(r.requester_id) || 'Ngư Dân';
-        return `<div class="online-list-row"><div><b>👤 ${esc(name)}</b><small style="display:block;color:#475569">Muốn kết bạn và xem bể cá của nhau</small></div><div style="display:flex;gap:6px"><button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.acceptFriendRequest('${r.id}')">✅ Chấp nhận</button><button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.removeFriendship('${r.id}')">✖ Từ chối</button></div></div>`;
+        return `<div class="online-list-row"><div><b>👤 ${esc(name)}</b><small style="display:block;color:#475569">Muốn kết bạn và xem bể cá của nhau</small></div><div style="display:flex;gap:6px"><button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.acceptFriendRequest('${safeId(r.id)}')">✅ Chấp nhận</button><button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.removeFriendship('${safeId(r.id)}')">✖ Từ chối</button></div></div>`;
       }).join('')}
       ${outgoing.map(r => {
         const name = friendProfiles.get(r.addressee_id) || 'Ngư Dân';
-        return `<div class="online-list-row"><div><b>👤 ${esc(name)}</b><small style="display:block;color:#64748b">⏳ Đang chờ đồng ý</small></div><button type="button" class="hf-btn hf-btn-sm" onclick="HappyOnline.removeFriendship('${r.id}')">Hủy lời mời</button></div>`;
+        return `<div class="online-list-row"><div><b>👤 ${esc(name)}</b><small style="display:block;color:#64748b">⏳ Đang chờ đồng ý</small></div><button type="button" class="hf-btn hf-btn-sm" onclick="HappyOnline.removeFriendship('${safeId(r.id)}')">Hủy lời mời</button></div>`;
       }).join('')}
     ` : '';
 
@@ -1485,10 +1521,10 @@
                   <span class="civ-pill civ-positive">🤝 Bạn bè</span>
                 </div>
                 <div class="civ-row" style="border:none;padding-bottom:0;margin-top:6px;gap:6px;flex-wrap:wrap">
-                  <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.visitFriendTank('${otherId}')">🏠 Ghé thăm bể</button>
-                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${otherId}')">👁️ Bể mini</button>
-                  <button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.openFriendGiftModal('${otherId}')">🦌 Tặng quà</button>
-                  <button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.removeFriendship('${r.id}')">✖ Hủy bạn</button>
+                  <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.visitFriendTank('${safeId(otherId)}')">🏠 Ghé thăm bể</button>
+                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${safeId(otherId)}')">👁️ Bể mini</button>
+                  <button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.openFriendGiftModal('${safeId(otherId)}')">🦌 Tặng quà</button>
+                  <button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.removeFriendship('${safeId(r.id)}')">✖ Hủy bạn</button>
                 </div>
               </article>
             `;
@@ -1503,10 +1539,10 @@
         ? '<div class="online-empty">Chưa có người chơi nào khác online gần đây.</div>'
         : `<div class="civ-grid">${communityList.map(p => {
             const rel = getFriendshipWith(p.id);
-            let friendBtn = `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.sendFriendRequest('${p.id}')">➕ Kết bạn</button>`;
+            let friendBtn = `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.sendFriendRequest('${safeId(p.id)}')">➕ Kết bạn</button>`;
             if (rel?.status === 'accepted') friendBtn = `<span class="civ-pill civ-positive">🤝 Bạn bè</span>`;
             else if (rel?.status === 'pending' && rel.requester_id === user.id) friendBtn = `<span class="civ-pill">⏳ Đã mời</span>`;
-            else if (rel?.status === 'pending' && rel.addressee_id === user.id) friendBtn = `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.acceptFriendRequest('${rel.id}')">✅ Đồng ý</button>`;
+            else if (rel?.status === 'pending' && rel.addressee_id === user.id) friendBtn = `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.acceptFriendRequest('${safeId(rel.id)}')">✅ Đồng ý</button>`;
             const statusLbl = p.is_online ? '<span class="civ-pill civ-positive">🟢 Online</span>' : `<span class="civ-pill">🕒 ${p.last_seen ? formatTimeShort(p.last_seen) : 'Mới'}</span>`;
             return `
               <article class="civ-card">
@@ -1514,10 +1550,10 @@
                   <b>👤 ${esc(p.display_name)}</b>
                   ${statusLbl}
                 </div>
-                <small>Ngày ${p.day} · 🐟 ${p.fish_count} cá · 💰 ${fmtXu(p.coins)}</small>
+                <small>Ngày ${Number(p.day)||1} · 🐟 ${Number(p.fish_count)||0} cá · 💰 ${fmtXu(p.coins)}</small>
                 <div class="civ-row" style="border:none;padding-bottom:0;margin-top:6px;gap:6px;flex-wrap:wrap">
-                  <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.visitFriendTank('${p.id}')">🏠 Ghé thăm bể</button>
-                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${p.id}')">👁️ Bể mini</button>
+                  <button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.visitFriendTank('${safeId(p.id)}')">🏠 Ghé thăm bể</button>
+                  <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.openFriendTank('${safeId(p.id)}')">👁️ Bể mini</button>
                   ${friendBtn}
                 </div>
               </article>
@@ -1847,7 +1883,7 @@
     meta.innerHTML = `
       <div class="online-user-info">
         <b>🐠 Bể Mini của ${esc(data.display_name)}</b>
-        <small>Ngày ${data.day} · 💰 ${fmtXu(data.coins)} · 🐟 ${data.fish_count} cá (${sorted.length} loài)${condensedNote}</small>
+        <small>Ngày ${Number(data.day)||1} · 💰 ${fmtXu(data.coins)} · 🐟 ${Number(data.fish_count)||0} cá (${sorted.length} loài)${condensedNote}</small>
       </div>
       <div class="online-user-actions">
         ${champion ? `<button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.challengeFriendTank()">⚔️ Thách đấu vui (0 xu)</button>` : ''}
@@ -1919,7 +1955,7 @@
         <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:200px">
           <b>🎁 Gửi tới:</b>
           <select id="giftFriendSelect" onchange="HappyOnline.setGiftTarget(this.value)" style="flex:1;padding:6px 8px;border-radius:8px;border:1.5px solid #7dd3fc;font-weight:700">
-            ${friends.map(f => `<option value="${f.id}" ${f.id === giftFriendId ? 'selected' : ''}>👤 ${esc(f.name)}</option>`).join('')}
+            ${friends.map(f => `<option value="${safeId(f.id)}" ${f.id === giftFriendId ? 'selected' : ''}>👤 ${esc(f.name)}</option>`).join('')}
           </select>
         </div>
         <span>💰 Ví hiện có: <b style="color:#b45309">${fmtXu(cash)}</b></span>
@@ -2073,10 +2109,8 @@
   }
 
   async function init() {
-    if (initialized || !isEnabled()) return;
+    if (initialized || !window.FishEconomy?.active?.() || location.protocol==='file:') return;
     initialized = true;
-    const client = ensureClient();
-    if (!client) return;
 
     // Sync cloud save when tab hides & check updates when tab becomes visible
     document.addEventListener('visibilitychange', () => {
@@ -2087,38 +2121,45 @@
       updatePollTimer = setInterval(checkClientUpdate, UPDATE_POLL_MS);
     }
 
-    const { data } = await client.auth.getSession();
-    if (data?.session?.user) {
-      await onSignedIn(data.session.user);
-    } else {
-      openAuthGate();
-    }
+    let hasSession=false;try{hasSession=!!localStorage.getItem('sb-fqxlyxjxunjyagpnpyap-auth-token');}catch{}
+    if(!hasSession || !await loadClientLibrary())return;
+    const client=ensureClient();if(!client)return;
+    const {data}=await client.auth.getSession();
+    if(data?.session?.user)await onSignedIn(data.session.user);
   }
 
+  let mutationBusy=false;
+  const guarded=fn=>async(...args)=>{
+    if(!user||!cloudLoaded){openAuthGate();return;}
+    if(visitState||visitLoading||mutationBusy||deliveringAutoInbox||cloudSyncing){FishEconomy.notice('Đang xử lý thao tác khác hoặc đang ghé bể. Thử lại sau.');return;}
+    mutationBusy=true;try{return await fn(...args);}catch(e){console.warn('Online operation failed',e);FishEconomy.notice('Kết nối gián đoạn. Kiểm tra Chợ/Hộp thư trước khi thử lại.');}finally{mutationBusy=false;}
+  };
   window.HappyOnline = {
     init,
     isEnabled,
-    isLoggedIn: () => !!user,
+    isLoggedIn: () => !!user && cloudLoaded,
+    canSaveLocal: () => !!user && cloudLoaded,
     user: () => user,
     openAuthGate,
+    closeAuthGate,
     setAuthMode,
     submitAuth,
-    signOut,
+    signOut: guarded(signOut),
     scheduleCloudSave,
     syncCloudSave,
     manualCloudSave,
-    manualCloudReload,
+    manualCloudReload: guarded(manualCloudReload),
     openMarket,
     refreshMarketData,
     setMarketTab,
     setMarketFilter,
     setMarketSort,
     setFlockQty,
-    listFish,
-    listFlock,
-    buyListing,
-    reclaimListing,
-    claimInbox,
+    listFish: guarded(listFish),
+    listFlock: guarded(listFlock),
+    buyListing: guarded(buyListing),
+    reclaimListing: guarded(reclaimListing),
+    claimInbox: guarded(claimInbox),
     mountFriendsPanel,
     refreshFriends,
     searchFriends,
@@ -2127,7 +2168,7 @@
     removeFriendship,
     openFriendTank,
     closeFriendTank,
-    visitFriendTank,
+    visitFriendTank: guarded(visitFriendTank),
     leaveFriendTank,
     careVisitedTank,
     challengeFriendTank,
@@ -2136,7 +2177,7 @@
     setGiftMode,
     setGiftTarget,
     setGiftNote,
-    sendFriendCoinGift,
-    sendFriendFishGift,
+    sendFriendCoinGift: guarded(sendFriendCoinGift),
+    sendFriendFishGift: guarded(sendFriendFishGift),
   };
 })();

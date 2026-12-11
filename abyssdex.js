@@ -1,7 +1,8 @@
 'use strict';
 // Research is read-only with respect to simulation. No random draws or simulation mutations.
-const DEX_KEY='happyfish.abyssdex.online_s2.v1';
-try{localStorage.removeItem?.('happyfish.abyssdex.v1');localStorage.removeItem?.('happyfish.abyssdex.online_s1.v1');}catch{}
+const DEX_GUEST_KEY='happyfish.abyssdex.guest_s2.v1';
+let DEX_KEY=DEX_GUEST_KEY;
+window.dexSetSaveOwner=id=>{DEX_KEY=id?'happyfish.abyssdex.account_s2.v1:'+String(id):DEX_GUEST_KEY;};
 const DEX_ENTRIES=[...(window.FISH_BUNDLE||[])].sort((a,b)=>a.id-b.id);
 const DEX_BY_ID=new Map(DEX_ENTRIES.map((e,i)=>[e.id,{...e,dexNo:i+1}]));
 const DEX_DIET={omnivore:'Ăn tạp',herbivore:'Ăn thực vật',carnivore:'Ăn thịt',detritivore:'Ăn mùn hữu cơ',scavenger:'Ăn xác'};
@@ -12,7 +13,7 @@ function dexSanitize(raw){const clean={species:{}};if(!raw||typeof raw!=='object
 let dexData={species:{}},dexDirty=false,dexVersion=0,dexStorageOK=true,dexNextScan=0,dexSelected=null,dexUid=null,dexMode='species',dexLastUI=-1,dexLastRefresh=0;
 try{dexData=dexSanitize(JSON.parse(localStorage.getItem(DEX_KEY)||'null'));}catch(e){dexStorageOK=false;}
 function dexChanged(){dexDirty=true;dexVersion++;}
-function dexSave(){if(!dexDirty)return;try{localStorage.setItem(DEX_KEY,JSON.stringify(dexData));dexStorageOK=true;dexDirty=false;}catch(e){dexStorageOK=false;}}
+function dexSave(){if(!dexDirty||window.FishEconomy?.isVisiting?.()||(DEX_KEY!==DEX_GUEST_KEY&&!window.HappyOnline?.canSaveLocal?.()))return;try{localStorage.setItem(DEX_KEY,JSON.stringify(dexData));dexStorageOK=true;dexDirty=false;}catch(e){dexStorageOK=false;}}
 function dexRecord(id){return dexData.species[id];}
 function dexHistory(f,label){if(!f||!DEX_BY_ID.has(f.id)||f.isBoss)return;const h=f.dexHistory||(f.dexHistory=[]);const last=h[h.length-1];if(last&&last.label===label&&world.timeSec-last.second<8){last.count++;last.second=world.timeSec;return;}h.push({label,day:world.dayCount,second:world.timeSec,count:1});if(h.length>30)h.shift();}
 function dexEncounter(f,parent,mate){if(!f||!DEX_BY_ID.has(f.id)||f.isBoss||f.dexSeen)return;f.dexSeen=true;const r=dexData.species[f.id]||(dexData.species[f.id]={seen:true,encounters:0,eggs:0,hatched:0,maxGen:0,deaths:0,obs:{},mutations:[],counts:{}});r.encounters++;r.maxGen=Math.max(r.maxGen,f.generation||0);f.dexParents=parent?[parent.uid,mate?.uid].filter(Number.isFinite):[];dexHistory(f,parent?'Nở từ trứng':'Xuất hiện trong bể');for(const m of [...(f.genes?.mutations||[]),...(window.EcoDynamics?.labels(f)||[])]){if(!r.mutations.includes(m)&&r.mutations.length<40)r.mutations.push(m);dexHistory(f,'Đột biến: '+m);}dexChanged();}

@@ -45,3 +45,14 @@
 .civ-pick-item b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .civ-pick-item small{font-size:10.5px;color:#476a88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:520px){.civ-grid{grid-template-columns:1fr}#civilizationPanel{max-height:90dvh}}
+
+/* Living Society: compact responsive interactions below the existing NPC aquarium. */
+.civ-social{display:grid;gap:6px;padding:10px;border:1px solid #bfe0f5;border-radius:12px;background:#f8fcff;color:#0f2d47;text-align:left}
+.civ-social small,#npcSocialReply{font-size:12px;color:#476a88;line-height:1.45;overflow-wrap:anywhere}
+.civ-social-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.civ-social-actions select{flex:1;min-width:100px;max-width:100%;font:inherit;padding:6px;border:1px solid #6db4cd;border-radius:8px;color:#0f2d47;background:white}
+.civ-social-offer{display:grid;gap:3px;padding:8px;border-radius:8px;background:#fff9e7;border:1px solid #edc97c;color:#784b12}
+.civ-social-news{background:#f5fbff}.civ-social-status{background:#eff6ff;padding:4px 6px;border-radius:6px}
+#npcTankModal{max-height:92dvh;overflow:auto;width:min(800px,96vw)}
+#npcSocialReply:empty{display:none}
+@media(max-width:520px){.civ-social-actions button{flex:1 1 auto;white-space:normal}.civ-social-actions select{flex-basis:100%}}

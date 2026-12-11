@@ -740,6 +740,7 @@
     return key;
   }
   function tick(){if(!active()||!ready)return;
+    window.NpcSociety?.tick();
     window.Civilization?.syncMarket(account);
     if(world.timeSec>=account.nextBill){account.nextBill=world.timeSec+30;const bill=window.Aeration?.bill()??(world.bubbler?8:0);if(bill>0&&world.fishes.length){if(account.cash>=bill){account.cash-=bill;account.spent+=bill;}else{world.bubbler=false;notice('Hết tiền vận hành máy sục O₂');}}}
     if(account.marketDay!==world.dayCount){account.marketDay=world.dayCount;statusUntil=performance.now()+5000;buildDock();}
@@ -773,6 +774,7 @@
   function snapshot(){const tank={};for(const k of fields)tank[k]=world[k];tank.caveOwners=world.caves.map(c=>c.ownerUid);if(window.LivingTerrain){for(const c of world.caves)if(c.site)c.site.ownerUid=c.ownerUid;tank.terrainSites=world.terrainSites||[];}tank.fishes=world.fishes.map(({p,...f})=>f);const event={...eventState,lastAttackerUid:eventState.lastAttacker?.uid??null};delete event.bundleReady;return encode({version:1,season:2,account,tank,event,dex:window.dexSnapshot?.()||null,savedAt:Date.now()});}
   function validate(s){if(!s||s.version!==1||!s.account||!s.tank||!s.event)throw Error('Sai định dạng save');const t=s.tank,a=s.account;if(window.Tides&&!Tides.valid(a.tides))throw Error('Dữ liệu nợ hoặc chợ giống không hợp lệ');
     if(a.upgrades!=null&&(typeof a.upgrades!=='object'||Array.isArray(a.upgrades)||['cave','filter','nest','net'].some(k=>k in a.upgrades&&(!Number.isSafeInteger(a.upgrades[k])||a.upgrades[k]<0||a.upgrades[k]>UPGRADE_MAX))))throw Error('Dữ liệu nâng cấp không hợp lệ');
+    if(a.civilization?.society!=null&&window.NpcSociety&&!NpcSociety.valid(a.civilization.society))throw Error('Dữ liệu cư dân NPC không hợp lệ');
     if(a.aeration!=null&&window.Aeration&&!Aeration.valid(a.aeration))throw Error('Dữ liệu thiết bị O₂ không hợp lệ');
     if(a.treasures!=null&&(typeof a.treasures!=='object'||Array.isArray(a.treasures)||Object.values(a.treasures).some(v=>!Number.isSafeInteger(v)||v<0||v>9999)))throw Error('Dữ liệu báu vật không hợp lệ');
     if(a.soulPearls!=null&&(!Number.isSafeInteger(a.soulPearls)||a.soulPearls<0))throw Error('Dữ liệu Ngọc Hoàn Hồn không hợp lệ');
@@ -805,15 +807,15 @@
     const { p, ...rest } = f;
     return JSON.parse(encode(rest));
   }
-  function escrowRemoveFish(uid) {
-    if (!active() || !ready || restoring || (world.eventState?.active && isRaidEvent())) return null;
+  function escrowRemoveFish(uid, reason = 'được ký gửi lên Chợ Cá Online') {
+    if (!active() || !ready || restoring || visiting || (world.eventState?.active && isRaidEvent())) return null;
     const f = world.fishes.find(x => x.uid === uid);
     if (!f || f.isBoss || f.isKeeper || f.favorite || f.hp <= 0) return null;
     const serialized = serializeFish(f);
     if (!serialized) return null;
     const idx = world.fishes.indexOf(f);
     if (idx < 0) return null;
-    window.Ecosystem?.lost?.(f, null, 'được ký gửi lên Chợ Cá Online');
+    window.Ecosystem?.lost?.(f, null, reason);
     world.fishes.splice(idx, 1);
     for (const c of world.caves) if (c.ownerUid === f.uid) c.ownerUid = null;
     if (world.selectedUid === f.uid) world.selectedUid = null;

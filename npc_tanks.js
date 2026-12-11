@@ -42,7 +42,7 @@
     return Math.max(220, Math.round(fishScore + caveScore + reefScore));
   }
 
-  function buildTankSpec(npcId) {
+  function buildTankSpec(npcId, baseOnly = false) {
     const prof = PROFILES[npcId] || PROFILES.mira;
     const d = curDay();
     const pPow = playerPower();
@@ -50,7 +50,7 @@
 
     // Companion progression: scales with player & day + personality variance (Orion starts ultra-strong!)
     const swing = 0.86 + hash(`${npcId}:swing:${Math.floor((d - 1) / 2)}`) * 0.28;
-    const rawPow = prof.isTitan
+    let rawPow = prof.isTitan
       ? Math.max(2600 + d * 140, Math.round(pPow * 1.48 * swing))
       : Math.max(180 + d * 55, Math.round(pPow * prof.growth * swing));
 
@@ -61,7 +61,7 @@
     const pool = allIds.filter(id => prof.groups.includes(SPECIES[id]?.profile?.group));
     const usePool = pool.length ? pool : allIds;
 
-    const fishes = [];
+    let fishes = [];
     for (let i = 0; i < fishCount; i++) {
       const spId = usePool[Math.floor(hash(`${npcId}:sp:${i}:${Math.floor(d / 3)}`) * usePool.length)];
       const sp = SPECIES[spId];
@@ -103,6 +103,20 @@
       phase: idx * 1.1,
     }));
 
+    // Use the persisted roster, including losses and player gifts, when visiting.
+    const savedRoster = !baseOnly && window.NpcSociety?.roster(npcId);
+    if (savedRoster?.length && fishes.length) {
+      rawPow = NpcSociety.power(npcId, {power:rawPow,fishes});
+      const templates=fishes;
+      fishes=savedRoster.map((f,i)=>{
+        const t=templates[i%templates.length],sp=SPECIES[f.speciesId]?.profile;
+        return {...t,speciesId:f.speciesId,speciesName:sp?.vi||'Cá Đại Dương',group:sp?.group||'prey',lv:f.lv,gen:f.gen,tint:f.tint,
+          hp:Math.round((sp?.hp||100)*(1+(f.lv-1)*.24)*(1+Math.min(4,f.gen)*.08)),atk:Math.round((sp?.atk||12)*(1+(f.lv-1)*.20)),
+          x:80+hash(`${npcId}:savedx:${f.key}`)*(W-160),y:74+hash(`${npcId}:savedy:${f.key}`)*(H-165),
+          size:40+f.lv*5+(sp?.group==='predator'?10:0),phase:i*1.3,kingCrown:false};
+      }).sort((a,b)=>(b.lv*100+b.hp+b.atk*4)-(a.lv*100+a.hp+a.atk*4));
+      if(prof.isTitan)fishes[0].kingCrown=true;
+    }
     const ratio = rawPow / Math.max(1, pPow);
     const compareLabel = prof.isTitan
       ? (ratio > 1.05 ? '👑 Trùm Vô Địch' : '🔥 Bạn đã vượt Trùm!')
@@ -143,7 +157,7 @@
   function feedNpcTank() {
     if (!view) return;
     const id = view.spec.npc.id;
-    if (hasHelpedToday(id)) return;
+    if (hasHelpedToday(id) || FishEconomy.isVisiting?.() || window.isRaidEvent?.()) return;
     const cost = 35;
     if (window.FishEconomy?.active?.() && !FishEconomy.spend(cost, `Mua cám tặng bể ${view.spec.npc.name}`)) {
       return;
@@ -152,6 +166,7 @@
     if (s) {
       s.claimed[visitKey(id)] = true;
       s.rep[id] = Math.min(100, (s.rep[id] || 0) + 4);
+      window.NpcSociety?.feed(id);
     }
     // 35% chance NPC gifts a small treasure back in appreciation (instead of free cash printing!)
     let bonusTxt = '';
@@ -175,7 +190,7 @@
     const spec = view.spec;
     const id = spec.npc.id;
     const prof = spec.prof;
-    if (inviteStatus(id)) return;
+    if (inviteStatus(id) || FishEconomy.isVisiting?.() || window.isRaidEvent?.()) return;
     const s = window.Civilization?.state?.();
     const myRep = s?.rep?.[id] || 0;
     const repBlocked = prof.minRep && myRep < prof.minRep;
@@ -225,9 +240,11 @@
           </div>
         </div>`;
     }
+    const socialEl=document.getElementById("npcTankSocial");
+    if(socialEl) socialEl.innerHTML=window.NpcSociety?.panel(spec.npc.id)||"";
     if (feedBtn) {
       const cash = window.FishEconomy?.active?.() ? (FishEconomy.account?.().cash || 0) : Infinity;
-      feedBtn.disabled = helped || cash < 35;
+      feedBtn.disabled = helped || cash < 35 || FishEconomy.isVisiting?.() || !!window.isRaidEvent?.();
       feedBtn.textContent = helped ? '✅ Đã tặng cám hôm nay' : '🍽️ Tặng cám cho ăn · 35 xu (+4 Danh tiếng)';
     }
     if (duelBtn) {
@@ -383,6 +400,8 @@
   function open(npcId) {
     const dlg = document.getElementById('npcTankModal');
     if (!dlg) return false;
+    window.NpcSociety?.tick();
+    socialReply('');
     view = { spec: buildTankSpec(npcId), t: 0, pellets: [], pops: [] };
     renderModalUI();
     if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal();
@@ -404,5 +423,7 @@
     return { power: s.power, compareLabel: s.compareLabel, style: s.prof.style, isTitan: !!s.prof.isTitan, helped: hasHelpedToday(npcId) };
   }
 
-  window.NpcTanks = { open, close, feedNpcTank, challengeNpcChampion, summary, buildTankSpec, portrait };
+  function refreshSociety(){if(view){view.spec=buildTankSpec(view.spec.npc.id);renderModalUI();}}
+  function socialReply(msg){const el=document.getElementById('npcSocialReply');if(el)el.textContent=msg;}
+  window.NpcTanks = { open, close, feedNpcTank, challengeNpcChampion, summary, buildTankSpec, portrait, refreshSociety, socialReply };
 })();

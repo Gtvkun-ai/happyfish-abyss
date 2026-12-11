@@ -1,0 +1,10 @@
+# Living Society (20261211society1)
+
+Bản change-only tích lũy, dựa trên bản gốc `happyfish-abyss(20261211-052832).zip` và Stability Patch. Giải nén đè vào thư mục game. Không cần cài thư viện hay sửa database.
+
+- 14 NPC giữ đàn cá thực tế dạng danh sách nhẹ, có tài sản, thiện cảm dùng chung danh tiếng cũ, biến cố và lịch sử tối đa 24 tin. Save cũ tự khởi tạo xã hội từ bể hiện tại khi tick đầu tiên.
+- Mỗi ngày game có 1–2 biến cố, bao gồm boss, mùa cá giống, chi phí sửa bể. Xác suất thắng boss = sức mạnh bể NPC / (sức mạnh bể NPC + sức mạnh boss), giới hạn 8–92%. Thua mất cá và tiền; NPC có thể tự hồi phục, và NPC khác có thể hỗ trợ. Bể được giới hạn 1–18 cá; NPC giữ ít nhất 3 cá giống khi cho quà. Không có AI Spine chạy nền cho các NPC.
+- Ghé thăm NPC qua tab Cư dân NPC: xin cá từ thiện cảm 15, ưu tiên cá quý khi thiện cảm cao, nhận quà chủ động (từ thiện cảm 25), xin cứu trợ khi còn dưới 180 xu hoặc tối đa 2 cá (thiện cảm 35), tặng 100 xu khi NPC thiếu thốn, tặng cá từ bể mình. Tặng cá chuyển đúng loài, level, gene và thế hệ (khi trả lại trực tiếp); cá nhận được UID và phả hệ mới theo logic import hiện có. Mô phỏng sinh sản của NPC là xấp xỉ, không phải mô phỏng Mendel đầy đủ.
+- Cooldown: xin thành công 3 ngày, từ chối 2 ngày, cứu trợ 6 ngày theo NPC và 3 ngày toàn xã hội; tặng hỗ trợ 1 lần/ngày/NPC. Quà tự phát có hạn 3 ngày, lấy từ cá đã tồn tại, không sinh cá mới khi nhận. Tất cả hoạt động chuyển tài sản khóa trong raid hoặc khi đang xem bể online người khác. Hỗ trợ không bắt buộc.
+- Không đổi 14 portrait, luật lễ hội, boss bể người chơi hay Supabase. Xã hội riêng của từng save, không đồng bộ NPC chung giữa nhiều người chơi. Khi tắt game không có mô phỏng ngày ngoài đời; nếu ngày trong save nhảy xa thì chỉ bù tối đa 12 ngày.
+- Kiểm thử Node VM: 16/16 smoke tests pass; test mới `node tests/npc_society_smoke.cjs` kiểm tra chuyển cá, cooldown, cứu trợ, raid/visit guard, 35 ngày, validation, UI HTML và reload. Chưa đo FPS hoặc playtest trình duyệt thật/mobile; các ngưỡng cân bằng trên là giá trị khởi đầu có thể chỉnh sau playtest.

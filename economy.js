@@ -521,12 +521,15 @@
   function sellOneDirect(uid) { const ok = sell(uid, true); if (ok) renderSellModal(true); return ok; }
   function recovery(){
     if(!active()||!ready||world.fishes.length||world.eggs.length||world.eventState?.active)return reject('Chỉ cứu trợ khi không còn cá, trứng hoặc sự kiện');
+    // Old carcasses would pollute the water again as soon as the rescue pair arrives.
+    const removed=world.corpses.length;
+    world.corpses.length=0;
     account.recovery++;account.cash=Math.max(account.cash,200);world.o2=Math.max(world.o2,75);world.nh3=Math.min(world.nh3,20);world.disaster.cooldown=Math.max(100,world.disaster.cooldown);
     if(typeof spawnFish==='function'){
       const m=spawnFish(1014613,undefined,undefined,0.95,false,null,null,false,true);if(m)m.gender='M';
       const f=spawnFish(1014613,undefined,undefined,0.95,false,null,null,false,true);if(f)f.gender='F';
     }
-    addLog('🛟 <b>Cứu trợ khẩn cấp:</b> Thả 1 cặp Cá Mũ Giọt Sương Đỏ gầy lại đàn &amp; ổn định nước!','birth');
+    addLog('🛟 <b>Cứu trợ khẩn cấp:</b> '+(removed?'Dọn '+removed+' xác cá. ':'')+'Thả 1 cặp Cá Mũ Giọt Sương Đỏ để gầy lại đàn.','birth');
     notice('Cứu trợ khẩn cấp: +1 cặp cá gầy đàn!');refresh();save();
   }
   function markCast(countDaily = true){

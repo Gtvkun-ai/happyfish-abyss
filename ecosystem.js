@@ -11,8 +11,41 @@
   const name=f=>clean(f.name||f.p?.vi||'Cá')+' (#'+f.uid+')';
   const clock=()=>({day:world.dayCount,time:Math.floor(world.dayFloat*1440)%1440,at:Math.floor(world.timeSec)});
   function state(){return world.ecosystem||(world.ecosystem={journal:[],lines:{},communities:{}});}
+  const fieldGoals=[
+    {id:'hatch', icon:'🐣', title:'Mầm sống', hint:'Để một cá con nở trong bể.'},
+    {id:'bond', icon:'🤝', title:'Bạn khác loài', hint:'Nuôi các loài tương thích và để chúng hình thành mối quan hệ.'},
+    {id:'community', icon:'🪸', title:'Cùng chung mái', hint:'Để ít nhất 3 cá thuộc 2 loài cùng định cư tại một nơi.'},
+    {id:'generation', icon:'🧬', title:'Ba thế hệ', hint:'Gây giống để một dòng cá đạt F3.'},
+  ];
+  const fieldIds=new Set(fieldGoals.map(g=>g.id));
+  const journalIds={birth:'hatch',bond:'bond',community:'community'};
+  function fieldEligible(){return !world.live?.active&&!window.FishEconomy?.isVisiting?.();}
+  function pin(s,id,e){
+    if(!fieldEligible())return;
+    const observations=s.fieldNotes||(s.fieldNotes={});
+    if(!Object.hasOwn(observations,id))observations[id]={day:e.day,text:clean(e.text)};
+  }
+  function fieldBackfill(s){
+    for(const e of s.journal){
+      if(Object.hasOwn(journalIds,e.kind))pin(s,journalIds[e.kind],e);
+      if(e.kind==='birth'&&/ · F(?:[3-9]|[1-9]\d+) · dòng #/.test(e.text))pin(s,'generation',e);
+    }
+    if(!s.fieldNotes?.generation){
+      const line=Object.values(s.lines).find(v=>v.max>=3);
+      if(line)pin(s,'generation',{day:null,text:line.label+' · F'+line.max+' (ghi nhận từ save cũ).'});
+    }
+    return s.fieldNotes||{};
+  }
+  function fieldCard(s){
+    const notes=fieldBackfill(s);
+    const count=fieldGoals.filter(g=>Object.hasOwn(notes,g.id)).length;
+    return `<section class="field-card"><div class="field-hero"><h3>Sổ khám phá</h3><p>${count}/${fieldGoals.length} dấu mốc · Không hết hạn</p></div><ul>${fieldGoals.map(g=>{
+      const e=notes[g.id];
+      return `<li><strong>${g.icon} ${g.title}</strong><small>${e?`✓ ${e.day===null?'':'Ngày '+e.day+' · '}${esc(e.text)}`:g.hint}</small></li>`;
+    }).join('')}</ul></section>`;
+  }
   function mind(f){return f.ecoMind||(f.ecoMind={bonds:{},memories:[],history:[],home:null,bad:0,sleep:false,restDebt:0});}
-  function record(kind,msg,fish=[],global=true){const e={...clock(),kind,text:clean(msg)};if(global){const j=state().journal;j.push(e);if(j.length>LIMIT)j.splice(0,j.length-LIMIT);}for(const f of fish.filter(normal)){const h=mind(f).history;h.push(e);if(h.length>PERSONAL)h.shift();}}
+  function record(kind,msg,fish=[],global=true){const e={...clock(),kind,text:clean(msg)};if(global){const s=state(),j=s.journal;if(Object.hasOwn(journalIds,kind)){if(!s.fieldNotes&&j.length)fieldBackfill(s);pin(s,journalIds[kind],e);}j.push(e);if(j.length>LIMIT)j.splice(0,j.length-LIMIT);}for(const f of fish.filter(normal)){const h=mind(f).history;h.push(e);if(h.length>PERSONAL)h.shift();}}
   const trait=(f,t)=>hasTrait(f,t);
   const safe=f=>normal(f)&&!f.onDryRock&&!f.postSpawn&&!f.isFrenzy&&f.hp/f.maxHp>.6&&f.hunger>58&&!f.memory?.alarm;
   const peaceful=f=>!hunter(f)&&!trait(f,'finNip');
@@ -90,16 +123,17 @@
   function inherited(parent,mate){const gene=k=>clampN((num(parent?.genes?.[k],1)+num(mate?.genes?.[k],1))/2+(Math.random()-.5)*((parent?.genes?.[k]!=null||mate?.genes?.[k]!=null) ? .10 : .16),.8,1.2);return {oxygenGene:gene('oxygenGene'),pollutionGene:gene('pollutionGene')};}
   const tolerance=(f,k)=>clampN(num(f.genes?.[k],1),.8,1.2);
   function cost(f){return 1+((tolerance(f,'oxygenGene')-1)+(tolerance(f,'pollutionGene')-1))*.25;}
-  function hatch(f){if(!normal(f))return;const s=state(),k=f.lineage,old=s.lines[k],g=f.generation;const milestone=!old||g>old.max;const text=`${name(f)} nở · F${g} · dòng #${k}${[...f.genes.mutations,...(window.EcoDynamics?.labels(f)||[])].length?' · '+[...f.genes.mutations,...(window.EcoDynamics?.labels(f)||[])].join(', '):''}.`;record('birth',text,[f],milestone||f.genes.mutations.length>0||!!window.EcoDynamics?.labels(f).length);s.lines[k]={max:Math.max(old?.max||0,g),label:f.p.vi,gone:false};for(const p of world.fishes)if(p.uid===f.motherUid||p.uid===f.ecoParents?.[0]||p.uid===f.ecoParents?.[1])record('birth',`Có con mới: ${name(f)}.`,[p],false);}
+  function hatch(f){if(!normal(f))return;const s=state(),k=f.lineage,old=s.lines[k],g=f.generation;const milestone=!old||g>old.max;const text=`${name(f)} nở · F${g} · dòng #${k}${[...f.genes.mutations,...(window.EcoDynamics?.labels(f)||[])].length?' · '+[...f.genes.mutations,...(window.EcoDynamics?.labels(f)||[])].join(', '):''}.`;record('birth',text,[f],milestone||f.genes.mutations.length>0||!!window.EcoDynamics?.labels(f).length);if(g>=3)pin(s,'generation',{...clock(),text});s.lines[k]={max:Math.max(old?.max||0,g),label:f.p.vi,gone:false};for(const p of world.fishes)if(p.uid===f.motherUid||p.uid===f.ecoParents?.[0]||p.uid===f.ecoParents?.[1])record('birth',`Có con mới: ${name(f)}.`,[p],false);}
   function lost(v,killer,reason){window.EcoDynamics?.lost(v,killer);if(!normal(v))return;const action=killer?'bị '+name(killer)+' hạ':reason==='được bán khỏi bể'||reason==='bị Noir tịch thu'?reason:'chết do '+clean(reason||'nguyên nhân không rõ');record('loss',`${name(v)} ${action}.`,[],true);for(const f of world.fishes){if(f===v||!normal(f))continue;const m=mind(f),b=m.bonds[v.uid];if((b?.score||0)>=48||f.lineage===v.lineage){record('loss',`${name(f)} mất ${name(v)}.`,[f],false);if(killer&&normal(killer))remember(f,'danger',v.x,v.y,3);}delete m.bonds[v.uid];}}
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function info(f){const m=f.ecoMind;if(!m)return '';const b=Object.entries(m.bonds).filter(([,b])=>b.score>=48).sort((a,b)=>b[1].score-a[1].score)[0],peer=b&&world.fishes.find(o=>o.uid===+b[0]);return `<div class="ecosystem-info"><b>🌿 Đời sống dài hạn</b><small>${m.home?'Nhà: '+esc(m.home.label):'Chưa định cư'} · ${m.sleep?'Đang ngủ':schedule(f).night?'Hoạt động đêm':'Hoạt động ngày'}</small><small>${peer?esc(roleLabel[b[1].role])+': '+esc(peer.name)+' ('+Math.round(b[1].score)+'%)':'Chưa có quan hệ liên loài bền vững'} · ${m.memories.length} ký ức nguy hiểm</small><small>Gen O₂ ${Math.round(tolerance(f,'oxygenGene')*100)}% · Gen chịu bẩn ${Math.round(tolerance(f,'pollutionGene')*100)}%</small><button type="button" onclick="Ecosystem.open(${f.uid})">Xem lịch sử cá thể</button></div>`;}
   const labels={bond:'🤝',community:'🪸',migration:'🌊',memory:'🧠',birth:'🐣',loss:'🍂',lineage:'🧬',sleep:'💤',dynamics:'⚓'};
-  function open(uid){const el=document.getElementById('ecosystemPanel'),body=document.getElementById('ecosystemJournal'),f=world.fishes.find(f=>f.uid===uid);document.getElementById('ecosystemTitle').textContent=f?'Lịch sử · '+f.name:'Biên niên sử đại dương';const j=f?mind(f).history:state().journal;body.innerHTML=j.length?j.slice().reverse().map(e=>`<article><small>N${e.day} · ${String(Math.floor(e.time/60)).padStart(2,'0')}:${String(e.time%60).padStart(2,'0')}</small><div>${labels[e.kind]||'•'} ${esc(e.text)}</div></article>`).join(''):'<p>Chưa có sự kiện đáng nhớ. Hãy để bể tự sinh hoạt.</p>';if(!el.open)el.showModal();}
+  function open(uid){const el=document.getElementById('ecosystemPanel'),body=document.getElementById('ecosystemJournal'),f=world.fishes.find(f=>f.uid===uid);document.getElementById('ecosystemTitle').textContent=f?'Lịch sử · '+f.name:'Biên niên sử đại dương';const s=state(),j=f?mind(f).history:s.journal;document.getElementById('ecosystemFieldNotes').innerHTML=f?'':fieldCard(s);body.innerHTML=j.length?j.slice().reverse().map(e=>`<article><small>N${e.day} · ${String(Math.floor(e.time/60)).padStart(2,'0')}:${String(e.time%60).padStart(2,'0')}</small><div>${labels[e.kind]||'•'} ${esc(e.text)}</div></article>`).join(''):'<p>Chưa có sự kiện đáng nhớ. Hãy để bể tự sinh hoạt.</p>';if(!el.open)el.showModal();}
   function valid(s,fish){
     const object=v=>v&&typeof v==='object'&&!Array.isArray(v)&&!(v instanceof Map);
     const event=e=>object(e)&&typeof e.text==='string'&&e.text.length<=160&&Number.isFinite(e.day)&&Number.isFinite(e.time)&&Number.isFinite(e.at)&&typeof e.kind==='string';
     if(s!=null&&(!object(s)||!Array.isArray(s.journal)||s.journal.length>LIMIT||!s.journal.every(event)||!object(s.lines)||Object.keys(s.lines).length>400||!Object.values(s.lines).every(v=>object(v)&&Number.isFinite(v.max)&&typeof v.label==='string')||!object(s.communities)||Object.keys(s.communities).length>100||!Object.values(s.communities).every(v=>object(v)&&Number.isFinite(v.seen))))return false;
+    if(s?.fieldNotes!=null&&(!object(s.fieldNotes)||!Object.entries(s.fieldNotes).every(([id,e])=>fieldIds.has(id)&&object(e)&&(e.day===null||Number.isSafeInteger(e.day)&&e.day>=0)&&typeof e.text==='string'&&e.text.length<=160)))return false;
     for(const f of fish){for(const k of ['oxygenGene','pollutionGene'])if(f.genes?.[k]!=null&&(!Number.isFinite(f.genes[k])||f.genes[k]<.8||f.genes[k]>1.2))return false;const m=f.ecoMind;if(m==null)continue;if(!object(m)||!object(m.bonds)||Object.keys(m.bonds).length>6||!Object.values(m.bonds).every(b=>object(b)&&Object.hasOwn(roleLabel,b.role)&&Number.isFinite(b.score)&&b.score>=0&&b.score<=100)||!Array.isArray(m.memories)||m.memories.length>5||!m.memories.every(q=>object(q)&&[q.x,q.y,q.weight,q.last].every(Number.isFinite)&&typeof q.map==='string')||!Array.isArray(m.history)||m.history.length>PERSONAL||!m.history.every(event)||!Number.isFinite(m.bad)||(m.home!=null&&(!object(m.home)||![m.home.x,m.home.y].every(Number.isFinite)||typeof m.home.key!=='string'||typeof m.home.label!=='string'||typeof m.home.map!=='string')))return false;}return true;
   }
   function reset(clear=false){next=0;last=-1;map=null;if(clear)delete world.ecosystem;}

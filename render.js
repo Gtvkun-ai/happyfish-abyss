@@ -27,6 +27,25 @@ function getFoodSprite(type, variant) {
   return (img && img.complete && img.naturalWidth > 0) ? img : null;
 }
 
+// Conservative world-space culling: never changes simulation or hit testing.
+const renderView = { left:0, right:0, top:0, bottom:0 };
+function updateRenderView() {
+  const {x, y, zoom} = world.cam;
+  const halfW = world.vw / (2 * zoom), halfH = world.vh / (2 * zoom);
+  renderView.left = x - halfW;
+  renderView.right = x + halfW;
+  renderView.top = y - halfH;
+  renderView.bottom = y + halfH;
+}
+function renderIntersects(x, y, w, h, pad = 0) {
+  return x + w + pad >= renderView.left && x - pad <= renderView.right &&
+    y + h + pad >= renderView.top && y - pad <= renderView.bottom;
+}
+function fishVisible(f) {
+  const pad = fishSize(f) * 2 + 80; // match the previous Spine guard band
+  return renderIntersects(f.x, f.y, 0, 0, pad);
+}
+
 function applyCamera2D(ctx) {
   const cam = world.cam;
   ctx.translate(world.vw * 0.5, world.vh * 0.5);
@@ -35,6 +54,7 @@ function applyCamera2D(ctx) {
 }
 
 function renderBackground() {
+  updateRenderView();
   const w = world.w, h = world.h;
   const floorY = h - SAND_H;
   const sky=window.Tides?.weather();
@@ -150,6 +170,7 @@ function renderBackground() {
   bg.strokeStyle = 'rgba(224, 242, 254, 0.78)';
   bg.lineWidth = 1.3;
   for (const b of world.bubbles) {
+    if (!renderIntersects(b.x, b.y, 0, 0, b.r + 2)) continue;
     bg.beginPath();
     bg.arc(b.x, b.y, b.r, 0, Math.PI * 2);
     bg.strokeStyle=b.color||'rgba(224,242,254,.78)';bg.stroke();
@@ -157,6 +178,7 @@ function renderBackground() {
 
   // Fishbone Corpses on bottom
   for (const c of world.corpses) {
+    if (!renderIntersects(c.x, c.y, 0, 0, 22)) continue;
     bg.save();
     bg.translate(c.x, c.y);
     bg.globalAlpha = Math.max(0.3, c.mass / c.maxMass);
@@ -174,6 +196,7 @@ function renderBackground() {
 
   // Food pellets & meat chunks (persist indefinitely; only emit a local greenish murk patch after 90s+)
   for (const p of world.pellets) {
+    if (!renderIntersects(p.x, p.y, 0, 0, Math.max(36, (p.r || 6) * 4.2 + 2))) continue;
     const stale = (p.age || 0) >= 90 ? clamp(((p.age || 0) - 90) / 110, 0.18, 0.65) : 0;
     const spr = getFoodSprite(p.type || 'pellet', p.variant || 0);
     bg.save();
@@ -225,9 +248,14 @@ function renderSpineWebGL() {
   renderer.camera.position.y = -world.cam.y;
   renderer.camera.zoom = 1 / (world.cam.zoom * dpr);
   renderer.begin();
-  const halfW=world.vw/(2*world.cam.zoom),halfH=world.vh/(2*world.cam.zoom);
   for (const f of world.fishes) {
-    const pad=fishSize(f)*2+80;if(Math.abs(f.x-world.cam.x)>halfW+pad||Math.abs(f.y-world.cam.y)>halfH+pad)continue;
+    if (!fishVisible(f)) continue;
+    // Animation advances in AI. Compute the final bone matrices only for a
+    // skeleton about to be drawn, once even if 5x ran two simulation steps.
+    if (f._hfWorldPoseDirty) {
+      f.skel.updateWorldTransform();
+      f._hfWorldPoseDirty = false;
+    }
     renderer.drawSkeleton(f.skel, false);
   }
   window.renderEventsSpine?.();
@@ -259,7 +287,7 @@ function renderOverlayFX() {
 
   // Shockwaves
   for (const s of world.shockwaves) {
-    if (!Number.isFinite(s.r) || s.r <= 0) continue;
+    if (!Number.isFinite(s.r) || s.r <= 0 || !renderIntersects(s.x, s.y, 0, 0, s.r + 5)) continue;
     const alpha = clamp(s.life / Math.max(0.01, s.maxLife), 0, 1);
     fx.save();
     fx.globalAlpha = alpha;
@@ -273,6 +301,7 @@ function renderOverlayFX() {
 
   // Particles (blood, scales, bubbles)
   for (const pt of world.particles) {
+    if (!renderIntersects(pt.x, pt.y, 0, 0, pt.r + 2)) continue;
     const alpha = Math.max(0, Math.min(1, pt.life / 0.35));
     fx.save();
     fx.globalAlpha = alpha;
@@ -293,6 +322,7 @@ function renderOverlayFX() {
   if (Array.isArray(world.treasures) && world.treasures.length) {
     if (!window._treasureImgs) window._treasureImgs = {};
     for (const tr of world.treasures) {
+      if (!renderIntersects(tr.x, tr.y, 0, 0, 48)) continue;
       const def = window.getTreasureDef?.(tr.id) || window.TREASURE_DEFS?.[tr.id] || window.TREASURE_DEFS?.shell;
       if (!def) continue;
       let img = window._treasureImgs[def.id];
@@ -356,7 +386,9 @@ function renderOverlayFX() {
   }
 
   // Selected fish highlight ring, ich white spots, clean intent icons & HP bars
+  const quietUi = world.zenMode || world.live?.active;
   for (const f of world.fishes) {
+    if (!fishVisible(f)) continue;
     if (f.ichTimer > 0) {
       fx.fillStyle = 'rgba(255, 255, 255, 0.92)';
       for (let d = 0; d < 6; d++) {
@@ -368,7 +400,6 @@ function renderOverlayFX() {
       }
     }
     const isSel = f.uid === world.selectedUid;
-    const quietUi = world.zenMode || world.live?.active;
     const headY = f.y - Math.max(20, f.sp.spineJson.skeleton.height * fishScale(f) * .53);
     // Reduce noisy '!' spam on schooling prey unless selected or alarmLeader
     const showIcon = !quietUi && world.showIntent && INTENT[f.intent] && (f.intent !== 'flee' || isSel || hasTrait(f, 'alarmLeader'));
@@ -437,9 +468,15 @@ function renderOverlayFX() {
   renderMinimap();
 }
 
-function renderMinimap() {
+let lastMinimapPaint = -Infinity;
+function renderMinimap(now = performance.now()) {
+  // The map is informational; a 15 Hz redraw is enough even at 120 Hz RAF.
+  // Zen hides the map; reset so it repaints immediately when leaving zen.
+  if (world.zenMode) { lastMinimapPaint = -Infinity; return; }
+  if (now - lastMinimapPaint < 1000 / 15) return;
   const mc = document.getElementById('minimapCanvas');
   if (!mc) return;
+  lastMinimapPaint = now;
   const ctx = mc.getContext('2d');
   const mw = mc.width, mh = mc.height;
   const sx = mw / world.w, sy = mh / world.h;
@@ -503,15 +540,16 @@ function drawKelp(ctx, k, alpha) {
 }
 function renderTerrainBack() {
   for (const c of world.caves) {
+    if (!renderIntersects(c.x, c.y, 0, 0, c.r * 1.25)) continue;
     cachedGlow(bg,'cave',c.x,c.y,c.r*1.25,[[0,'rgba(0,9,23,.78)'],[1,'rgba(0,9,23,0)']]);
   }
-  for (const o of world.terrain) if (!o.front) drawTerrainSprite(bg, o);
+  for (const o of world.terrain) if (!o.front && renderIntersects(o.x, o.y, o.w, o.h, 60)) drawTerrainSprite(bg, o);
   for (const k of world.kelps) drawKelp(bg, k, .30);
 }
 function renderTerrainFront() {
   const day = Math.max(0, Math.sin((world.dayFloat - .25) * Math.PI * 2));
   const alpha = .78 + .22 * day;
-  for (const o of world.terrain) if (o.front) drawTerrainSprite(fx, o, alpha);
+  for (const o of world.terrain) if (o.front && renderIntersects(o.x, o.y, o.w, o.h, 60)) drawTerrainSprite(fx, o, alpha);
   for (const k of world.kelps) drawKelp(fx, k, .90 * alpha);
 }
 function renderTerrainDebug() {
@@ -548,12 +586,14 @@ function renderSandShadows(){
     g.addColorStop(0,'rgba(1,10,18,.65)');g.addColorStop(.45,'rgba(1,10,18,.36)');g.addColorStop(1,'rgba(1,10,18,0)');c.fillStyle=g;c.fillRect(0,0,96,96);
   }
   const floor=world.h-SAND_H-8;
+  if (floor + 100 < renderView.top || floor - 100 > renderView.bottom) return;
   bg.save();
   for(const f of world.fishes){
     if(f.onDryRock)continue;
     const elevation=Math.max(0,floor-f.y), close=Math.exp(-elevation/245), size=fishSize(f);
     if(close<.055)continue;
     const w=size*(1.05+Math.min(1,elevation/450)*.5), h=Math.max(9,size*.19+elevation*.035);
+    if (!renderIntersects(f.x-w/2,floor-h*.5,w,h)) continue;
     bg.globalAlpha=(.12+.56*close)*close;bg.drawImage(softShadowSprite,f.x-w/2,floor-h*.5,w,h);
   }
   bg.restore();
@@ -572,6 +612,7 @@ function renderPlankton(ctx,front){
 function renderEggs(){
   bg.save();
   for(const e of world.eggs){
+    if (!renderIntersects(e.x, e.y, 0, 0, 12)) continue;
     const progress=clamp(e.progress/e.duration,0,1),r=6+progress*1.8;
     const pulse=1+Math.sin(world.timeSec*(2+progress*4)+e.phase)*.07*progress;
     bg.globalAlpha=.48+e.health*.0052;

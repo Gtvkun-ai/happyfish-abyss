@@ -816,7 +816,7 @@
           f.skel.y = -f.y;
           f.skel.scaleX = f.facing * fishScale(f);
           f.skel.scaleY = fishScale(f);
-          f.skel.updateWorldTransform();
+          f._hfWorldPoseDirty = true;
           continue;
         }
       }
@@ -1727,7 +1727,7 @@
       f.skel.y = -f.y;
       f.skel.scaleX = f.facing * fishScale(f);
       f.skel.scaleY = fishScale(f);
-      f.skel.updateWorldTransform();
+      f._hfWorldPoseDirty = true;
     }
 
     window.LivingTerrain?.allocate();

@@ -809,19 +809,21 @@ function damageFishFromEvent(f, rawDmg, opts = {}) {
 
 function applyBossEscapeConsequence(key, actor) {
   const name = actor?.name || WORLD_EVENT_DEFS[key]?.short || 'Quái Vật';
+  const survival = !!window.FishEconomy?.active();
+  const starterRetreat = survival && (world.dayCount || 1) <= 2;
   // Sealed treasure chest wasn't cracked in time -> sinks with half the food!
   if (key === 'treasure_mimic' && actor?.chestPhase === 'sealed') {
     const lostPellets = Math.floor(world.pellets.length * 0.5);
     if (lostPellets > 0) world.pellets.splice(0, lostPellets);
-    world.o2 = Math.max(10, world.o2 - 12);
+    const beforeO2 = world.o2;
+    world.o2 = Math.max(Math.min(beforeO2, 10), beforeO2 - 12);
     world.shake = Math.max(world.shake, 8);
     addPopup(actor.x, actor.y - 60, '💸 RƯƠNG CHÌM MẤT CƠ HỘI!', '#fbbf24');
-    addLog(`💸 <b>${name}</b> lặn mất vì không đập vỡ kịp (${lostPellets} thức ăn bị cuốn trôi, O₂ -12%).`, 'env');
+    addLog(`💸 <b>${name}</b> lặn mất vì không đập vỡ kịp (${lostPellets} thức ăn bị cuốn trôi, O₂ -${Number((beforeO2 - world.o2).toFixed(1))}%).`, 'env');
     soundEffect('splash');
     return;
   }
 
-  const survival = !!window.FishEconomy?.active();
   const bosses = eventState.actors.filter(a => a.maxHp > 0);
   const totalHp = bosses.reduce((sum, a) => sum + Math.max(0, a.hp), 0);
   const totalMax = Math.max(eventState.raidInitialMaxHp || 0, bosses.reduce((sum, a) => sum + a.maxHp, 0));
@@ -830,7 +832,14 @@ function applyBossEscapeConsequence(key, actor) {
   const retreatRate = 0.08 + 0.72 * remainingRatio;
   const dropO2 = n => { world.o2 = Math.max(Math.min(world.o2, 8), world.o2 - n * severity); };
   const addNh3 = n => { world.nh3 = Math.min(100, world.nh3 + n * severity); };
-  const retreatDamage = (f, raw, opts) => damageFishFromEvent(f, raw * severity, {...opts, ...(opts.bleed ? {bleed:opts.bleed * severity} : {}), ...(opts.blind ? {blind:opts.blind * severity} : {})});
+  // Give new Survival tanks a chance to recover from a failed raid without
+  // removing the environmental, structure, or economy consequences.
+  const retreatDamage = (f, raw, opts) => damageFishFromEvent(f, raw * severity, {
+    ...opts,
+    ...(opts.bleed ? { bleed: starterRetreat ? 0 : opts.bleed * severity } : {}),
+    ...(opts.blind ? { blind: opts.blind * severity } : {}),
+    ...(starterRetreat ? { hpFloor: Math.max(1, f.maxHp * 0.20) } : {}),
+  });
   window.FishEconomy?.defeat();
   window.LivingTerrain?.raidDamage(severity);
   // Undefeated Boss or Awakened Mimic exacts a brutal price!
@@ -849,7 +858,7 @@ function applyBossEscapeConsequence(key, actor) {
   const executedNames = [];
   const exposedVictims = victims.filter(f => !f.hiddenInCave && !f.onDryRock);
   // Execute exposed fish on Boss escape failure; sheltered fish inside caves/dry rock stay safe
-  const maxExec = survival ? Math.floor(exposedVictims.length * retreatRate + 1e-9) : exposedVictims.length >= 7 ? (key === 'treasure_mimic' ? 1 : 2) : (exposedVictims.length >= 1 ? 1 : 0);
+  const maxExec = starterRetreat ? 0 : survival ? Math.floor(exposedVictims.length * retreatRate + 1e-9) : exposedVictims.length >= 7 ? (key === 'treasure_mimic' ? 1 : 2) : (exposedVictims.length >= 1 ? 1 : 0);
   const execPool = exposedVictims;
   for (let i = 0; i < Math.min(maxExec, execPool.length); i++) {
     const v = execPool[i];
@@ -877,13 +886,13 @@ function applyBossEscapeConsequence(key, actor) {
     } else if (key === 'boss_kraken') {
       retreatDamage(f, f.maxHp * 0.26, { noReflect: true, caveMult: 0.22, blind: 4.0, cause: `Bị ${name} nghiền nát`, killPopup: '🐙 NGHIỀN NÁT!' });
     } else if (key === 'mushroom_plague') {
-      if (!f.hiddenInCave && !f.onDryRock) {
+      if (!starterRetreat) {
         f.ichTimer = Math.max(f.ichTimer || 0, 14 * severity);
         f.venomTimer = Math.max(f.venomTimer || 0, 7.5 * severity);
       }
       retreatDamage(f, f.maxHp * 0.24, { noReflect: true, caveMult: 0.18, cause: 'Bùng dịch bào tử nấm độc', killPopup: '🍄 NHIỄM NẤM CHẾT!' });
     } else if (key === 'boss_naga') {
-      if (!f.hiddenInCave && !f.onDryRock) f.venomTimer = Math.max(f.venomTimer || 0, 9.0 * severity);
+      if (!starterRetreat) f.venomTimer = Math.max(f.venomTimer || 0, 9.0 * severity);
       retreatDamage(f, f.maxHp * 0.25, { noReflect: true, caveMult: 0.2, cause: `Nọc độc ${name}`, killPopup: '🐍 TRÚNG ĐỘC CHẾT!' });
     } else if (key === 'boss_witch') {
       f.stamina = Math.max(0, (f.stamina ?? 100) - 65 * severity);
@@ -942,7 +951,7 @@ function applyBossEscapeConsequence(key, actor) {
   ecoNote += `${ecoNote ? ' · ' : ''}NH₃ ${delta(world.nh3 - beforeEco.nh3)}, O₂ ${delta(world.o2 - beforeEco.o2)}%, nhiệt độ ${delta(world.temp - beforeEco.temp)}°C`;
   window.LivingWorld?.survived(); // survivors learn even after a failed raid
   const shelterNote = shelteredCount > 0 ? ` (${shelteredCount} cá núp hang an toàn)` : '';
-  const deadText = (executedNames.length ? `Nuốt chửng <b>${executedNames.join(', ')}</b>` : (exposedVictims.length ? 'Đánh trọng thương cá lộ thiên' : 'Không hạ kịp Boss')) + shelterNote;
+  const deadText = (executedNames.length ? `Nuốt chửng <b>${executedNames.join(', ')}</b>` : (exposedVictims.length ? 'Đánh trọng thương cá lộ thiên' : 'Không hạ kịp Boss')) + shelterNote + (starterRetreat ? ' · Hai ngày đầu: không bị hành quyết khi Boss rút lui' : '');
   addPopup(actor?.x || world.w * 0.5, (actor?.y || world.h * 0.45) - 70, exposedVictims.length ? `💀 THẤT BẠI! ${name.toUpperCase()} TRẢ THÙ!` : `🛡️ ĐÃ THỦ HANG! ${name.toUpperCase()} RÚT LUI`, exposedVictims.length ? '#ef4444' : '#38bdf8');
   addLog(`${exposedVictims.length ? '💀 <b>CÁI GIÁ PHẢI TRẢ!</b>' : '🛡️ <b>THỦ HANG AN TOÀN!</b>'} Không hạ kịp <b>${name}</b> — ${deadText}; ${ecoNote} (mức trả thù ${Math.round(severity * 100)}%)!`, exposedVictims.length ? 'kill' : 'env');
 }

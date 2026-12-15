@@ -207,6 +207,9 @@
   }
   setLoadingProgress(38, 'Đang khởi tạo đồ họa WebGL...');
 
+  // Optional Eco graphics: cap backing pixels, not CSS dimensions,
+  // camera bounds, simulation speed or input coordinates.
+  const ecoGraphics = /(?:^|[?&])gfx=eco(?:&|$)/.test(window.location?.search || '');
   let lastPortrait = null;
   function resizeCanvases() {
     const rect = stageWrap.getBoundingClientRect();
@@ -214,8 +217,8 @@
     const vh = Math.max(200, Math.floor(rect.height));
     const isCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     const rawDpr = Math.max(1, window.devicePixelRatio || 1);
-    const dpr = Math.min(isCoarse ? 1.35 : 1.5, rawDpr);
-    const dpr2d = Math.min(isCoarse ? 1.0 : 1.25, rawDpr);
+    const dpr = ecoGraphics ? (isCoarse ? 0.85 : 1) : Math.min(isCoarse ? 1.35 : 1.5, rawDpr);
+    const dpr2d = ecoGraphics ? 0.85 : Math.min(isCoarse ? 1.0 : 1.25, rawDpr);
     world.vw = vw; world.vh = vh; world.dpr = dpr; world.dpr2d = dpr2d;
     const nowPortrait = vw < vh;
     const orientedChanged = lastPortrait !== null && lastPortrait !== nowPortrait;

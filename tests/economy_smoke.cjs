@@ -47,7 +47,7 @@ eventState.bundleReady=true;buildEnvironmentGeometry();`,context);return context
  ok(!FishEconomy.spend(-100,'invalid'),'negative spend rejected');
  const count=world.fishes.length;while(FishEconomy.canAdd(1013405))spawnFish(1013405);ok(world.fishes.length>count&&world.fishes.length<=100,'capacity');
  ok(FishEconomy.canAdd(1013405)===false,'cap');
- triggerEvent('boss_shark');const boss=eventState.actors[0];const deaths=world.totalDeaths;for(const f of world.fishes){f.hp=1;f.hiddenInCave=false;f.onDryRock=false;f.intent='wander';}applyBossEscapeConsequence('boss_shark',boss);stopActiveEvent(true);ok(FishEconomy.account().defeats===1&&world.totalDeaths>deaths,'raid defeat casualties');
+ world.dayCount=3;triggerEvent('boss_shark');const boss=eventState.actors[0];const deaths=world.totalDeaths;for(const f of world.fishes){f.hp=1;f.hiddenInCave=false;f.onDryRock=false;f.intent='wander';}applyBossEscapeConsequence('boss_shark',boss);stopActiveEvent(true);ok(FishEconomy.account().defeats===1&&world.totalDeaths>deaths,'raid defeat casualties');
  const before=FishEconomy.account().cash;ok(!FishEconomy.spend(before+1,'test'),'no debt');ok(FishEconomy.account().cash===before,'no lost money');
  })()`);
  const sandbox=makeContext('?mode=sandbox');run(sandbox,'loadBalancedPreset();if(FishEconomy.active()||world.fishes.length!==24)throw Error("sandbox")');

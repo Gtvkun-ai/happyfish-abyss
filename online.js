@@ -580,15 +580,24 @@
     const syncLabel = lastCloudSyncAt ? `☁️ Đồng bộ lúc ${formatTimeShort(lastCloudSyncAt)} (v${cloudVersion})` : '☁️ Chưa đồng bộ';
     bar.innerHTML = `
       <div class="online-user-info">
-        <b>👤 ${name}</b>
+        <b id="hfOnlineProfileName">${name}</b>
         <small>${syncLabel} · 💰 ${fmtXu(FishEconomy.account().cash)}</small>
       </div>
       <div class="online-user-actions">
         <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="HappyOnline.manualCloudSave()">☁️ Lưu Cloud</button>
+        <button type="button" class="hf-btn hf-btn-sm" onclick="TankProfile.open()">🐟 Hồ sơ</button>
         <button type="button" class="hf-btn hf-btn-sm" onclick="HappyOnline.manualCloudReload()">📥 Tải Cloud</button>
         <button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.signOut()">🚪 Đăng xuất</button>
       </div>
     `;
+    const avatar = window.TankProfile?.read(FishEconomy.account().tankProfile)?.avatar;
+    const img = window.TankProfile?.icon(avatar, 'hf-profile-inline-avatar');
+    if (img) el('hfOnlineProfileName')?.prepend(img);
+  }
+
+  function tankProfileContext() {
+    if (visitState) return { name: visitState.displayName };
+    return { owner: user?.id || '', name: profile?.display_name || '', loading: !!user && !cloudLoaded };
   }
 
   async function refreshMarketData() {
@@ -1628,11 +1637,14 @@
     }
     const isSelf = visitState.targetId === user?.id;
     bar.innerHTML = `
-      <span>👁️ Đang thăm bể <b>${esc(visitState.displayName)}</b> · Ngày ${visitState.day} · ${visitState.fishCount} cá</span>
+      <span id="hfVisitProfileName">👁️ Đang thăm bể <b>${esc(visitState.displayName)}</b> · Ngày ${visitState.day} · ${visitState.fishCount} cá</span>
       ${!isSelf ? `<button type="button" class="hf-btn hf-btn-green hf-btn-sm" onclick="HappyOnline.careVisitedTank('feed')" ${visitState.fed ? 'disabled' : ''}>${visitState.fed ? '✅ Đã rải cám' : '🥣 Rải cám giúp (+30 xu)'}</button>` : ''}
       ${!isSelf ? `<button type="button" class="hf-btn hf-btn-yellow hf-btn-sm" onclick="HappyOnline.careVisitedTank('heart')" ${visitState.hearted ? 'disabled' : ''}>${visitState.hearted ? '💖 Đã thả tim' : '❤️ Tặng tim (+15 xu)'}</button>` : ''}
+      <button type="button" class="hf-btn hf-btn-blue hf-btn-sm" onclick="TankProfile.open()">🐟 Xem hồ sơ</button>
       <button type="button" class="hf-btn hf-btn-red hf-btn-sm" onclick="HappyOnline.leaveFriendTank()">🏠 Về bể của tôi</button>
     `;
+    const avatar = window.TankProfile?.read(FishEconomy.account().tankProfile)?.avatar;
+    if (avatar) el('hfVisitProfileName')?.prepend(window.TankProfile.icon(avatar, 'hf-profile-inline-avatar'));
   }
 
   let visitLoading = false;
@@ -1641,7 +1653,7 @@
     if (!window.FishEconomy?.ready?.() || visitLoading) return;
     if (targetId === user.id) { FishEconomy.notice('Bạn đang ở chính bể của mình rồi!'); return; }
     visitLoading = true;
-    document.getElementById('onlineModal')?.close?.();
+    document.getElementById('onlineMarketModal')?.close?.();
     document.getElementById('civilizationPanel')?.close?.();
     closeFriendTank();
     FishEconomy.notice('👁️ Đang tải bể cá của bạn bè...');
@@ -1710,6 +1722,7 @@
     const backup = visitState.ownBackup;
     const name = visitState.displayName;
     visitState = null;
+    window.TankProfile?.close?.();
     renderVisitBanner();
     FishEconomy.setVisitMode(false);
     if (backup) FishEconomy.loadCloudSnapshot(backup);
@@ -2140,6 +2153,8 @@
     isLoggedIn: () => !!user && cloudLoaded,
     canSaveLocal: () => !!user && cloudLoaded,
     user: () => user,
+    tankProfileContext,
+    refreshTankProfileHeader: renderOnlineHeader,
     openAuthGate,
     closeAuthGate,
     setAuthMode,

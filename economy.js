@@ -956,9 +956,11 @@
   function resetGame(skipConfirm=false){
     if(!active()||!ready)return false;
     const doReset=()=>{
+      const avatar=window.TankProfile?.read(account.tankProfile)?.avatar;
       saveBlocked=false;
       try{localStorage.removeItem(KEY);}catch{}
       startNew();
+      if(avatar)account.tankProfile={avatar,fish:null};
       el('ecoPanel')?.close?.();
       const m=el('moreTools');if(m)m.open=false;
       statusUntil=Math.max(statusUntil,performance.now()+5000);

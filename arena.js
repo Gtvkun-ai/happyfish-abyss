@@ -43,8 +43,10 @@ function spawnKingNpcChallenger(playerFish, roundDef) {
   cleanupArenaNpcs();
   const fighterIds = Object.keys(SPECIES).map(Number).filter(id => ['predator', 'fighter'].includes(SPECIES[id]?.profile?.group));
   const pool = fighterIds.length ? fighterIds : Object.keys(SPECIES).map(Number);
-  const pickId = pool[Math.floor(Math.random() * pool.length)];
-  const npc = spawnFish(pickId);
+  const eligible = pool.filter(id => !window.FishEconomy?.active?.() || FishEconomy.canAdd(id));
+  if (!eligible.length) return null;
+  const pickId = eligible[Math.floor(Math.random() * eligible.length)];
+  const npc = spawnFish(pickId, undefined, undefined, 1, false, null, null, true);
   if (!npc) return null;
   npc.isArenaNpc = true;
   npc.ownerName = roundDef.npcTitle;
@@ -65,7 +67,7 @@ function spawnKingNpcChallenger(playerFish, roundDef) {
   return npc;
 }
 
-function launchKingRound(tourney) {
+function launchKingRound(tourney, entryFee = 0) {
   const playerFish = world.fishes.find(f => f.uid === tourney.playerUid);
   if (!playerFish || playerFish.onDryRock || window.isRaidEvent?.()) {
     cleanupArenaNpcs();
@@ -75,6 +77,12 @@ function launchKingRound(tourney) {
   const roundDef = KING_ROUNDS[tourney.round - 1];
   const npc = spawnKingNpcChallenger(playerFish, roundDef);
   if (!npc) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Bể không đủ chỗ cho đối thủ Ngôi Vương!', '#fbbf24');
+    duelState.tourney = null;
+    return false;
+  }
+  if (entryFee && !FishEconomy.spend(entryFee, 'Đăng ký Giải Ngôi Vương Vua Cá')) {
+    cleanupArenaNpcs();
     duelState.tourney = null;
     return false;
   }
@@ -123,13 +131,15 @@ function startKingTournament(playerUid = null) {
     addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Không tìm thấy cá võ sĩ hợp lệ trong bể!', '#fbbf24');
     return false;
   }
-  if (window.FishEconomy?.active?.() && !FishEconomy.spend(150, 'Đăng ký Giải Ngôi Vương Vua Cá')) {
+  const entryFee = window.FishEconomy?.active?.() ? 150 : 0;
+  if (entryFee && (!FishEconomy.ready() || FishEconomy.isVisiting?.() || FishEconomy.account().cash < entryFee)) {
+    addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Không thể đăng ký Ngôi Vương lúc này (phí 150 xu).', '#fbbf24');
     return false;
   }
   const cx = clamp(world.cam.x || world.w * 0.5, 420, world.w - 420);
   const cy = clamp(world.h * 0.48, WATER_TOP + 260, world.h - SAND_H - 290);
   duelState.tourney = { playerUid: chosen.uid, round: 1, nextRoundDelay: 0, earnedCoins: 0, cx, cy };
-  return launchKingRound(duelState.tourney);
+  return launchKingRound(duelState.tourney, entryFee);
 }
 
 // ----------------------------------------------------------------------------
@@ -665,13 +675,16 @@ function startNpcTankDuel(npcObj, champSpec) {
     addPopup(world.cam.x, WATER_TOP + 52, '⚠️ Cần ít nhất 1 cá chiến đấu trong bể!', '#fbbf24');
     return false;
   }
-  if (window.FishEconomy?.active?.() && !FishEconomy.spend(120, `Cược thách đấu ${npcObj.name}`)) {
-    return false;
-  }
+  const economy = window.FishEconomy?.active?.();
+  if (economy && (!FishEconomy.ready() || FishEconomy.isVisiting?.() || FishEconomy.account().cash < 120)) return false;
   cleanupArenaNpcs();
-  const npc = spawnFish(champSpec.speciesId);
+  const npc = spawnFish(champSpec.speciesId, undefined, undefined, 1, false, null, null, true);
   if (!npc) return false;
   npc.isArenaNpc = true;
+  if (economy && !FishEconomy.spend(120, `Cược thách đấu ${npcObj.name}`)) {
+    cleanupArenaNpcs();
+    return false;
+  }
   npc.ownerName = `${npcObj.icon} ${npcObj.name}`;
   npc.name = `${npcObj.name} · ${champSpec.speciesName}`;
   npc.level = clamp(champSpec.lv || 2, 1, 5);

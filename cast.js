@@ -815,7 +815,7 @@
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     try {
-      step(dt);
+      if (!el('hfConfirmModal')?.open) step(dt);
       render();
     } catch (err) {
       console.warn('FishCast frame error:', err);
@@ -909,7 +909,7 @@
     btn.addEventListener('click', () => startDive());
 
     window.addEventListener('keydown', (e) => {
-      if (!st || st.phase !== 'dive') return;
+      if (!st || st.phase !== 'dive' || el('hfConfirmModal')?.open) return;
       if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); keys.up = true; }
       else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); keys.down = true; }
       else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); keys.left = true; }
@@ -940,7 +940,17 @@
     raf = requestAnimationFrame(loop);
   }
 
-  function close() {
+  function close(confirmed = false) {
+    if (st?.phase === 'dive' && !confirmed) {
+      clearAllInput();
+      const current = st;
+      const leave = () => { if (st === current) close(true); };
+      const msg = 'Rời tàu giữa chuyến sẽ mất phí đã trả, lượt lặn đã dùng và đồ chưa cập bến.';
+      if (typeof window.hfConfirm === 'function') window.hfConfirm(msg, leave, {title:'Hủy chuyến lặn?', okText:'Hủy chuyến', cancelText:'Lặn tiếp', danger:true});
+      else if (window.confirm(msg)) leave();
+      return;
+    }
+    if (st?.phase === 'dive') finishDive(false, 'Đã hủy chuyến lặn');
     clearAllInput();
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     const dlg = el('ecoCastModal');

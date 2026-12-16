@@ -400,19 +400,19 @@
   }
 
   // ==================== SETTLE & PODIUM ====================
-  function finishMatch() {
+  function finishMatch(skipped = false) {
     if (!st || st.committed) return;
     st.committed = true;
     st.stage = 'podium';
 
     const pC = st.contestants.find(c => c.player);
-    let finalBonus = clamp(Math.round(st.bonus), -10, 26);
+    let finalBonus = skipped && st.gameMode === 'race' ? 0 : clamp(Math.round(st.bonus), -10, 26);
 
-    if (st.gameMode === 'race' && st.race) {
+    if (!skipped && st.gameMode === 'race' && st.race) {
       const sorted = [...st.race.racers].sort((a, b) => b.dist - a.dist);
       const rIdx = sorted.findIndex(r => r.player);
       // Race finish position directly adds major bonus
-      finalBonus = clamp(finalBonus + [18, 10, 4, -2, -6, -10][rIdx] || 0, -12, 26);
+      finalBonus = clamp(finalBonus + ([18, 10, 4, -2, -6, -10][rIdx] ?? 0), -12, 26);
     }
 
     if (pC) pC.roundScore = clamp(Math.round(pC.baseScore + finalBonus), 1, 100);
@@ -438,10 +438,18 @@
 
   function skipToPodium() {
     if (!st || st.stage === 'podium') return;
-    finishMatch();
+    finishMatch(true);
   }
 
-  function close() {
+  function close(confirmed = false) {
+    if (st?.stage === 'play' && !confirmed) {
+      const current = st;
+      const leave = () => { if (st === current) close(true); };
+      const msg = 'Thoát bây giờ sẽ mất phí đăng ký và lượt thi hôm nay, không có kết quả.';
+      if (typeof window.hfConfirm === 'function') window.hfConfirm(msg, leave, {title:'Rời lễ hội?', okText:'Thoát và mất lượt', cancelText:'Chơi tiếp', danger:true});
+      else if (window.confirm(msg)) leave();
+      return;
+    }
     stopMusic();
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     const afterClose = st?.onClose || null;
@@ -1275,7 +1283,7 @@
     if (!st) return;
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
-    drawStage(dt);
+    if (!document.getElementById('hfConfirmModal')?.open) drawStage(dt);
     rafId = requestAnimationFrame(loop);
   }
 
@@ -1317,7 +1325,7 @@
 
   if (typeof window !== 'undefined') {
     window.addEventListener?.('keydown', (e) => {
-      if (!st || st.stage !== 'play') return;
+      if (!st || st.stage !== 'play' || document.getElementById('hfConfirmModal')?.open) return;
       if (e.code === 'Space') {
         e.preventDefault();
         handleAction();
